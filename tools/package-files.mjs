@@ -133,7 +133,7 @@ expect(screen.texts('li')).toEqual(['Ada']);
 \`\`\`bash
 npx xoong-mcp
 \`\`\`
-Add it to your assistant's MCP configuration as a stdio server running \`xoong-mcp\`. Tools: \`get_spec\`, \`list_operations\`, \`check\`, \`explain_error\`, \`explain_syntax\`, \`search_docs\`. The spec and the docs come with the package.` },
+Add it to your assistant's MCP configuration as a stdio server running \`xoong-mcp\`. Tools: \`get_spec\`, \`list_operations\`, \`check\`, \`explain_error\`, \`explain_syntax\`, \`get_model\`, \`change_model\`, \`search_docs\`. The spec and the docs come with the package.` },
   lsp: { intro: 'A language server for xoong screens: the diagnostics of `xoong check`, completion of operation names, `xo-*` attributes and the attributes and values of each element, hover documentation and quick fixes, in any editor that speaks LSP.', use: `
 \`\`\`bash
 npx xoong-lsp

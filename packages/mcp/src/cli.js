@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // @ts-check
 // xoong-mcp [--operations .xoong/operations.json] [--llms llms.txt] [--docs docs]
+//   --model <file> (default model.json when it exists) is the data model the get_model and change_model tools read and write.
 //   --llms and --docs replace the spec and the docs folder that ship with the package (docs: the project's own folder is searched as well).
-import { readFile, access } from 'node:fs/promises';
+import { readFile, writeFile, access } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { createServer } from './server.js';
@@ -15,7 +16,10 @@ const exists = (p) => access(p).then(() => true, () => false);
 /** A file of this package: the copy packed with it (prepack.mjs), or, in the repository, the one at its root. */
 const own = async (inPackage, inRepository) => { for (const p of [inPackage, inRepository].map((u) => fileURLToPath(new URL(u, import.meta.url)))) if (await exists(p)) return p; return undefined; };
 
+const modelFile = flag('--model') ?? ((await exists('model.json')) ? 'model.json' : undefined);
+
 const server = createServer({
+  model: modelFile ? { read: () => readFile(modelFile, 'utf8'), write: (text) => writeFile(modelFile, text) } : undefined,
   async llms() {
     // --llms first, then the spec that ships with this package; a llms.txt in the working folder is the last resort (it is the project's, not xoong's)
     for (const p of [flag('--llms'), await own('./llms.txt', '../../../llms.txt'), 'llms.txt'].filter(Boolean)) if (await exists(p)) return readFile(p, 'utf8');

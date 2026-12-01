@@ -9,6 +9,8 @@
  *   check             run `xoong check` on HTML source text; returns structured findings
  *   explain_error     what an XO code means and how to fix it (the XO2xx codes of `xoong check`, the XO1xx codes of `xoong doctor`)
  *   explain_syntax    what an xo-* element or attribute does, with its attributes and values (no name: the list of all)
+ *   get_model         the data model file of the project (only when the server is given one)
+ *   change_model      add, rename, change or remove entities and fields of the model, the same operations as `xoong model add-field` and the others (preview unless apply is true)
  *   search_docs       find a term in the docs (the ones that ship with this package, and the project's own folder when one is given)
  */
 import { readFileSync } from 'node:fs';
@@ -16,6 +18,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { checkHtml, checkScript, describeResponse } from '@xoong/cli/check';
 import { SYNTAX, explainSyntax } from '@xoong/cli/html-data';
+import { MODEL_ACTIONS, ModelError, parseModel, formatModel, applyModelEdit } from '@xoong/cli/model';
 
 export const PROTOCOL_VERSION = '2024-11-05';
 
@@ -87,11 +90,23 @@ export const TOOLS = [
   { name: 'check', description: 'Run `xoong check` on HTML source text and return findings with line, column, message and fix. Fix every error before showing code to the user.', inputSchema: { type: 'object', properties: { html: { type: 'string', description: 'The HTML source of a screen.' }, script: { type: 'string', description: 'JavaScript or TypeScript source instead of html: checks html`...` templates and client.load/query/mutate/stream calls.' } } } },
   { name: 'explain_error', description: 'Explain an XO error code and how to fix it: XO2xx from `check`, XO1xx from `xoong doctor` and `xoong sync` (for example XO201, XO110).', inputSchema: { type: 'object', properties: { code: { type: 'string' } }, required: ['code'] } },
   { name: 'explain_syntax', description: 'Explain an xo-* element (<xo-dialog>) or attribute (xo-confirm-kind, or "xo-dialog size"): what it does, its attributes and the values it takes. Never invent an attribute: ask here first. Without a name it lists every element and attribute.', inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'An element (xo-table or <xo-table>), an attribute (xo-then), or an attribute of an element ("xo-table page-size").' } } } },
+  { name: 'get_model', description: 'Return the data model of the project (model.json): the entities and their fields that `xoong model` turns into the OpenAPI document and the SQL. Read it before changing it.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'change_model', description: 'Change the data model: add, rename, change or remove an entity or a field. It checks the result, refuses what would break the model with the fix, and says what the change touches (tables, operations, screens). It only previews unless apply is true, so show the preview to the person first. After an applied change run `xoong model` and `xoong sync`, then `check` the screens.', inputSchema: { type: 'object', properties: {
+    action: { type: 'string', enum: MODEL_ACTIONS, description: 'What to do.' },
+    entity: { type: 'string', description: 'The entity, in PascalCase (User).' },
+    field: { type: 'string', description: 'The field, in camelCase (email). For the field actions.' },
+    to: { type: 'string', description: 'The new name, for rename_entity and rename_field.' },
+    fields: { type: 'object', description: 'For add_entity: field names with a type or a definition, { "name": "string", "age": { "type": "integer" } }.' },
+    definition: { description: 'For add_field: a type name, or { type, required, unique, maxLength, enum, default, format }.' },
+    set: { type: 'object', description: 'For change_field: properties to set, { "maxLength": 80 }.' },
+    unset: { type: 'array', items: { type: 'string' }, description: 'For change_field: property names to remove.' },
+    apply: { type: 'boolean', description: 'true writes the model file. The default previews only.' },
+  }, required: ['action'] } },
   { name: 'search_docs', description: 'Search the xoong documentation for a term and return matching lines with file names.', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
 ];
 
 /**
- * @param {{ llms: () => Promise<string>, operations: () => Promise<{ operations: Record<string, any> }>, docsDir?: string, bundledDocsDir?: string }} ctx
+ * @param {{ llms: () => Promise<string>, operations: () => Promise<{ operations: Record<string, any> }>, docsDir?: string, bundledDocsDir?: string, model?: { read: () => Promise<string>, write: (text: string) => Promise<void> } }} ctx
  *   `docsDir`: the project's own docs folder (searched first); `bundledDocsDir`: the xoong documentation that ships with this package.
  */
 export function createServer(ctx) {
@@ -122,6 +137,24 @@ export function createServer(ctx) {
         if (!String(args.name ?? '').trim()) return text(`Elements: ${SYNTAX.elements.join(', ')}.\nAttributes: ${SYNTAX.attributes.join(', ')}.\nAsk again with a name for what it does.`);
         const r = explainSyntax(args.name);
         return r.found ? text(r.text) : text(`xoong has no element or attribute "${args.name}"${r.suggestions.length ? `. Did you mean: ${r.suggestions.join(', ')}?` : ''} Call explain_syntax without a name for the whole list.`, true);
+      }
+      case 'get_model': {
+        if (!ctx.model) return text('This server was started without a model file: pass --model <file> (or have a model.json in the project folder).', true);
+        try { return text(formatModel(parseModel(await ctx.model.read(), 'the model'))); } catch (e) { return text(`${e instanceof Error ? e.message : e}`, true); }
+      }
+      case 'change_model': {
+        if (!ctx.model) return text('This server was started without a model file: pass --model <file> (or have a model.json in the project folder).', true);
+        try {
+          const before = parseModel(await ctx.model.read(), 'the model');
+          const { model, touches } = applyModelEdit(before, String(args.action ?? ''), args);
+          const after = formatModel(model);
+          const changed = after !== formatModel(before);
+          if (args.apply === true && changed) await ctx.model.write(after);
+          return text(JSON.stringify({ applied: args.apply === true && changed, changed, touches, ...(args.apply === true ? {} : { preview: JSON.parse(after) }) }, null, 2));
+        } catch (e) {
+          if (e instanceof ModelError) return text(e.message, true);
+          return text(`${e instanceof Error ? e.message : e}`, true);
+        }
       }
       case 'search_docs': {
         const q = String(args.query ?? '').toLowerCase();

@@ -11,7 +11,8 @@
     "./check": "./src/check.js",
     "./cli": "./src/cli.js",
     "./build": "./src/build.js",
-    "./html-data": "./src/html-data.js"
+    "./html-data": "./src/html-data.js",
+    "./model": "./src/model.js"
   },
   "license": "MIT",
   "dependencies": {
