@@ -90,7 +90,8 @@ export const USAGE = [
   {
     name: 'model add-entity', args: '<model.json> <Entity>', count: 2, summary: 'add an entity with its first fields',
     options: [
-      { flag: '--field', value: 'name:string', repeatable: true, doc: 'A field of the entity as name:type (string, integer, number, boolean, date, datetime). Give it once for each field; refine one afterwards with add-field.' },
+      { flag: '--field', value: 'name:string', repeatable: true, doc: 'A field of the entity as name:type (string, integer, number, boolean, date, datetime, json), or authorId:ref:User for a reference to another entity. Give it once for each field; refine one afterwards with add-field.' },
+      { flag: '--id', value: 'uuid', choices: ['integer', 'uuid'], default: 'integer', doc: 'The kind of id of the entity: integer (made by the database) or uuid.' },
       { flag: '--dry-run', doc: 'Print what the change does and touches, and do not write the file.' },
     ],
   },
@@ -109,7 +110,9 @@ export const USAGE = [
   {
     name: 'model add-field', args: '<model.json> <Entity.field>', count: 2, summary: 'add a field to an entity',
     options: [
-      { flag: '--type', value: 'string', required: true, doc: 'The type: string, integer, number, boolean, date or datetime.' },
+      { flag: '--type', value: 'string', required: true, doc: 'The type: string, integer, number, boolean, date, datetime, json or ref (the id of a record of another entity: give --to).' },
+      { flag: '--to', value: 'User', doc: 'For a ref field: the entity it points at.' },
+      { flag: '--on-delete', value: 'cascade', choices: ['restrict', 'cascade', 'set null'], default: 'restrict', doc: 'For a ref field: what happens to this record when the one it points at is deleted.' },
       { flag: '--max-length', value: '60', doc: 'The longest text of a string field.' },
       { flag: '--enum', value: 'admin,member', doc: 'The only values of a string field, separated by commas.' },
       { flag: '--default', value: 'member', doc: 'The value when none is given, read as the type of the field.' },

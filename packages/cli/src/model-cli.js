@@ -31,9 +31,13 @@ function defaultOf(/** @type {string} */ type, /** @type {string} */ v) {
 export function editFromArgs(sub, args, a) {
   switch (sub) {
     case 'add-entity': {
-      const fields = Object.fromEntries(a.all('--field').map((f) => { const [n, t, ...r] = f.split(':'); if (!n || !t || r.length) throw new ModelError(`--field "${f}" is not name:type`, 'Write --field name:string (types: string, integer, number, boolean, date, datetime). Refine a field afterwards with add-field or change-field.'); return [n, t]; }));
+      const fields = Object.fromEntries(a.all('--field').map((f) => {
+        const [n, t, to, ...r] = f.split(':');
+        if (!n || !t || r.length || (to !== undefined && t !== 'ref')) throw new ModelError(`--field "${f}" is not name:type`, 'Write --field name:string (types: string, integer, number, boolean, date, datetime, json) or --field authorId:ref:User for a reference. Refine a field afterwards with add-field or change-field.');
+        return [n, t === 'ref' ? { type: 'ref', ...(to ? { to } : {}) } : t];
+      }));
       if (!Object.keys(fields).length) throw new ModelError('add-entity needs at least one --field', 'Write --field name:string.');
-      return { action: 'add_entity', input: { entity: args[0], fields } };
+      return { action: 'add_entity', input: { entity: args[0], fields, ...(a.value('--id') ? { id: a.value('--id') } : {}) } };
     }
     case 'rename-entity': return { action: 'rename_entity', input: { entity: args[0], to: args[1] } };
     case 'remove-entity': return { action: 'remove_entity', input: { entity: args[0] } };
@@ -45,6 +49,8 @@ export function editFromArgs(sub, args, a) {
       const max = a.value('--max-length'); if (max !== undefined) definition.maxLength = Number(max);
       const en = a.value('--enum'); if (en !== undefined) definition.enum = en.split(',').map((s) => s.trim());
       const fmt = a.value('--format'); if (fmt !== undefined) definition.format = fmt;
+      const to = a.value('--to'); if (to !== undefined) definition.to = to;
+      const onDelete = a.value('--on-delete'); if (onDelete !== undefined) definition.onDelete = onDelete;
       const def = a.value('--default'); if (def !== undefined) definition.default = defaultOf(type, def);
       return { action: 'add_field', input: { ...target(args[0]), definition } };
     }

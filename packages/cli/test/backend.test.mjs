@@ -165,3 +165,80 @@ test('tells an old Node what to do, and a busy port to take another', async () =
     await assert.rejects(startBackend(model, { port: first.port, db: ':memory:' }), (e) => /in use/.test(e.message) && /--port/.test(e.fix));
   } finally { await first.close(); }
 });
+
+const blog = {
+  entities: {
+    Member: { id: 'uuid', fields: { name: { type: 'string', required: true, maxLength: 40 }, prefs: { type: 'json' } } },
+    Post: { fields: {
+      title: { type: 'string', required: true },
+      authorId: { type: 'ref', to: 'Member', required: true, onDelete: 'restrict' },
+      editorId: { type: 'ref', to: 'Member', onDelete: 'set null' },
+    } },
+  },
+};
+
+test('uuid ids, json values and references work, and a reference to nothing is a field message', async () => {
+  const b = await startBackend(blog, { port: 0, db: ':memory:' });
+  try {
+    const ada = await call(b, 'POST', '/members', { name: 'Ada', prefs: { theme: 'dark', tags: ['a', 1, null] } });
+    assert.equal(ada.status, 201);
+    assert.match(ada.json.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    assert.deepEqual(ada.json.prefs, { theme: 'dark', tags: ['a', 1, null] });
+    assert.deepEqual((await call(b, 'GET', `/members/${ada.json.id}`)).json, ada.json);
+    assert.equal((await call(b, 'GET', '/members/42')).status, 404, 'a number is not a uuid');
+    assert.equal((await call(b, 'POST', '/members', { name: 'Bob', prefs: 'plain text' })).json.prefs, 'plain text', 'json is any json value');
+
+    const post = await call(b, 'POST', '/posts', { title: 'Hello', authorId: ada.json.id });
+    assert.equal(post.status, 201);
+    assert.equal(post.json.authorId, ada.json.id);
+    assert.equal(post.json.editorId, null);
+    assert.deepEqual((await call(b, 'GET', `/posts?authorId=${ada.json.id}`)).json.total, 1);
+    assert.equal((await call(b, 'GET', '/posts?authorId=nope')).status, 400);
+
+    const ghost = await call(b, 'POST', '/posts', { title: 'x', authorId: '11111111-1111-4111-8111-111111111111' });
+    assert.equal(ghost.status, 422);
+    assert.equal(ghost.json.error.fields.authorId, 'does not exist in Member');
+    assert.equal((await call(b, 'POST', '/posts', { title: 'x', authorId: 7 })).json.error.fields.authorId, 'must be the uuid of a record');
+    assert.equal((await call(b, 'PATCH', `/posts/${post.json.id}`, { editorId: '11111111-1111-4111-8111-111111111111' })).status, 422);
+
+    // restrict: the author is still used; after the post is gone it can be deleted
+    const used = await call(b, 'DELETE', `/members/${ada.json.id}`);
+    assert.equal(used.status, 409);
+    assert.equal(used.json.error.code, 'conflict');
+    assert.equal((await call(b, 'DELETE', `/posts/${post.json.id}`)).status, 204);
+    assert.equal((await call(b, 'DELETE', `/members/${ada.json.id}`)).status, 204);
+    assert.equal((await call(b, 'GET', '/members?sort=prefs')).status, 400, 'json cannot be sorted');
+  } finally { await b.close(); }
+});
+
+test('set null and cascade follow the model, and a json change is a patch event', async () => {
+  const model = structuredClone(blog);
+  model.entities.Post.fields.authorId.onDelete = 'cascade';
+  const b = await startBackend(model, { port: 0, db: ':memory:' });
+  try {
+    const a = (await call(b, 'POST', '/members', { name: 'A' })).json;
+    const e = (await call(b, 'POST', '/members', { name: 'E', prefs: { n: 1 } })).json;
+    const p = (await call(b, 'POST', '/posts', { title: 't', authorId: a.id, editorId: e.id })).json;
+    await call(b, 'DELETE', `/members/${e.id}`);
+    assert.equal((await call(b, 'GET', `/posts/${p.id}`)).json.editorId, null, 'set null');
+    await call(b, 'DELETE', `/members/${a.id}`);
+    assert.equal((await call(b, 'GET', `/posts/${p.id}`)).status, 404, 'cascade');
+  } finally { await b.close(); }
+});
+
+test('a new reference column is added to an existing database; a required one is not', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'xo-backend-'));
+  const db = join(dir, 'dev.db');
+  try {
+    const first = structuredClone(blog);
+    delete first.entities.Post.fields.editorId;
+    let b = await startBackend(first, { port: 0, db });
+    const m = (await call(b, 'POST', '/members', { name: 'A' })).json;
+    await call(b, 'POST', '/posts', { title: 't', authorId: m.id });
+    await b.close();
+    b = await startBackend(blog, { port: 0, db });
+    assert.equal((await call(b, 'GET', '/posts')).json.items[0].editorId, null);
+    assert.equal((await call(b, 'PATCH', `/posts/1`, { editorId: m.id })).json.editorId, m.id);
+    await b.close();
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

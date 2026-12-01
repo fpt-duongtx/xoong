@@ -10,9 +10,10 @@
  * SQLite is `node:sqlite` (Node 22.13 or later), so the command adds no dependency. It is imported when the backend starts.
  */
 import http from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { snake, tableName, validateModel, ModelError } from './model.js';
+import { snake, tableName, validateModel, idKind, ModelError } from './model.js';
 import { generateSql, pathOf } from './model-generate.js';
 
 /** @typedef {import('./model.js').Model} Model @typedef {import('./model.js').Field} Field */
@@ -34,9 +35,10 @@ export function assertNodeSqlite(version = process.versions.node) {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The message for one value that does not fit its field, or '' when it does. */
-function problemWith(/** @type {Field} */ f, /** @type {any} */ v) {
+function problemWith(/** @type {Field} */ f, /** @type {any} */ v, /** @type {'integer'|'uuid'} */ refKind = 'integer') {
   if (v === null) return f.required ? 'is required' : '';
   switch (f.type) {
     case 'string':
@@ -46,6 +48,8 @@ function problemWith(/** @type {Field} */ f, /** @type {any} */ v) {
       if (f.format === 'email' && !EMAIL.test(v)) return 'must be an email address';
       if (f.format === 'uri') { try { new URL(v); } catch { return 'must be a URL'; } }
       return '';
+    case 'json': return '';
+    case 'ref': return refKind === 'uuid' ? (typeof v === 'string' && UUID.test(v) ? '' : 'must be the uuid of a record') : (Number.isInteger(v) && v > 0 ? '' : 'must be the id of a record (a whole number)');
     case 'integer': return Number.isInteger(v) ? '' : 'must be a whole number';
     case 'number': return typeof v === 'number' && Number.isFinite(v) ? '' : 'must be a number';
     case 'boolean': return typeof v === 'boolean' ? '' : 'must be true or false';
@@ -70,10 +74,13 @@ export function createBackendHandler(model, db) {
   const problems = validateModel(model);
   if (problems.length) throw new ModelError(`${problems[0].where}: ${problems[0].message}`, problems[0].fix);
   const entities = Object.entries(model.entities).map(([name, entity]) => ({
-    name, path: pathOf(name), table: tableName(name),
+    name, path: pathOf(name), table: tableName(name), kind: idKind(entity),
     fields: Object.entries(entity.fields).map(([key, field]) => ({ key, column: snake(key), field })),
   }));
   const byPath = new Map(entities.map((e) => [e.path, e]));
+  const byName = new Map(entities.map((e) => [e.name, e]));
+  const refKind = (/** @type {Field} */ f) => byName.get(/** @type {string} */ (f.to))?.kind ?? 'integer';
+  const validId = (/** @type {typeof entities[number]} */ e, /** @type {string} */ id) => (e.kind === 'uuid' ? UUID.test(id) : /^\d+$/.test(id));
   const q = (/** @type {string} */ s) => `"${s}"`;
   /** @type {Set<import('node:http').ServerResponse>} */ const listeners = new Set();
   const emit = (/** @type {any} */ event) => { for (const res of listeners) res.write(`data: ${JSON.stringify(event)}\n\n`); };
@@ -81,10 +88,10 @@ export function createBackendHandler(model, db) {
   /** @param {typeof entities[number]} e @param {any} row */
   const toRecord = (e, row) => {
     /** @type {Record<string, any>} */ const out = { id: row.id };
-    for (const { key, column, field } of e.fields) out[key] = row[column] === null || row[column] === undefined ? null : field.type === 'boolean' ? row[column] === 1 : row[column];
+    for (const { key, column, field } of e.fields) out[key] = row[column] === null || row[column] === undefined ? null : field.type === 'boolean' ? row[column] === 1 : field.type === 'json' ? JSON.parse(row[column]) : row[column];
     return out;
   };
-  const toColumn = (/** @type {Field} */ field, /** @type {any} */ v) => (field.type === 'boolean' && v !== null ? (v ? 1 : 0) : v);
+  const toColumn = (/** @type {Field} */ field, /** @type {any} */ v) => (v === null ? null : field.type === 'boolean' ? (v ? 1 : 0) : field.type === 'json' ? JSON.stringify(v) : v);
 
   /** Checks a body against an entity. `partial` is an update: fields not sent stay as they are. */
   const checkBody = (/** @type {typeof entities[number]} */ e, /** @type {any} */ body, /** @type {boolean} */ partial) => {
@@ -94,8 +101,12 @@ export function createBackendHandler(model, db) {
     for (const k of Object.keys(body)) if (!known.has(k)) fields[k] = 'is not a field of ' + e.name;
     for (const { key, field } of e.fields) {
       if (!(key in body)) { if (!partial && field.required && field.default === undefined) fields[key] = 'is required'; continue; }
-      const msg = problemWith(field, body[key]);
+      const msg = problemWith(field, body[key], refKind(field));
       if (msg) fields[key] = msg;
+      else if (field.type === 'ref' && body[key] !== null) {
+        const target = byName.get(/** @type {string} */ (field.to));
+        if (target && !db.prepare(`SELECT 1 FROM ${q(target.table)} WHERE "id" = ?`).get(target.kind === 'uuid' ? body[key] : Number(body[key]))) fields[key] = `does not exist in ${target.name}`;
+      }
     }
     if (Object.keys(fields).length) throw new HttpError(422, 'validation_failed', 'Some fields are not valid.', fields);
   };
@@ -128,18 +139,22 @@ export function createBackendHandler(model, db) {
     if (sort) {
       const desc = sort.startsWith('-');
       const name = desc ? sort.slice(1) : sort;
-      const target = name === 'id' ? { column: 'id' } : e.fields.find((f) => f.key === name);
+      const target = name === 'id' ? { column: 'id' } : e.fields.find((f) => f.key === name && f.field.type !== 'json');
       if (!target) throw new HttpError(400, 'bad_request', `sort: "${name}" is not a field of ${e.name}.`);
       order = `${q(target.column)} ${desc ? 'DESC' : 'ASC'}, ${q('id')} ASC`;
     }
     const where = [];
     /** @type {any[]} */ const args = [];
     for (const { key, column, field } of e.fields) {
-      if (!(field.enum || field.type === 'boolean') || !query.has(key)) continue;
+      if (!(field.enum || field.type === 'boolean' || field.type === 'ref') || !query.has(key)) continue;
       const raw = /** @type {string} */ (query.get(key));
       if (field.type === 'boolean') {
         if (raw !== 'true' && raw !== 'false') throw new HttpError(400, 'bad_request', `${key} must be true or false.`);
         args.push(raw === 'true' ? 1 : 0);
+      } else if (field.type === 'ref') {
+        const target = byName.get(/** @type {string} */ (field.to));
+        if (!target || !validId(target, raw)) throw new HttpError(400, 'bad_request', `${key} must be the id of a ${field.to}.`);
+        args.push(target.kind === 'uuid' ? raw : Number(raw));
       } else {
         if (!field.enum?.includes(raw)) throw new HttpError(400, 'bad_request', `${key} must be one of ${field.enum?.join(', ')}.`);
         args.push(raw);
@@ -153,7 +168,7 @@ export function createBackendHandler(model, db) {
   };
 
   const find = (/** @type {typeof entities[number]} */ e, /** @type {string} */ id) => {
-    const row = /^\d+$/.test(id) ? db.prepare(`SELECT * FROM ${q(e.table)} WHERE "id" = ?`).get(Number(id)) : undefined;
+    const row = validId(e, id) ? db.prepare(`SELECT * FROM ${q(e.table)} WHERE "id" = ?`).get(e.kind === 'uuid' ? id : Number(id)) : undefined;
     if (!row) throw new HttpError(404, 'not_found', `${e.name} ${id} does not exist.`);
     return row;
   };
@@ -161,11 +176,13 @@ export function createBackendHandler(model, db) {
   const create = (/** @type {typeof entities[number]} */ e, /** @type {any} */ body) => {
     checkBody(e, body, false);
     const given = e.fields.filter((f) => f.key in body);
-    const sql = given.length
-      ? `INSERT INTO ${q(e.table)} (${given.map((f) => q(f.column)).join(', ')}) VALUES (${given.map(() => '?').join(', ')})`
+    const newId = e.kind === 'uuid' ? randomUUID() : undefined;
+    const columns = [...(newId ? ['id'] : []), ...given.map((f) => f.column)];
+    const sql = columns.length
+      ? `INSERT INTO ${q(e.table)} (${columns.map(q).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`
       : `INSERT INTO ${q(e.table)} DEFAULT VALUES`;
-    const info = write(e, () => db.prepare(sql).run(...given.map((f) => toColumn(f.field, body[f.key]))));
-    const record = toRecord(e, db.prepare(`SELECT * FROM ${q(e.table)} WHERE "id" = ?`).get(Number(info.lastInsertRowid)));
+    const info = write(e, () => db.prepare(sql).run(...(newId ? [newId] : []), ...given.map((f) => toColumn(f.field, body[f.key]))));
+    const record = toRecord(e, db.prepare(`SELECT * FROM ${q(e.table)} WHERE "id" = ?`).get(newId ?? Number(info.lastInsertRowid)));
     emit({ type: 'resync' });
     return record;
   };
@@ -174,15 +191,18 @@ export function createBackendHandler(model, db) {
     const before = toRecord(e, find(e, id));
     checkBody(e, body, true);
     const given = e.fields.filter((f) => f.key in body);
-    if (given.length) write(e, () => db.prepare(`UPDATE ${q(e.table)} SET ${given.map((f) => `${q(f.column)} = ?`).join(', ')} WHERE "id" = ?`).run(...given.map((f) => toColumn(f.field, body[f.key])), Number(id)));
+    if (given.length) write(e, () => db.prepare(`UPDATE ${q(e.table)} SET ${given.map((f) => `${q(f.column)} = ?`).join(', ')} WHERE "id" = ?`).run(...given.map((f) => toColumn(f.field, body[f.key])), e.kind === 'uuid' ? id : Number(id)));
     const after = toRecord(e, find(e, id));
-    for (const { key } of given) if (after[key] !== before[key]) emit({ type: 'patch', entity: e.name, id: String(after.id), path: `/${key}`, value: after[key] });
+    for (const { key } of given) if (JSON.stringify(after[key]) !== JSON.stringify(before[key])) emit({ type: 'patch', entity: e.name, id: String(after.id), path: `/${key}`, value: after[key] });
     return after;
   };
 
   const remove = (/** @type {typeof entities[number]} */ e, /** @type {string} */ id) => {
     find(e, id);
-    db.prepare(`DELETE FROM ${q(e.table)} WHERE "id" = ?`).run(Number(id));
+    try { db.prepare(`DELETE FROM ${q(e.table)} WHERE "id" = ?`).run(e.kind === 'uuid' ? id : Number(id)); } catch (err) {
+      if (/FOREIGN KEY constraint failed/.test(String(/** @type {Error} */ (err).message))) throw new HttpError(409, 'conflict', `${e.name} ${id} is still used by another record, so it cannot be deleted.`);
+      throw err;
+    }
     emit({ type: 'resync' });
   };
 
@@ -270,7 +290,8 @@ export async function openDatabase(model, file) {
       const f = entity.fields[key];
       const definition = new RegExp(`^  ("${column}" .*?),?$`, 'm').exec(sql.slice(sql.indexOf(`CREATE TABLE "${table}"`)))?.[1];
       if (!definition || f.unique || (f.required && f.default === undefined)) { stuck.push(column); continue; }
-      db.exec(`ALTER TABLE "${table}" ADD COLUMN ${definition}`);
+      const target = f.type === 'ref' && f.to ? ` REFERENCES "${tableName(f.to)}" ("id") ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}` : '';
+      db.exec(`ALTER TABLE "${table}" ADD COLUMN ${definition}${target}`);
     }
     // A column the model no longer has is left alone, unless it would now refuse every insert.
     const known = new Set(['id', ...Object.keys(entity.fields).map(snake)]);

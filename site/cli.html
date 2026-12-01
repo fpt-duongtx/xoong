@@ -490,7 +490,7 @@ rendered index.html -&gt; out/index.html</code></pre>
 <p>See <a href="arch-build.html#prerendering-with-xoong-ssr">Prerendering with @xoong/ssr</a> for what the output contains and its limits.</p>
 
 <h2 id="xoong-model">xoong model</h2>
-<p>Makes the OpenAPI document and the SQL from a small data model: the first step when you have no backend and no document yet. The model lists entities and their fields (a type, <code>required</code>, <code>unique</code>, <code>maxLength</code>, <code>enum</code>, <code>default</code>); every entity also gets an integer <code>id</code> from the database. The document follows the <a href="backend.html">backend contract</a> and is the same for every database, so screens do not change when the database does. It is a Draft: the format may change in any 0.0.x release. Decision and plans: <code>docs/decisions/0015-model-and-dev-backend.md</code>.</p>
+<p>Makes the OpenAPI document and the SQL from a small data model: the first step when you have no backend and no document yet. The model lists entities and their fields (a type, <code>required</code>, <code>unique</code>, <code>maxLength</code>, <code>enum</code>, <code>default</code>); every entity also gets an <code>id</code> from the database, an integer or, with <code>"id": "uuid"</code> on the entity, a uuid. A field can also be <code>json</code> (any JSON value) or <code>ref</code>: the id of a record of the entity named by <code>to</code>, with <code>onDelete</code> <code>restrict</code>, <code>cascade</code> or <code>set null</code>; a reference becomes a foreign key and a filter on the list. Two entities cannot point at each other. The document follows the <a href="backend.html">backend contract</a> and is the same for every database, so screens do not change when the database does. It is a Draft: the format may change in any 0.0.x release. Decision and plans: <code>docs/decisions/0015-model-and-dev-backend.md</code>.</p>
 <pre class="plain" data-lang="bash" tabindex="0"><code>xoong model &lt;model.json&gt; [--dialect sqlite|postgres|mysql] [--out generated]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
@@ -504,11 +504,12 @@ rendered index.html -&gt; out/index.html</code></pre>
 <h3>Change the model</h3>
 <p>Seven sub-commands change the model file the same way every time: one fixed order and layout, so a change is a small diff, and each prints what it touches (tables, operations, screens). A change that would break the model is refused with the fix. Adding what is already there changes nothing. <code>--dry-run</code> prints without writing. The MCP server has the same operations as the <code>change_model</code> tool, and a library calls <code>applyModelEdit</code> from <code>@xoong/cli/model</code>.</p>
 <h4>add-entity</h4>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model add-entity &lt;model.json&gt; &lt;Entity&gt; [--field name:string]... [--dry-run]</code></pre>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model add-entity &lt;model.json&gt; &lt;Entity&gt; [--field name:string]... [--id uuid] [--dry-run]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><code>--field</code></td><td>none</td><td>A field of the entity as name:type (string, integer, number, boolean, date, datetime). Give it once for each field; refine one afterwards with add-field. May be given more than once.</td></tr>
+<tr><td><code>--field</code></td><td>none</td><td>A field of the entity as name:type (string, integer, number, boolean, date, datetime, json), or authorId:ref:User for a reference to another entity. Give it once for each field; refine one afterwards with add-field. May be given more than once.</td></tr>
+<tr><td><code>--id</code></td><td><code>integer</code></td><td>The kind of id of the entity: integer (made by the database) or uuid. One of <code>integer</code> or <code>uuid</code>.</td></tr>
 <tr><td><code>--dry-run</code></td><td>off</td><td>Print what the change does and touches, and do not write the file.</td></tr>
 </tbody></table></div>
 <h4>rename-entity</h4>
@@ -526,11 +527,13 @@ rendered index.html -&gt; out/index.html</code></pre>
 <tr><td><code>--dry-run</code></td><td>off</td><td>Print what the change does and touches, and do not write the file.</td></tr>
 </tbody></table></div>
 <h4>add-field</h4>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model add-field &lt;model.json&gt; &lt;Entity.field&gt; <span class="tok-a">--type</span> string [--max-length 60] [--enum admin,member] [--default member] [--format email] [--required] [--unique] [--dry-run]</code></pre>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model add-field &lt;model.json&gt; &lt;Entity.field&gt; <span class="tok-a">--type</span> string [--to User] [--on-delete cascade] [--max-length 60] [--enum admin,member] [--default member] [--format email] [--required] [--unique] [--dry-run]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><code>--type</code></td><td><em>required</em></td><td>The type: string, integer, number, boolean, date or datetime.</td></tr>
+<tr><td><code>--type</code></td><td><em>required</em></td><td>The type: string, integer, number, boolean, date, datetime, json or ref (the id of a record of another entity: give --to).</td></tr>
+<tr><td><code>--to</code></td><td>none</td><td>For a ref field: the entity it points at.</td></tr>
+<tr><td><code>--on-delete</code></td><td><code>restrict</code></td><td>For a ref field: what happens to this record when the one it points at is deleted. One of <code>restrict</code> or <code>cascade</code> or <code>set null</code>.</td></tr>
 <tr><td><code>--max-length</code></td><td>none</td><td>The longest text of a string field.</td></tr>
 <tr><td><code>--enum</code></td><td>none</td><td>The only values of a string field, separated by commas.</td></tr>
 <tr><td><code>--default</code></td><td>none</td><td>The value when none is given, read as the type of the field.</td></tr>
