@@ -83,8 +83,11 @@ const GLANCE = {
   doctor: ['Audits the document and says what limits xoong, with a fix for each finding.', 'The document, a hints file', 'Nothing'],
   new: ['Creates a project with a first list screen.', 'The document', 'A project folder'],
   check: ['Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.', 'HTML, JavaScript and TypeScript files, <code>operations.json</code>', 'Nothing'],
+  backend: ['Runs a development backend (SQLite) made from the data model: list, create, read, update and delete for every entity, validation, and live events. For development only.', 'A model file (JSON)', 'A SQLite file (<code>.xoong/dev.db</code>)'],
   'check-backend': ['Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.', 'A base URL, <code>operations.json</code>', 'Nothing (the backend is never written to)'],
   model: ['Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).', 'A model file (JSON)', '<code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code>'],
+  'add drizzle': ['Connects the model to Drizzle: the schema, drizzle-kit configuration, the db client for your driver, an .env.example, scripts, and optionally a docker-compose.yml. Installs nothing and never connects to a database.', 'The model file', 'Files in the project and scripts in package.json'],
+  'model import': ['Reads the data model of an existing database from its SQL (pg_dump, drizzle-kit, MySQL or SQLite dumps) and lists what the model cannot say. It never connects to a database.', 'A SQL file', 'The model file (not replaced unless <code>--force</code>)'],
   'model add-entity': ['Adds an entity with its first fields to the model file.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
   'model rename-entity': ['Renames an entity; its table, operations and paths follow.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
   'model remove-entity': ['Removes an entity.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
@@ -96,7 +99,7 @@ const GLANCE = {
   build: ['Writes static files that run under a strict Content-Security-Policy.', 'Every page under the root and what they reference', '<code>dist/</code> and <code>dist/build-report.json</code>'],
   'i18n extract': ['Lists the translatable texts (<code>xo-t</code>) with their source text.', 'HTML and JavaScript files', 'A catalog (JSON): a file, or standard output'],
   'i18n check': ['Compares a translation with the source catalog.', 'Two catalog files', 'Nothing'],
-  dev: ['Serves the app while you work: static files, an API proxy, TypeScript.', 'The project folder', 'Nothing'],
+  dev: ['Serves the app while you work: static files, an API proxy, TypeScript. With <code>--model</code> it also runs the development backend and follows the model file.', 'The project folder, a model file (optional)', 'With <code>--model</code>: <code>generated/openapi.json</code>, <code>.xoong/</code>, the SQLite file'],
 };
 for (const command of USAGE) if (!GLANCE[command.name]) throw new Error(`tooling-pages: the command "${command.name}" has no entry in GLANCE`);
 
@@ -223,6 +226,7 @@ $ npx xoong check-backend http://localhost:8080 --stream /events
 5 requests (GET only), 0 errors, 0 warnings`)}
 <p>It checks the list shape, the id of every row, ${c('limit')} and ${c('sort')}, a JSON ${c('404')}, and with ${c('--stream')} the content type and first event of the live endpoint. It cannot check what needs a write: that a ${c('POST')} returns the changed record, that a ${c('422')} carries field messages. Those stay a manual checklist in ${c('docs/backend-contract.md')}.</p>
 ${table(['Code', 'Level', 'Meaning'], Object.entries(BACKEND_CODES).map(([id, [level, text]]) => [c(id), level, md(text)]))}
+<p>No backend yet? ${link('cli.html#xoong-backend', c('xoong backend model.json'))} runs a development one from a data model, and it passes this check. It is for development only.</p>
 ${see(link('data.html', 'Data and tables'), link('cli.html#xoong-check-backend', 'xoong check-backend'), link('codes.html', 'Error codes'))}
 `,
 };
@@ -322,6 +326,7 @@ ${table(['Codes', 'What they find'], CODE_FAMILIES.filter((f) => f.tool === 'che
 <li><strong>Static files</strong> from the root, with ${c('Cache-Control: no-cache')}. There is no live reload yet: refresh the page.</li>
 <li><strong>An import map.</strong> An HTML page that has none gets one before its first script, listing the installed xoong packages (and those named in ${c('packages')}), so ${c("import '@xoong/data'")} works as it is.</li>
 <li><strong>TypeScript.</strong> A ${c('.ts')} file is served as JavaScript, with its types stripped (erasable syntax only: no ${c('enum')}, ${c('namespace')} or parameter properties; lines and columns stay the same). Import your own files with the ${c('.ts')} extension.</li>
+<li><strong>A data model</strong>, with ${c('--model model.json')} (or ${c('"model"')} in ${c('xoong.config.json')}): it writes ${c('generated/openapi.json')} and runs ${c('sync')}, runs ${link('#xoong-backend', c('xoong backend'))} (port 8787, ${c('--backend-port')}) and proxies ${c('/api')} to it, and watches the model file. After a valid change (for example ${c('xoong model add-field')}) it writes everything again and restarts the backend, and a new column is added to the database by itself; a change that is not valid is printed and the last good model keeps running. One terminal, no proxy flags.</li>
 <li><strong>A proxy</strong> for every prefix you give. ${c('/api/people')} reaches ${c('http://localhost:8080')} as ${c('/people')}: the prefix is removed, so put it in the target (${c('/api=http://localhost:8080/api')}) to keep it. Whole path segments only (${c('/api')} does not match ${c('/apix')}), the longest prefix first, bodies streamed both ways (server-sent events pass through), and a backend that does not answer gives a 502 with the reason.</li>
 <li><strong>${c('--spa')}</strong> answers a path without a file extension with ${c('index.html')}, for an app with an ${c('<xo-router>')}.</li>
 <li><strong>${c('--base')}</strong> (or ${c('base')} in the config, or the ${c('X-Forwarded-Prefix')} header) prefixes the import map and root-absolute asset URLs, the same prefix as ${c('xoong build --base')}. A request that still carries the prefix is served from the root.</li>
@@ -394,12 +399,25 @@ rendered index.html -> out/index.html`)}
 <p>See ${link('arch-build.html#prerendering-with-xoong-ssr', 'Prerendering with @xoong/ssr')} for what the output contains and its limits.</p>
 
 <h2>xoong model</h2>
-<p>Makes the OpenAPI document and the SQL from a small data model: the first step when you have no backend and no document yet. The model lists entities and their fields (a type, ${c('required')}, ${c('unique')}, ${c('maxLength')}, ${c('enum')}, ${c('default')}); every entity also gets an integer ${c('id')} from the database. The document follows the ${link('backend.html', 'backend contract')} and is the same for every database, so screens do not change when the database does. It is a Draft: the format may change in any 0.0.x release. Decision and plans: ${c('docs/decisions/0015-model-and-dev-backend.md')}.</p>
+<p>Makes the OpenAPI document and the SQL from a small data model: the first step when you have no backend and no document yet. The model lists entities and their fields (a type, ${c('required')}, ${c('unique')}, ${c('maxLength')}, ${c('enum')}, ${c('default')}); every entity also gets an ${c('id')} from the database, an integer or, with ${c('"id": "uuid"')} on the entity, a uuid. A field can also be ${c('json')} (any JSON value) or ${c('ref')}: the id of a record of the entity named by ${c('to')}, with ${c('onDelete')} ${c('restrict')}, ${c('cascade')} or ${c('set null')}; a reference becomes a foreign key and a filter on the list. Two entities cannot point at each other. The document follows the ${link('backend.html', 'backend contract')} and is the same for every database, so screens do not change when the database does. It is a Draft: the format may change in any 0.0.x release. Decision and plans: ${c('docs/decisions/0015-model-and-dev-backend.md')}.</p>
 ${reference('model')}
 ${term(`
 $ npx xoong model model.json --dialect postgres
 1 entities -> generated/openapi.json, generated/schema.postgres.sql
   next: xoong sync generated/openapi.json`)}
+<h3>Start from a database you already have</h3>
+<p>${c('xoong model import')} reads the SQL of a database that already exists (${c('pg_dump --schema-only')}, the SQL of drizzle-kit, a MySQL or SQLite dump) and writes a model file. It never connects to a database. It reads tables with a single ${c('id')} primary key (an integer or a uuid), the column types of the model, ${c('NOT NULL')}, ${c('UNIQUE')}, plain defaults, ${c('CHECK (col IN (...))')} as an enum, and foreign keys with their ${c('ON DELETE')}. <strong>Everything else is left out and listed with its reason</strong>, so you see what the model does not cover: indexes, join tables with a composite key, arrays and other types, defaults such as ${c('now()')}, other checks, a table whose name is not the plural of an entity name (the model makes the table name from the entity), and a column the model refuses (a reserved word). It was tested on the dumps of PostgreSQL 17 and on the SQL that ${c('xoong model')} writes for the three databases; MySQL and SQLite dumps made by other tools are read on the same rules and have not been tried on real ones.</p>
+${reference('model import')}
+${term(`
+$ pg_dump --schema-only --no-owner "$DATABASE_URL" > schema.sql
+$ npx xoong model import schema.sql
+2 of 4 tables imported; not in the model:
+  article_tags: a composite primary key (article_id, tag): a join table, which the model cannot say yet
+  users.legacy: the type bytea is not in the model
+  indexes: 1 index (the model has none; the database keeps its own)
+  written: model.json
+  next: xoong model model.json, then xoong sync generated/openapi.json`)}
+<p>The model is for the screens and the OpenAPI document; it does not replace your migrations. Keep the tool that migrates your database (drizzle-kit, Prisma, SQL files) and read the left-out list as the part of the database that xoong does not know about.</p>
 <h3>Change the model</h3>
 <p>Seven sub-commands change the model file the same way every time: one fixed order and layout, so a change is a small diff, and each prints what it touches (tables, operations, screens). A change that would break the model is refused with the fix. Adding what is already there changes nothing. ${c('--dry-run')} prints without writing. The MCP server has the same operations as the ${c('change_model')} tool, and a library calls ${c('applyModelEdit')} from ${c('@xoong/cli/model')}.</p>
 ${['model add-entity', 'model rename-entity', 'model remove-entity', 'model add-field', 'model change-field', 'model rename-field', 'model remove-field'].map((n) => `<h4>${n.replace('model ', '')}</h4>\n${reference(n)}`).join('\n')}
@@ -410,6 +428,31 @@ changed model.json:
   schemas User, NewUser, UpdateUser: property email
   screens: a table or form that should show email needs the column or the field`)}
 <p>A model that cannot work in every supported database is refused with the fix (a name that is a reserved word, a table name longer than PostgreSQL's 63 characters, a unique string with no ${c('maxLength')}). The SQL of SQLite is run by the tests; the SQL of PostgreSQL and MySQL is compared with stored files and has not been run on a real server.</p>
+
+<h2>xoong backend</h2>
+<p>Runs a <strong>development</strong> backend from the model: every operation of the document that ${c('xoong model')} writes, over SQLite, with validation (types, ${c('required')}, ${c('maxLength')}, ${c('enum')}, ${c('unique')}, email and URL formats; a wrong field is a ${c('422')} with a message per field), ${c('limit')}, ${c('offset')}, ${c('sort')} and a filter for every enum and boolean field, and the live endpoint ${c('/_events')} (a ${c('patch')} event for a changed field, ${c('resync')} for a create or a delete). It follows the ${link('backend.html', 'backend contract')}, so ${link('cli.html#xoong-check-backend', c('xoong check-backend'))} finds nothing to report, and every screen works against it.</p>
+<p>It is for development and says so: it listens on ${c('127.0.0.1')} only, answers any origin, has no authentication, and keeps its data in a local file. It migrates only by adding: a new column is added to the table in place (not a unique one, nor a required one with no default); for anything else it says so, and ${c('--reset')} makes the database again (the data is lost). SQLite is ${c('node:sqlite')}, so the command adds no dependency; it needs Node 22.13 or later and says what to do on an older Node. The way out to a real backend is the document and the SQL of ${c('xoong model')}, tested with ${c('xoong check-backend')}.</p>
+${reference('backend')}
+${term(`
+$ npx xoong backend model.json
+xoong backend (development only: no authentication, any origin, data in .xoong/dev.db)
+  http://127.0.0.1:8787  live events: http://127.0.0.1:8787/_events
+  check it: xoong check-backend http://127.0.0.1:8787 --stream /_events`)}
+
+<h2 id="xoong-add">xoong add drizzle</h2>
+<p>Connects the model to ${c('Drizzle')}, the way ${c('sv add drizzle')} does for Svelte: xoong writes files into your project, says what to install, and <strong>Drizzle owns the migrations</strong>, so a database that has data keeps its rows. It asks for the database (PostgreSQL, MySQL, SQLite) and the client (${c('neon')}, ${c('postgres-js')}, ${c('pg')}, ${c('mysql2')}, ${c('better-sqlite3')}, ${c('libsql')}) when you do not give them. It writes ${c('generated/schema.drizzle.ts')} (made from the model), ${c('drizzle.config.ts')}, ${c('src/db/index.ts')}, ${c('.env.example')}, the scripts ${c('db:generate')}, ${c('db:migrate')}, ${c('db:push')} and ${c('db:studio')}, and with ${c('--docker')} a ${c('docker-compose.yml')}. It installs nothing, never connects to a database and keeps files that exist. ${c('xoong model --drizzle')} writes the schema again after a change of the model. What was run on real servers, and what was not, is on ${c('docs/database.md')}.</p>
+${reference('add drizzle')}
+${term(`
+$ npx xoong add drizzle --database postgres --client neon
+xoong add drizzle: postgres + neon (TypeScript)
+  wrote: generated/schema.drizzle.ts, drizzle.config.ts, src/db/index.ts, .env.example
+  package.json scripts added: db:schema, db:generate, db:migrate, db:push, db:studio
+Install (xoong installs nothing):
+  npm install drizzle-orm @neondatabase/serverless
+  npm install -D drizzle-kit
+Next:
+  1. cp .env.example .env, and set DATABASE_URL
+  2. npm run db:generate, read the SQL in ./drizzle, then npm run db:migrate`)}
 
 <h2>xoong check-backend</h2>
 <p>Asks a running backend whether it follows the ${link('backend.html', 'backend contract')}: the list shape (${c('items')}, ${c('total')}), the id of every row, ${c('limit')} and ${c('sort')}, a JSON ${c('404')}, and with ${c('--stream')} the content type and the first event of the live endpoint. It sends only ${c('GET')} requests, so it never writes to the backend. What needs a write (that a ${c('POST')} returns the changed record, that a ${c('422')} carries field messages) it cannot check, and it says so.</p>

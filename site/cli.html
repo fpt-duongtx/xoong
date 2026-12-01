@@ -235,7 +235,10 @@ npx xoong <span class="tok-a">--help</span></code></pre></section>
 <tr><td><a href="#xoong-new"><code>xoong&nbsp;new</code></a></td><td>Creates a project with a first list screen.</td><td>The document</td><td>A project folder</td></tr>
 <tr><td><a href="#xoong-check"><code>xoong&nbsp;check</code></a></td><td>Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.</td><td>HTML, JavaScript and TypeScript files, <code>operations.json</code></td><td>Nothing</td></tr>
 <tr><td><a href="#xoong-check-backend"><code>xoong&nbsp;check-backend</code></a></td><td>Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.</td><td>A base URL, <code>operations.json</code></td><td>Nothing (the backend is never written to)</td></tr>
+<tr><td><a href="#xoong-backend"><code>xoong&nbsp;backend</code></a></td><td>Runs a development backend (SQLite) made from the data model: list, create, read, update and delete for every entity, validation, and live events. For development only.</td><td>A model file (JSON)</td><td>A SQLite file (<code>.xoong/dev.db</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model</code></a></td><td>Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).</td><td>A model file (JSON)</td><td><code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code></td></tr>
+<tr><td><a href="#xoong-add"><code>xoong&nbsp;add drizzle</code></a></td><td>Connects the model to Drizzle: the schema, drizzle-kit configuration, the db client for your driver, an .env.example, scripts, and optionally a docker-compose.yml. Installs nothing and never connects to a database.</td><td>The model file</td><td>Files in the project and scripts in package.json</td></tr>
+<tr><td><a href="#xoong-model"><code>xoong&nbsp;model import</code></a></td><td>Reads the data model of an existing database from its SQL (pg_dump, drizzle-kit, MySQL or SQLite dumps) and lists what the model cannot say. It never connects to a database.</td><td>A SQL file</td><td>The model file (not replaced unless <code>--force</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model add-entity</code></a></td><td>Adds an entity with its first fields to the model file.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model rename-entity</code></a></td><td>Renames an entity; its table, operations and paths follow.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model remove-entity</code></a></td><td>Removes an entity.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
@@ -247,7 +250,7 @@ npx xoong <span class="tok-a">--help</span></code></pre></section>
 <tr><td><a href="#xoong-build"><code>xoong&nbsp;build</code></a></td><td>Writes static files that run under a strict Content-Security-Policy.</td><td>Every page under the root and what they reference</td><td><code>dist/</code> and <code>dist/build-report.json</code></td></tr>
 <tr><td><a href="#xoong-i18n"><code>xoong&nbsp;i18n extract</code></a></td><td>Lists the translatable texts (<code>xo-t</code>) with their source text.</td><td>HTML and JavaScript files</td><td>A catalog (JSON): a file, or standard output</td></tr>
 <tr><td><a href="#xoong-i18n"><code>xoong&nbsp;i18n check</code></a></td><td>Compares a translation with the source catalog.</td><td>Two catalog files</td><td>Nothing</td></tr>
-<tr><td><a href="#xoong-dev"><code>xoong&nbsp;dev</code></a></td><td>Serves the app while you work: static files, an API proxy, TypeScript.</td><td>The project folder</td><td>Nothing</td></tr>
+<tr><td><a href="#xoong-dev"><code>xoong&nbsp;dev</code></a></td><td>Serves the app while you work: static files, an API proxy, TypeScript. With <code>--model</code> it also runs the development backend and follows the model file.</td><td>The project folder, a model file (optional)</td><td>With <code>--model</code>: <code>generated/openapi.json</code>, <code>.xoong/</code>, the SQLite file</td></tr>
 </tbody></table></div>
 <p>A project uses them in this order: <code>sync</code> when the API changes, <code>check</code> while you write screens, <code>dev</code> to look at them, <code>build</code> to ship them.</p>
 <xo-tabs label="A project, day to day" class="example">
@@ -387,12 +390,13 @@ screens/people.html:2:34  error XO270  xo-confirm-kind does nothing without xo-c
 <li><strong>Static files</strong> from the root, with <code>Cache-Control: no-cache</code>. There is no live reload yet: refresh the page.</li>
 <li><strong>An import map.</strong> An HTML page that has none gets one before its first script, listing the installed xoong packages (and those named in <code>packages</code>), so <code>import '@xoong/data'</code> works as it is.</li>
 <li><strong>TypeScript.</strong> A <code>.ts</code> file is served as JavaScript, with its types stripped (erasable syntax only: no <code>enum</code>, <code>namespace</code> or parameter properties; lines and columns stay the same). Import your own files with the <code>.ts</code> extension.</li>
+<li><strong>A data model</strong>, with <code>--model model.json</code> (or <code>"model"</code> in <code>xoong.config.json</code>): it writes <code>generated/openapi.json</code> and runs <code>sync</code>, runs <a href="#xoong-backend"><code>xoong backend</code></a> (port 8787, <code>--backend-port</code>) and proxies <code>/api</code> to it, and watches the model file. After a valid change (for example <code>xoong model add-field</code>) it writes everything again and restarts the backend, and a new column is added to the database by itself; a change that is not valid is printed and the last good model keeps running. One terminal, no proxy flags.</li>
 <li><strong>A proxy</strong> for every prefix you give. <code>/api/people</code> reaches <code>http://localhost:8080</code> as <code>/people</code>: the prefix is removed, so put it in the target (<code>/api=http://localhost:8080/api</code>) to keep it. Whole path segments only (<code>/api</code> does not match <code>/apix</code>), the longest prefix first, bodies streamed both ways (server-sent events pass through), and a backend that does not answer gives a 502 with the reason.</li>
 <li><strong><code>--spa</code></strong> answers a path without a file extension with <code>index.html</code>, for an app with an <code>&lt;xo-router&gt;</code>.</li>
 <li><strong><code>--base</code></strong> (or <code>base</code> in the config, or the <code>X-Forwarded-Prefix</code> header) prefixes the import map and root-absolute asset URLs, the same prefix as <code>xoong build --base</code>. A request that still carries the prefix is served from the root.</li>
 <li><strong>Safe on a shared network.</strong> It listens on 127.0.0.1 only, serves nothing outside the root, hides folders that start with a dot (except <code>.xoong</code> and <code>.well-known</code>) and refuses a <code>Host</code> that is not local (<code>allowedHosts</code> adds names; <code>"*"</code> turns the check off).</li>
 </ul>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong dev [--root .] [--base /admin] [--port 5173] [--proxy /api=http://localhost:8080]... [--spa]</code></pre>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong dev [--root .] [--base /admin] [--port 5173] [--proxy /api=http://localhost:8080]... [--spa] [--model model.json] [--backend-port 8787] [--db .xoong/dev.db] [--reset]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
@@ -401,6 +405,10 @@ screens/people.html:2:34  error XO270  xo-confirm-kind does nothing without xo-c
 <tr><td><code>--port</code></td><td><code>5173</code></td><td>The port, a number from 0 to 65535 (0 lets the system pick one). The server listens on 127.0.0.1 only.</td></tr>
 <tr><td><code>--proxy</code></td><td>none</td><td>Forward the requests under a prefix to a backend, written /prefix=http://host:port. It adds to proxy of xoong.config.json; for the same prefix the flag wins. May be given more than once.</td></tr>
 <tr><td><code>--spa</code></td><td>off</td><td>Answer every path without a file extension with index.html, for an app with an &lt;xo-router&gt;.</td></tr>
+<tr><td><code>--model</code></td><td>none</td><td>Start from a data model (also "model" in xoong.config.json): write generated/openapi.json and run sync, run the development backend (see xoong backend), proxy /api to it, and write everything again and restart the backend when the model file changes. A change that is not valid is printed and the last good model keeps running.</td></tr>
+<tr><td><code>--backend-port</code></td><td><code>8787</code></td><td>With --model: the port of the development backend (also "backendPort" in xoong.config.json).</td></tr>
+<tr><td><code>--db</code></td><td><code>.xoong/dev.db</code></td><td>With --model: the SQLite file of the development backend, or :memory:.</td></tr>
+<tr><td><code>--reset</code></td><td>off</td><td>With --model: delete the database first and make it again from the model.</td></tr>
 </tbody></table></div>
 <pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong dev
 xoong dev  http://127.0.0.1:5173   (root: /home/you/people-app)
@@ -484,25 +492,45 @@ rendered index.html -&gt; out/index.html</code></pre>
 <p>See <a href="arch-build.html#prerendering-with-xoong-ssr">Prerendering with @xoong/ssr</a> for what the output contains and its limits.</p>
 
 <h2 id="xoong-model">xoong model</h2>
-<p>Makes the OpenAPI document and the SQL from a small data model: the first step when you have no backend and no document yet. The model lists entities and their fields (a type, <code>required</code>, <code>unique</code>, <code>maxLength</code>, <code>enum</code>, <code>default</code>); every entity also gets an integer <code>id</code> from the database. The document follows the <a href="backend.html">backend contract</a> and is the same for every database, so screens do not change when the database does. It is a Draft: the format may change in any 0.0.x release. Decision and plans: <code>docs/decisions/0015-model-and-dev-backend.md</code>.</p>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model &lt;model.json&gt; [--dialect sqlite|postgres|mysql] [--out generated]</code></pre>
+<p>Makes the OpenAPI document and the SQL from a small data model: the first step when you have no backend and no document yet. The model lists entities and their fields (a type, <code>required</code>, <code>unique</code>, <code>maxLength</code>, <code>enum</code>, <code>default</code>); every entity also gets an <code>id</code> from the database, an integer or, with <code>"id": "uuid"</code> on the entity, a uuid. A field can also be <code>json</code> (any JSON value) or <code>ref</code>: the id of a record of the entity named by <code>to</code>, with <code>onDelete</code> <code>restrict</code>, <code>cascade</code> or <code>set null</code>; a reference becomes a foreign key and a filter on the list. Two entities cannot point at each other. The document follows the <a href="backend.html">backend contract</a> and is the same for every database, so screens do not change when the database does. It is a Draft: the format may change in any 0.0.x release. Decision and plans: <code>docs/decisions/0015-model-and-dev-backend.md</code>.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model &lt;model.json&gt; [--dialect sqlite|postgres|mysql] [--out generated] [--drizzle]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><code>--dialect</code></td><td><code>sqlite</code></td><td>The database the SQL is written for. The OpenAPI document is the same for all of them. One of <code>sqlite</code> or <code>postgres</code> or <code>mysql</code>.</td></tr>
 <tr><td><code>--out</code></td><td><code>generated</code></td><td>The folder for openapi.json and schema.&lt;dialect&gt;.sql (created when it is missing). Nothing outside it is touched.</td></tr>
+<tr><td><code>--drizzle</code></td><td>off</td><td>Also write schema.drizzle.ts (schema.drizzle.js without a tsconfig.json): the schema for Drizzle, in the dialect given. drizzle-kit makes the migrations from it (xoong add drizzle).</td></tr>
 </tbody></table></div>
 <pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong model model.json <span class="tok-a">--dialect</span> postgres
 1 entities -&gt; generated/openapi.json, generated/schema.postgres.sql
   next: xoong sync generated/openapi.json</code></pre>
-<h3>Change the model</h3>
-<p>Seven sub-commands change the model file the same way every time: one fixed order and layout, so a change is a small diff, and each prints what it touches (tables, operations, screens). A change that would break the model is refused with the fix. Adding what is already there changes nothing. <code>--dry-run</code> prints without writing. The MCP server has the same operations as the <code>change_model</code> tool, and a library calls <code>applyModelEdit</code> from <code>@xoong/cli/model</code>.</p>
-<h4>add-entity</h4>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model add-entity &lt;model.json&gt; &lt;Entity&gt; [--field name:string]... [--dry-run]</code></pre>
+<h3>Start from a database you already have</h3>
+<p><code>xoong model import</code> reads the SQL of a database that already exists (<code>pg_dump --schema-only</code>, the SQL of drizzle-kit, a MySQL or SQLite dump) and writes a model file. It never connects to a database. It reads tables with a single <code>id</code> primary key (an integer or a uuid), the column types of the model, <code>NOT NULL</code>, <code>UNIQUE</code>, plain defaults, <code>CHECK (col IN (...))</code> as an enum, and foreign keys with their <code>ON DELETE</code>. <strong>Everything else is left out and listed with its reason</strong>, so you see what the model does not cover: indexes, join tables with a composite key, arrays and other types, defaults such as <code>now()</code>, other checks, a table whose name is not the plural of an entity name (the model makes the table name from the entity), and a column the model refuses (a reserved word). It was tested on the dumps of PostgreSQL 17 and on the SQL that <code>xoong model</code> writes for the three databases; MySQL and SQLite dumps made by other tools are read on the same rules and have not been tried on real ones.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model import &lt;schema.sql&gt; [--out model.json] [--force]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><code>--field</code></td><td>none</td><td>A field of the entity as name:type (string, integer, number, boolean, date, datetime). Give it once for each field; refine one afterwards with add-field. May be given more than once.</td></tr>
+<tr><td><code>--out</code></td><td><code>model.json</code></td><td>The model file to write. It is not replaced when it exists, unless --force.</td></tr>
+<tr><td><code>--force</code></td><td>off</td><td>Replace the model file when it exists.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> pg_dump <span class="tok-a">--schema-only</span> <span class="tok-a">--no-owner</span> <span class="tok-s">"$DATABASE_URL"</span> &gt; schema.sql
+<span class="tok-c">$</span> npx xoong model import schema.sql
+2 of 4 tables imported; not in the model:
+  article_tags: a composite primary key (article_id, tag): a join table, which the model cannot say yet
+  users.legacy: the type bytea is not in the model
+  indexes: 1 index (the model has none; the database keeps its own)
+  written: model.json
+  next: xoong model model.json, then xoong sync generated/openapi.json</code></pre>
+<p>The model is for the screens and the OpenAPI document; it does not replace your migrations. Keep the tool that migrates your database (drizzle-kit, Prisma, SQL files) and read the left-out list as the part of the database that xoong does not know about.</p>
+<h3>Change the model</h3>
+<p>Seven sub-commands change the model file the same way every time: one fixed order and layout, so a change is a small diff, and each prints what it touches (tables, operations, screens). A change that would break the model is refused with the fix. Adding what is already there changes nothing. <code>--dry-run</code> prints without writing. The MCP server has the same operations as the <code>change_model</code> tool, and a library calls <code>applyModelEdit</code> from <code>@xoong/cli/model</code>.</p>
+<h4>add-entity</h4>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model add-entity &lt;model.json&gt; &lt;Entity&gt; [--field name:string]... [--id uuid] [--dry-run]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--field</code></td><td>none</td><td>A field of the entity as name:type (string, integer, number, boolean, date, datetime, json), or authorId:ref:User for a reference to another entity. Give it once for each field; refine one afterwards with add-field. May be given more than once.</td></tr>
+<tr><td><code>--id</code></td><td><code>integer</code></td><td>The kind of id of the entity: integer (made by the database) or uuid. One of <code>integer</code> or <code>uuid</code>.</td></tr>
 <tr><td><code>--dry-run</code></td><td>off</td><td>Print what the change does and touches, and do not write the file.</td></tr>
 </tbody></table></div>
 <h4>rename-entity</h4>
@@ -520,11 +548,13 @@ rendered index.html -&gt; out/index.html</code></pre>
 <tr><td><code>--dry-run</code></td><td>off</td><td>Print what the change does and touches, and do not write the file.</td></tr>
 </tbody></table></div>
 <h4>add-field</h4>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model add-field &lt;model.json&gt; &lt;Entity.field&gt; <span class="tok-a">--type</span> string [--max-length 60] [--enum admin,member] [--default member] [--format email] [--required] [--unique] [--dry-run]</code></pre>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model add-field &lt;model.json&gt; &lt;Entity.field&gt; <span class="tok-a">--type</span> string [--to User] [--on-delete cascade] [--max-length 60] [--enum admin,member] [--default member] [--format email] [--required] [--unique] [--dry-run]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><code>--type</code></td><td><em>required</em></td><td>The type: string, integer, number, boolean, date or datetime.</td></tr>
+<tr><td><code>--type</code></td><td><em>required</em></td><td>The type: string, integer, number, boolean, date, datetime, json or ref (the id of a record of another entity: give --to).</td></tr>
+<tr><td><code>--to</code></td><td>none</td><td>For a ref field: the entity it points at.</td></tr>
+<tr><td><code>--on-delete</code></td><td><code>restrict</code></td><td>For a ref field: what happens to this record when the one it points at is deleted. One of <code>restrict</code> or <code>cascade</code> or <code>set null</code>.</td></tr>
 <tr><td><code>--max-length</code></td><td>none</td><td>The longest text of a string field.</td></tr>
 <tr><td><code>--enum</code></td><td>none</td><td>The only values of a string field, separated by commas.</td></tr>
 <tr><td><code>--default</code></td><td>none</td><td>The value when none is given, read as the type of the field.</td></tr>
@@ -562,6 +592,47 @@ changed model.json:
   schemas User, NewUser, UpdateUser: property email
   screens: a table or form that should show email needs the column or the field</code></pre>
 <p>A model that cannot work in every supported database is refused with the fix (a name that is a reserved word, a table name longer than PostgreSQL's 63 characters, a unique string with no <code>maxLength</code>). The SQL of SQLite is run by the tests; the SQL of PostgreSQL and MySQL is compared with stored files and has not been run on a real server.</p>
+
+<h2 id="xoong-backend">xoong backend</h2>
+<p>Runs a <strong>development</strong> backend from the model: every operation of the document that <code>xoong model</code> writes, over SQLite, with validation (types, <code>required</code>, <code>maxLength</code>, <code>enum</code>, <code>unique</code>, email and URL formats; a wrong field is a <code>422</code> with a message per field), <code>limit</code>, <code>offset</code>, <code>sort</code> and a filter for every enum and boolean field, and the live endpoint <code>/_events</code> (a <code>patch</code> event for a changed field, <code>resync</code> for a create or a delete). It follows the <a href="backend.html">backend contract</a>, so <a href="cli.html#xoong-check-backend"><code>xoong check-backend</code></a> finds nothing to report, and every screen works against it.</p>
+<p>It is for development and says so: it listens on <code>127.0.0.1</code> only, answers any origin, has no authentication, and keeps its data in a local file. It migrates only by adding: a new column is added to the table in place (not a unique one, nor a required one with no default); for anything else it says so, and <code>--reset</code> makes the database again (the data is lost). SQLite is <code>node:sqlite</code>, so the command adds no dependency; it needs Node 22.13 or later and says what to do on an older Node. The way out to a real backend is the document and the SQL of <code>xoong model</code>, tested with <code>xoong check-backend</code>.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong backend &lt;model.json&gt; [--port 8787] [--db .xoong/dev.db] [--reset]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--port</code></td><td><code>8787</code></td><td>The port, on 127.0.0.1 only.</td></tr>
+<tr><td><code>--db</code></td><td><code>.xoong/dev.db</code></td><td>The SQLite file (created when missing), or :memory: for data that is gone when the command stops.</td></tr>
+<tr><td><code>--reset</code></td><td>off</td><td>Delete the database first and make it again from the model. The backend adds a new simple column by itself and does not migrate the rest, so use it when it says it cannot.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong backend model.json
+xoong backend (development only: no authentication, any origin, data in .xoong/dev.db)
+  http://127.0.0.1:8787  live events: http://127.0.0.1:8787/_events
+  check it: xoong check-backend http://127.0.0.1:8787 --stream /_events</code></pre>
+
+<h2 id="xoong-add">xoong add drizzle</h2>
+<p>Connects the model to <code>Drizzle</code>, the way <code>sv add drizzle</code> does for Svelte: xoong writes files into your project, says what to install, and <strong>Drizzle owns the migrations</strong>, so a database that has data keeps its rows. It asks for the database (PostgreSQL, MySQL, SQLite) and the client (<code>neon</code>, <code>postgres-js</code>, <code>pg</code>, <code>mysql2</code>, <code>better-sqlite3</code>, <code>libsql</code>) when you do not give them. It writes <code>generated/schema.drizzle.ts</code> (made from the model), <code>drizzle.config.ts</code>, <code>src/db/index.ts</code>, <code>.env.example</code>, the scripts <code>db:generate</code>, <code>db:migrate</code>, <code>db:push</code> and <code>db:studio</code>, and with <code>--docker</code> a <code>docker-compose.yml</code>. It installs nothing, never connects to a database and keeps files that exist. <code>xoong model --drizzle</code> writes the schema again after a change of the model. What was run on real servers, and what was not, is on <code>docs/database.md</code>.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong add drizzle [--model model.json] [--database postgres|mysql|sqlite] [--client neon] [--docker] [--language ts|js] [--dry-run] [--force]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--model</code></td><td><code>model.json</code></td><td>The model file.</td></tr>
+<tr><td><code>--database</code></td><td>none</td><td>The database. Asked for when it is missing and there is a terminal. One of <code>postgres</code> or <code>mysql</code> or <code>sqlite</code>.</td></tr>
+<tr><td><code>--client</code></td><td>none</td><td>The driver. postgres: neon, postgres-js or pg; mysql: mysql2; sqlite: better-sqlite3 or libsql (Turso). One of <code>neon</code> or <code>postgres-js</code> or <code>pg</code> or <code>mysql2</code> or <code>better-sqlite3</code> or <code>libsql</code>.</td></tr>
+<tr><td><code>--docker</code></td><td>off</td><td>Also write a docker-compose.yml for a local database (postgres and mysql only).</td></tr>
+<tr><td><code>--language</code></td><td>none</td><td>The language of the files it writes. Default: TypeScript when there is a tsconfig.json, JavaScript otherwise. One of <code>ts</code> or <code>js</code>.</td></tr>
+<tr><td><code>--dry-run</code></td><td>off</td><td>Print what it would write, and write nothing.</td></tr>
+<tr><td><code>--force</code></td><td>off</td><td>Replace files and package.json scripts that exist.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong add drizzle <span class="tok-a">--database</span> postgres <span class="tok-a">--client</span> neon
+xoong add drizzle: postgres + neon (TypeScript)
+  wrote: generated/schema.drizzle.ts, drizzle.config.ts, src/db/index.ts, .env.example
+  package.json scripts added: db:schema, db:generate, db:migrate, db:push, db:studio
+Install (xoong installs nothing):
+  npm install drizzle-orm @neondatabase/serverless
+  npm install -D drizzle-kit
+Next:
+  1. cp .env.example .env, and set DATABASE_URL
+  2. npm run db:generate, read the SQL in ./drizzle, then npm run db:migrate</code></pre>
 
 <h2 id="xoong-check-backend">xoong check-backend</h2>
 <p>Asks a running backend whether it follows the <a href="backend.html">backend contract</a>: the list shape (<code>items</code>, <code>total</code>), the id of every row, <code>limit</code> and <code>sort</code>, a JSON <code>404</code>, and with <code>--stream</code> the content type and the first event of the live endpoint. It sends only <code>GET</code> requests, so it never writes to the backend. What needs a write (that a <code>POST</code> returns the changed record, that a <code>422</code> carries field messages) it cannot check, and it says so.</p>
@@ -692,7 +763,7 @@ jobs:
     </main>
     <aside class="rail" aria-label="On this page">
       <h2>On this page</h2>
-      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-model">xoong model</a></li><li><a href="#xoong-check-backend">xoong check-backend</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
+      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-model">xoong model</a></li><li><a href="#xoong-backend">xoong backend</a></li><li><a href="#xoong-add">xoong add drizzle</a></li><li><a href="#xoong-check-backend">xoong check-backend</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
     </aside>
   </div>
   <footer class="foot">

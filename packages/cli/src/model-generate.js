@@ -4,16 +4,21 @@
  * The document follows docs/backend-contract.md, so `xoong sync` and every screen work on it without hints, and the same
  * document is written whatever the database is. The SQL is the only part that depends on the dialect.
  */
-import { snake, tableName, pluralName, validateModel, ModelError } from './model.js';
+import { snake, tableName, pluralName, validateModel, entityOrder, idKind, ModelError } from './model.js';
 
 /** @typedef {import('./model.js').Model} Model @typedef {import('./model.js').Field} Field */
 
 /** The path of an entity: `UserGroup` is `/user-groups`. */
 export const pathOf = (/** @type {string} */ entity) => `/${tableName(entity).replace(/_/g, '-')}`;
 
-/** @param {Field} f */
-function schemaOf(f) {
+/** The schema of an id: an integer, or a uuid string. */
+const idSchema = (/** @type {Model} */ model, /** @type {string} */ entity) => (idKind(model.entities[entity]) === 'uuid' ? { type: 'string', format: 'uuid' } : { type: 'integer' });
+
+/** @param {Field} f @param {Model} [model] */
+function schemaOf(f, model) {
   /** @type {Record<string, any>} */ const s = {};
+  if (f.type === 'ref' && model && f.to) return idSchema(model, f.to);
+  if (f.type === 'json') return { description: 'any JSON value' };
   if (f.type === 'date') Object.assign(s, { type: 'string', format: 'date' });
   else if (f.type === 'datetime') Object.assign(s, { type: 'string', format: 'date-time' });
   else s.type = f.type;
@@ -26,7 +31,7 @@ function schemaOf(f) {
 
 const ref = (/** @type {string} */ name) => ({ $ref: `#/components/schemas/${name}` });
 const json = (/** @type {any} */ schema) => ({ 'application/json': { schema } });
-const idParam = { name: 'id', in: 'path', required: true, schema: { type: 'integer' } };
+const idParamOf = (/** @type {Model} */ model, /** @type {string} */ entity) => ({ name: 'id', in: 'path', required: true, schema: idSchema(model, entity) });
 const errors = { default: { $ref: '#/components/responses/Error' } };
 
 /**
@@ -43,13 +48,13 @@ export function generateOpenApi(model) {
     const plural = pluralName(name);
     const base = pathOf(name);
     const fieldsOf = Object.entries(entity.fields);
-    const props = Object.fromEntries(fieldsOf.map(([k, f]) => [k, schemaOf(f)]));
+    const props = Object.fromEntries(fieldsOf.map(([k, f]) => [k, schemaOf(f, model)]));
     const required = fieldsOf.filter(([, f]) => f.required).map(([k]) => k);
-    schemas[name] = { type: 'object', required: ['id', ...required], properties: { id: { type: 'integer' }, ...props } };
+    schemas[name] = { type: 'object', required: ['id', ...required], properties: { id: idSchema(model, name), ...props } };
     schemas[`New${name}`] = { type: 'object', ...(required.length ? { required } : {}), properties: props };
     schemas[`Update${name}`] = { type: 'object', properties: props };
     schemas[`${name}Page`] = { type: 'object', required: ['items', 'total'], properties: { items: { type: 'array', items: ref(name) }, total: { type: 'integer' } } };
-    const filters = fieldsOf.filter(([, f]) => f.enum || f.type === 'boolean').map(([k, f]) => ({ name: k, in: 'query', schema: schemaOf({ type: f.type, enum: f.enum }) }));
+    const filters = fieldsOf.filter(([, f]) => f.enum || f.type === 'boolean' || f.type === 'ref').map(([k, f]) => ({ name: k, in: 'query', schema: schemaOf({ type: f.type, enum: f.enum, to: f.to }, model) }));
     paths[base] = {
       get: {
         operationId: `list${plural}`,
@@ -68,7 +73,7 @@ export function generateOpenApi(model) {
       },
     };
     paths[`${base}/{id}`] = {
-      parameters: [idParam],
+      parameters: [idParamOf(model, name)],
       get: { operationId: `get${name}`, responses: { 200: { description: 'ok', content: json(ref(name)) }, ...errors } },
       patch: {
         operationId: `update${name}`,
@@ -96,7 +101,8 @@ export function generateOpenApi(model) {
  * @typedef {object} Dialect
  * @property {string} name
  * @property {(identifier: string) => string} quote
- * @property {string} id                                the whole definition of the id column after its name
+ * @property {string} id                                the whole definition of the id column after its name (an integer id)
+ * @property {string} [uuid]                            the same for an entity with a uuid id; a dialect without it refuses such an entity
  * @property {(f: Field) => string} type                the column type of a field
  * @property {(column: string, f: Field) => string[]} checks  extra CHECK constraints for the column (the enum, the length, a boolean)
  * @property {(value: string|number|boolean) => string} literal  a default value
@@ -111,10 +117,11 @@ export const DIALECTS = {
     name: 'sqlite',
     quote: (s) => `"${s}"`,
     id: 'INTEGER PRIMARY KEY AUTOINCREMENT',
-    type: (f) => ({ string: 'TEXT', integer: 'INTEGER', number: 'REAL', boolean: 'INTEGER', date: 'TEXT', datetime: 'TEXT' })[f.type],
+    uuid: 'TEXT PRIMARY KEY', // the development backend makes the uuid
+    type: (f) => ({ string: 'TEXT', integer: 'INTEGER', number: 'REAL', boolean: 'INTEGER', date: 'TEXT', datetime: 'TEXT', json: 'TEXT', uuid: 'TEXT' })[f.type],
     checks(col, f) {
       const q = this.quote(col);
-      return [...enumCheck(this, col, f), ...(f.maxLength ? [`CHECK (length(${q}) <= ${f.maxLength})`] : []), ...(f.type === 'boolean' ? [`CHECK (${q} IN (0, 1))`] : [])];
+      return [...enumCheck(this, col, f), ...(f.maxLength ? [`CHECK (length(${q}) <= ${f.maxLength})`] : []), ...(f.type === 'boolean' ? [`CHECK (${q} IN (0, 1))`] : []), ...(f.type === 'json' ? [`CHECK (json_valid(${q}))`] : [])];
     },
     literal: (v) => (typeof v === 'string' ? sqlString(v) : typeof v === 'boolean' ? (v ? '1' : '0') : String(v)),
   },
@@ -122,7 +129,8 @@ export const DIALECTS = {
     name: 'postgres',
     quote: (s) => `"${s}"`,
     id: 'INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY',
-    type: (f) => ({ string: f.maxLength ? `VARCHAR(${f.maxLength})` : 'TEXT', integer: 'INTEGER', number: 'DOUBLE PRECISION', boolean: 'BOOLEAN', date: 'DATE', datetime: 'TIMESTAMPTZ' })[f.type],
+    uuid: 'UUID PRIMARY KEY DEFAULT gen_random_uuid()',
+    type: (f) => ({ string: f.maxLength ? `VARCHAR(${f.maxLength})` : 'TEXT', integer: 'INTEGER', number: 'DOUBLE PRECISION', boolean: 'BOOLEAN', date: 'DATE', datetime: 'TIMESTAMPTZ', json: 'JSONB', uuid: 'UUID' })[f.type],
     checks(col, f) { return enumCheck(this, col, f); },
     literal: (v) => (typeof v === 'string' ? sqlString(v) : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v)),
   },
@@ -130,7 +138,8 @@ export const DIALECTS = {
     name: 'mysql',
     quote: (s) => `\`${s}\``,
     id: 'INT AUTO_INCREMENT PRIMARY KEY',
-    type: (f) => ({ string: f.maxLength ? `VARCHAR(${f.maxLength})` : f.enum ? `VARCHAR(${Math.max(...f.enum.map((v) => v.length), 1)})` : 'TEXT', integer: 'INT', number: 'DOUBLE', boolean: 'BOOLEAN', date: 'DATE', datetime: 'DATETIME' })[f.type],
+    uuid: 'CHAR(36) PRIMARY KEY DEFAULT (UUID())',
+    type: (f) => ({ string: f.maxLength ? `VARCHAR(${f.maxLength})` : f.enum ? `VARCHAR(${Math.max(...f.enum.map((v) => v.length), 1)})` : 'TEXT', integer: 'INT', number: 'DOUBLE', boolean: 'BOOLEAN', date: 'DATE', datetime: 'DATETIME', json: 'JSON', uuid: 'CHAR(36)' })[f.type],
     checks(col, f) { return enumCheck(this, col, f); }, // MySQL enforces CHECK from 8.0.16
     literal: (v) => (typeof v === 'string' ? sqlString(v) : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v)),
   },
@@ -147,18 +156,25 @@ export function generateSql(model, { dialect = 'sqlite' } = {}) {
   const problems = validateModel(model);
   if (problems.length) throw new ModelError(`${problems[0].where}: ${problems[0].message}`, problems[0].fix);
   const out = [`-- Made by xoong model (dialect: ${d.name}). Change the model, not this file.`];
-  for (const [name, entity] of Object.entries(model.entities)) {
-    const lines = [`  ${d.quote('id')} ${d.id}`];
+  for (const name of entityOrder(model)) {
+    const entity = model.entities[name];
+    const kind = idKind(entity);
+    const idDefinition = kind === 'uuid' ? d.uuid : d.id;
+    if (!idDefinition) throw new ModelError(`${name} has a uuid id and the dialect ${d.name} has no definition for it`, 'Add a "uuid" definition to the dialect object, or use an integer id.');
+    const lines = [`  ${d.quote('id')} ${idDefinition}`];
+    /** @type {string[]} */ const keys = [];
     for (const [fname, f] of Object.entries(entity.fields)) {
       const col = snake(fname);
-      const parts = [d.quote(col), d.type(f)];
+      const target = f.type === 'ref' && f.to ? model.entities[f.to] : undefined;
+      const parts = [d.quote(col), d.type(target ? /** @type {Field} */ ({ type: idKind(target) === 'uuid' ? 'uuid' : 'integer' }) : f)];
       if (f.required) parts.push('NOT NULL');
       if (f.unique) parts.push('UNIQUE');
       if (f.default !== undefined) parts.push(`DEFAULT ${d.literal(f.default)}`);
       parts.push(...d.checks(col, f));
       lines.push(`  ${parts.join(' ')}`);
+      if (target && f.to) keys.push(`  FOREIGN KEY (${d.quote(col)}) REFERENCES ${d.quote(tableName(f.to))} (${d.quote('id')}) ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}`);
     }
-    out.push('', `CREATE TABLE ${d.quote(tableName(name))} (\n${lines.join(',\n')}\n);`);
+    out.push('', `CREATE TABLE ${d.quote(tableName(name))} (\n${[...lines, ...keys].join(',\n')}\n);`);
   }
   return out.join('\n') + '\n';
 }

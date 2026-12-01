@@ -11,12 +11,17 @@
  *       "email": { "type": "string", "required": true, "unique": true, "maxLength": 120, "format": "email" },
  *       "role":  { "type": "string", "required": true, "enum": ["admin", "member"] } } } } }
  *
- * Every entity also has an integer `id`, made by the database. Draft: it may change in any 0.0.x release.
+ * Every entity also has an `id`, made by the database: an integer, or with "id": "uuid" a uuid. A field of type "ref" holds the id of a
+ * record of the entity named by "to" ("onDelete": restrict, cascade or set null). Draft: it may change in any 0.0.x release.
  */
 
-/** The types a field may have. `ref` (a reference to another entity) is planned and refused for now. */
-export const FIELD_TYPES = ['string', 'integer', 'number', 'boolean', 'date', 'datetime'];
-const FIELD_KEYS = ['type', 'required', 'unique', 'maxLength', 'enum', 'default', 'format'];
+/** The types a field may have. `json` is any JSON value; `ref` is the id of a record of another entity (`to`). */
+export const FIELD_TYPES = ['string', 'integer', 'number', 'boolean', 'date', 'datetime', 'json', 'ref'];
+const FIELD_KEYS = ['type', 'to', 'onDelete', 'required', 'unique', 'maxLength', 'enum', 'default', 'format'];
+/** What happens to a record that points at a deleted one. */
+export const ON_DELETE = ['restrict', 'cascade', 'set null'];
+/** The kinds of id an entity may have (the default is integer). */
+export const ID_KINDS = ['integer', 'uuid'];
 const FORMATS = ['email', 'uri'];
 const ENTITY_NAME = /^[A-Z][A-Za-z0-9]*$/;
 const FIELD_NAME = /^[a-z][A-Za-z0-9]*$/;
@@ -50,9 +55,34 @@ export const pluralName = (/** @type {string} */ name) => (/[^aeiou]y$/i.test(na
 /** The table name of an entity: `UserGroup` is `user_groups`. */
 export const tableName = (/** @type {string} */ entity) => plural(snake(entity));
 
+/** The id kind of an entity of the model. */
+export const idKind = (/** @type {{ id?: string } | undefined} */ entity) => (entity?.id === 'uuid' ? 'uuid' : 'integer');
+
+/**
+ * The entities in an order a database can create them in: every entity after the ones it points at (a reference to itself is fine).
+ * @param {Model} model @returns {string[]}
+ */
+export function entityOrder(model) {
+  /** @type {string[]} */ const out = [];
+  const state = new Map();
+  const visit = (/** @type {string} */ name) => {
+    if (state.get(name)) return;
+    state.set(name, 1);
+    for (const f of Object.values(model.entities[name]?.fields ?? {})) if (f.type === 'ref' && f.to && f.to !== name && model.entities[f.to]) visit(f.to);
+    out.push(name);
+  };
+  for (const name of Object.keys(model.entities)) visit(name);
+  return out;
+}
+
+/** The names of the entities that have a reference to `target`, as `Entity.field`. */
+const referencedBy = (/** @type {Model} */ m, /** @type {string} */ target) => Object.entries(m.entities).flatMap(([n, e]) => (n === target ? [] : Object.entries(e.fields).filter(([, f]) => f.type === 'ref' && f.to === target).map(([k]) => `${n}.${k}`)));
+
 /**
  * @typedef {object} Field
- * @property {'string'|'integer'|'number'|'boolean'|'date'|'datetime'} type
+ * @property {'string'|'integer'|'number'|'boolean'|'date'|'datetime'|'json'|'ref'} type
+ * @property {string} [to]            ref only: the entity it points at
+ * @property {'restrict'|'cascade'|'set null'} [onDelete]  ref only (default restrict)
  * @property {boolean} [required]
  * @property {boolean} [unique]
  * @property {number} [maxLength]   string only
@@ -60,7 +90,7 @@ export const tableName = (/** @type {string} */ entity) => plural(snake(entity))
  * @property {string|number|boolean} [default]
  * @property {'email'|'uri'} [format]  string only
  *
- * @typedef {{ fields: Record<string, Field> }} Entity
+ * @typedef {{ id?: 'integer'|'uuid', fields: Record<string, Field> }} Entity
  * @typedef {{ title?: string, entities: Record<string, Entity> }} Model
  * @typedef {{ where: string, message: string, fix: string }} ModelProblem
  * @typedef {{ model: Model, touches: string[] }} Change  the new model, and what the change reaches (tables, operations, screens)
@@ -84,13 +114,17 @@ export function validateModel(/** @type {any} */ model) {
       if (tables.has(table)) add(where, `"${name}" and "${tables.get(table)}" are both the table "${table}"`, 'Rename one of them.');
       tables.set(table, name);
     }
+    if (entity && typeof entity === 'object') {
+      for (const key of Object.keys(entity)) if (key !== 'fields' && key !== 'id') add(where, `"${key}" is not an entity property`, 'Known: id, fields.');
+      if (entity.id !== undefined && !ID_KINDS.includes(entity.id)) add(where, `"id" is one of ${ID_KINDS.join(', ')}`, 'Write "id": "uuid", or leave it out for an integer id.');
+    }
     const fields = entity?.fields;
     if (!fields || typeof fields !== 'object' || Array.isArray(fields) || !Object.keys(fields).length) { add(where, 'the entity has no fields', 'Give it at least one: "fields": { "name": { "type": "string" } }.'); continue; }
     const columns = new Set();
     for (const [fname, f] of Object.entries(fields)) {
       const at = `${name}.${fname}`;
       if (!FIELD_NAME.test(fname)) add(at, `"${fname}" is not a valid field name`, 'Use camelCase letters and digits, starting with a small letter: email, createdAt.');
-      if (fname === 'id') add(at, '"id" is made by the database', 'Remove it from the model: every entity has an integer id.');
+      if (fname === 'id') add(at, '"id" is made by the database', 'Remove it from the model: every entity has an id (an integer, or a uuid with "id": "uuid" on the entity).');
       const col = snake(fname);
       if (columns.has(col)) add(at, `two fields are the column "${col}"`, 'Rename one of them.');
       columns.add(col);
@@ -98,8 +132,18 @@ export function validateModel(/** @type {any} */ model) {
       if (RESERVED.has(col)) add(at, `the column name "${col}" is a reserved word in some databases`, `Rename the field (for example ${fname}Value or a more exact word).`);
       if (!f || typeof f !== 'object' || Array.isArray(f)) { add(at, 'the field is not an object', 'Write { "type": "string" }.'); continue; }
       for (const key of Object.keys(f)) if (!FIELD_KEYS.includes(key)) add(at, `"${key}" is not a field property`, `Known: ${FIELD_KEYS.join(', ')}.`);
-      if (f.type === 'ref') { add(at, 'references to another entity are not supported yet', 'Store the other record\'s id in an integer field for now.'); continue; }
       if (!FIELD_TYPES.includes(f.type)) { add(at, `"${f.type}" is not a field type`, `Use one of ${FIELD_TYPES.join(', ')}.`); continue; }
+      if (f.type === 'ref') {
+        if (typeof f.to !== 'string' || !entities[f.to]) add(at, `"to" must name an entity of the model (${f.to === undefined ? 'it is missing' : `"${f.to}" is not one`})`, `Write "to": one of ${Object.keys(entities).join(', ')}.`);
+        if (f.onDelete !== undefined && !ON_DELETE.includes(f.onDelete)) add(at, `"onDelete" is one of ${ON_DELETE.join(', ')}`, 'Write "onDelete": "cascade", or leave it out for restrict.');
+        if (f.onDelete === 'set null' && f.required) add(at, 'a required reference cannot be set to null when the record it points at is deleted', 'Remove "required", or use "cascade" or "restrict".');
+        for (const key of ['maxLength', 'enum', 'format', 'default']) if (f[key] !== undefined) add(at, `"${key}" does not apply to a reference`, `Remove "${key}".`);
+        if (f.unique !== undefined && typeof f.unique !== 'boolean') add(at, '"unique" must be true or false', 'Write "unique": true.');
+        if (f.required !== undefined && typeof f.required !== 'boolean') add(at, '"required" must be true or false', 'Write "required": true.');
+        continue;
+      }
+      for (const key of ['to', 'onDelete']) if (f[key] !== undefined) add(at, `"${key}" is for references (type "ref")`, `Remove "${key}", or make the type "ref".`);
+      if (f.type === 'json') for (const key of ['unique', 'maxLength', 'enum', 'format', 'default']) if (f[key] !== undefined) add(at, `"${key}" does not apply to json`, `Remove "${key}".`);
       for (const flag of ['required', 'unique']) if (f[flag] !== undefined && typeof f[flag] !== 'boolean') add(at, `"${flag}" must be true or false`, `Write "${flag}": true.`);
       const isString = f.type === 'string';
       if (f.maxLength !== undefined && (!isString || !Number.isInteger(f.maxLength) || f.maxLength < 1 || f.maxLength > 65535)) add(at, '"maxLength" is for strings and is a whole number from 1 to 65535', 'Remove it, or use it on a string field.');
@@ -112,6 +156,19 @@ export function validateModel(/** @type {any} */ model) {
         else if (f.enum && !f.enum.includes(f.default)) add(at, 'the default is not one of the enum values', 'Use one of the values of "enum".');
       }
     }
+  }
+  if (!out.length) {
+    // A reference cycle between two or more entities cannot be created in one order; a reference to itself can.
+    const mark = new Map();
+    /** @param {string} n @param {string[]} path */
+    const walk = (n, path) => {
+      if (mark.get(n) === 2) return;
+      if (mark.get(n) === 1) { add(n, `references form a cycle: ${[...path.slice(path.indexOf(n)), n].join(' -> ')}`, 'Break it: a cycle cannot be created in one order. Remove one reference or point it the other way.'); return; }
+      mark.set(n, 1);
+      for (const f of Object.values(entities[n].fields)) if (f.type === 'ref' && f.to !== n) walk(f.to, [...path, n]);
+      mark.set(n, 2);
+    };
+    for (const n of Object.keys(entities)) { walk(n, []); if (out.length) break; }
   }
   return out;
 }
@@ -134,13 +191,13 @@ function entityOf(/** @type {Model} */ m, /** @type {string} */ name) {
 export const emptyModel = (/** @type {string} */ title = 'My app') => /** @type {Model} */ ({ title, entities: {} });
 
 /** Adds an entity with its first fields. Adding one that is already there, with the same fields, changes nothing. @returns {Change} */
-export function addEntity(/** @type {Model} */ model, /** @type {string} */ name, /** @type {Record<string, Field>} */ fields) {
+export function addEntity(/** @type {Model} */ model, /** @type {string} */ name, /** @type {Record<string, Field>} */ fields, /** @type {'integer'|'uuid'} */ id = 'integer') {
   const m = clone(model);
   if (m.entities[name]) {
-    if (same(m.entities[name].fields, fields)) return { model: m, touches: [] };
+    if (same(m.entities[name].fields, fields) && idKind(m.entities[name]) === id) return { model: m, touches: [] };
     throw new ModelError(`the entity "${name}" already exists with other fields`, 'Change its fields with addField / changeField, or choose another name.');
   }
-  m.entities[name] = { fields: structuredClone(fields) };
+  m.entities[name] = { ...(id === 'uuid' ? { id } : {}), fields: structuredClone(fields) };
   assertValid(m);
   return { model: m, touches: [`table ${tableName(name)} (new)`, `operations list${pluralName(name)}, create${name}, get${name}, update${name}, delete${name} (new)`, 'screens: none yet (run xoong generate, or write them)'] };
 }
@@ -148,6 +205,8 @@ export function addEntity(/** @type {Model} */ model, /** @type {string} */ name
 /** @returns {Change} */
 export function removeEntity(/** @type {Model} */ model, /** @type {string} */ name) {
   entityOf(model, name);
+  const by = referencedBy(model, name);
+  if (by.length) throw new ModelError(`${name} is pointed at by ${by.join(', ')}`, 'Remove those reference fields first (removeField), or point them at another entity.');
   const m = clone(model);
   delete m.entities[name];
   assertValid(m);
@@ -161,8 +220,10 @@ export function renameEntity(/** @type {Model} */ model, /** @type {string} */ f
   if (from === to) return { model: m, touches: [] };
   if (m.entities[to]) throw new ModelError(`the entity "${to}" already exists`, 'Choose a name that is not used.');
   m.entities = Object.fromEntries(Object.entries(m.entities).map(([k, v]) => [k === from ? to : k, v]));
+  const pointing = [];
+  for (const [n, e] of Object.entries(m.entities)) for (const [k, f] of Object.entries(e.fields)) if (f.type === 'ref' && f.to === from) { f.to = to; pointing.push(`${n}.${k}`); }
   assertValid(m);
-  return { model: m, touches: [`table ${tableName(from)} becomes ${tableName(to)}`, `operations and schema names of ${from} become ${to} (and the paths, ${'/' + tableName(from).replace(/_/g, '-')} to ${'/' + tableName(to).replace(/_/g, '-')}): run xoong sync, then xoong check`] };
+  return { model: m, touches: [...(pointing.length ? [`references follow: ${pointing.join(', ')} now point at ${to}`] : []), `table ${tableName(from)} becomes ${tableName(to)}`, `operations and schema names of ${from} become ${to} (and the paths, ${'/' + tableName(from).replace(/_/g, '-')} to ${'/' + tableName(to).replace(/_/g, '-')}): run xoong sync, then xoong check`] };
 }
 
 /** Adds a field. Adding one that is already there with the same definition changes nothing. @returns {Change} */
@@ -219,7 +280,7 @@ export function removeField(/** @type {Model} */ model, /** @type {string} */ en
 /** The model as the text of the file: a fixed order of keys, two spaces, a final newline, so a change is a small diff. */
 export function formatModel(/** @type {Model} */ model) {
   const field = (/** @type {Field} */ f) => Object.fromEntries(FIELD_KEYS.filter((k) => /** @type {any} */ (f)[k] !== undefined).map((k) => [k, /** @type {any} */ (f)[k]]));
-  const out = { ...(model.title !== undefined ? { title: model.title } : {}), entities: Object.fromEntries(Object.entries(model.entities).map(([n, e]) => [n, { fields: Object.fromEntries(Object.entries(e.fields).map(([k, f]) => [k, field(f)])) }])) };
+  const out = { ...(model.title !== undefined ? { title: model.title } : {}), entities: Object.fromEntries(Object.entries(model.entities).map(([n, e]) => [n, { ...(e.id !== undefined ? { id: e.id } : {}), fields: Object.fromEntries(Object.entries(e.fields).map(([k, f]) => [k, field(f)])) }])) };
   return JSON.stringify(out, null, 2) + '\n';
 }
 
@@ -236,7 +297,7 @@ export const MODEL_ACTIONS = ['add_entity', 'rename_entity', 'remove_entity', 'a
 
 /**
  * One entry point for every change, so the command line and the MCP server need no logic of their own.
- * `input` has `entity` and, by action: `fields` (add_entity: name to a Field, or to a type name), `to` (the two renames), `field` (the field actions),
+ * `input` has `entity` and, by action: `fields` (add_entity: name to a Field, or to a type name) and `id` (add_entity: integer or uuid), `to` (the two renames), `field` (the field actions),
  * `definition` (add_field), `set` and `unset` (change_field: an object of properties to set, a list of property names to remove).
  * @param {Model} model
  * @param {string} action one of MODEL_ACTIONS
@@ -252,7 +313,7 @@ export function applyModelEdit(model, action, input) {
     case 'add_entity': {
       const fields = /** @type {Record<string, Field>} */ ({});
       for (const [k, v] of Object.entries(need('fields'))) fields[k] = typeof v === 'string' ? /** @type {Field} */ ({ type: v }) : v;
-      return addEntity(model, need('entity'), fields);
+      return addEntity(model, need('entity'), fields, input.id);
     }
     case 'rename_entity': return renameEntity(model, need('entity'), need('to'));
     case 'remove_entity': return removeEntity(model, need('entity'));

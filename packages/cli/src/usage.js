@@ -73,16 +73,45 @@ export const USAGE = [
     ],
   },
   {
+    name: 'backend', args: '<model.json>', count: 1, summary: 'run a development backend (SQLite) made from the data model',
+    options: [
+      { flag: '--port', value: '8787', default: '8787', doc: 'The port, on 127.0.0.1 only.' },
+      { flag: '--db', value: '.xoong/dev.db', default: '.xoong/dev.db', doc: 'The SQLite file (created when missing), or :memory: for data that is gone when the command stops.' },
+      { flag: '--reset', doc: 'Delete the database first and make it again from the model. The backend adds a new simple column by itself and does not migrate the rest, so use it when it says it cannot.' },
+    ],
+  },
+  {
     name: 'model', args: '<model.json>', count: 1, summary: 'make the OpenAPI document and the SQL from a data model',
     options: [
       { flag: '--dialect', value: 'sqlite|postgres|mysql', default: 'sqlite', choices: ['sqlite', 'postgres', 'mysql'], doc: 'The database the SQL is written for. The OpenAPI document is the same for all of them.' },
       { flag: '--out', value: 'generated', default: 'generated', doc: 'The folder for openapi.json and schema.<dialect>.sql (created when it is missing). Nothing outside it is touched.' },
+      { flag: '--drizzle', doc: 'Also write schema.drizzle.ts (schema.drizzle.js without a tsconfig.json): the schema for Drizzle, in the dialect given. drizzle-kit makes the migrations from it (xoong add drizzle).' },
+    ],
+  },
+  {
+    name: 'add drizzle', count: 0, summary: 'connect the model to Drizzle: config, schema, db client, scripts (installs nothing)',
+    options: [
+      { flag: '--model', value: 'model.json', default: 'model.json', doc: 'The model file.' },
+      { flag: '--database', value: 'postgres|mysql|sqlite', choices: ['postgres', 'mysql', 'sqlite'], doc: 'The database. Asked for when it is missing and there is a terminal.' },
+      { flag: '--client', value: 'neon', choices: ['neon', 'postgres-js', 'pg', 'mysql2', 'better-sqlite3', 'libsql'], doc: 'The driver. postgres: neon, postgres-js or pg; mysql: mysql2; sqlite: better-sqlite3 or libsql (Turso).' },
+      { flag: '--docker', doc: 'Also write a docker-compose.yml for a local database (postgres and mysql only).' },
+      { flag: '--language', value: 'ts|js', choices: ['ts', 'js'], doc: 'The language of the files it writes. Default: TypeScript when there is a tsconfig.json, JavaScript otherwise.' },
+      { flag: '--dry-run', doc: 'Print what it would write, and write nothing.' },
+      { flag: '--force', doc: 'Replace files and package.json scripts that exist.' },
+    ],
+  },
+  {
+    name: 'model import', args: '<schema.sql>', count: 1, summary: 'read the data model of an existing database from its SQL (no connection)',
+    options: [
+      { flag: '--out', value: 'model.json', default: 'model.json', doc: 'The model file to write. It is not replaced when it exists, unless --force.' },
+      { flag: '--force', doc: 'Replace the model file when it exists.' },
     ],
   },
   {
     name: 'model add-entity', args: '<model.json> <Entity>', count: 2, summary: 'add an entity with its first fields',
     options: [
-      { flag: '--field', value: 'name:string', repeatable: true, doc: 'A field of the entity as name:type (string, integer, number, boolean, date, datetime). Give it once for each field; refine one afterwards with add-field.' },
+      { flag: '--field', value: 'name:string', repeatable: true, doc: 'A field of the entity as name:type (string, integer, number, boolean, date, datetime, json), or authorId:ref:User for a reference to another entity. Give it once for each field; refine one afterwards with add-field.' },
+      { flag: '--id', value: 'uuid', choices: ['integer', 'uuid'], default: 'integer', doc: 'The kind of id of the entity: integer (made by the database) or uuid.' },
       { flag: '--dry-run', doc: 'Print what the change does and touches, and do not write the file.' },
     ],
   },
@@ -101,7 +130,9 @@ export const USAGE = [
   {
     name: 'model add-field', args: '<model.json> <Entity.field>', count: 2, summary: 'add a field to an entity',
     options: [
-      { flag: '--type', value: 'string', required: true, doc: 'The type: string, integer, number, boolean, date or datetime.' },
+      { flag: '--type', value: 'string', required: true, doc: 'The type: string, integer, number, boolean, date, datetime, json or ref (the id of a record of another entity: give --to).' },
+      { flag: '--to', value: 'User', doc: 'For a ref field: the entity it points at.' },
+      { flag: '--on-delete', value: 'cascade', choices: ['restrict', 'cascade', 'set null'], default: 'restrict', doc: 'For a ref field: what happens to this record when the one it points at is deleted.' },
       { flag: '--max-length', value: '60', doc: 'The longest text of a string field.' },
       { flag: '--enum', value: 'admin,member', doc: 'The only values of a string field, separated by commas.' },
       { flag: '--default', value: 'member', doc: 'The value when none is given, read as the type of the field.' },
@@ -175,6 +206,10 @@ export const USAGE = [
       { flag: '--port', value: '5173', default: '5173', doc: 'The port, a number from 0 to 65535 (0 lets the system pick one). The server listens on 127.0.0.1 only.' },
       { flag: '--proxy', value: '/api=http://localhost:8080', repeatable: true, doc: 'Forward the requests under a prefix to a backend, written /prefix=http://host:port. It adds to proxy of xoong.config.json; for the same prefix the flag wins.' },
       { flag: '--spa', doc: 'Answer every path without a file extension with index.html, for an app with an <xo-router>.' },
+      { flag: '--model', value: 'model.json', doc: 'Start from a data model (also "model" in xoong.config.json): write generated/openapi.json and run sync, run the development backend (see xoong backend), proxy /api to it, and write everything again and restart the backend when the model file changes. A change that is not valid is printed and the last good model keeps running.' },
+      { flag: '--backend-port', value: '8787', default: '8787', doc: 'With --model: the port of the development backend (also "backendPort" in xoong.config.json).' },
+      { flag: '--db', value: '.xoong/dev.db', default: '.xoong/dev.db', doc: 'With --model: the SQLite file of the development backend, or :memory:.' },
+      { flag: '--reset', doc: 'With --model: delete the database first and make it again from the model.' },
     ],
   },
 ];

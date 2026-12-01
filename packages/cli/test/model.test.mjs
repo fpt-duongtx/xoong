@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import {
   validateModel, parseModel, formatModel, emptyModel, addEntity, removeEntity, renameEntity, addField, changeField, renameField, removeField,
-  generateOpenApi, generateSql, analyze, ModelError,
+  generateOpenApi, generateSql, DIALECTS, analyze, ModelError,
 } from '../src/index.js';
 import { plural, tableName, pluralName } from '../src/model.js';
 
@@ -32,7 +32,7 @@ test('names: plurals, tables, and what a model may not use', () => {
   assert.ok(bad({ entities: { Thing: { fields: { order: { type: 'string' } } } } })[0].includes('reserved'));
   assert.ok(bad({ entities: { Thing: { fields: { id: { type: 'integer' } } } } })[0].includes('"id" is made by the database'));
   assert.ok(bad({ entities: { Thing: { fields: { n: { type: 'string', unique: true } } } } })[0].includes('maxLength'));
-  assert.ok(bad({ entities: { Thing: { fields: { n: { type: 'ref' } } } } })[0].includes('not supported yet'));
+  assert.ok(bad({ entities: { Thing: { fields: { n: { type: 'ref' } } } } })[0].includes('"to" must name an entity'));
   assert.ok(bad({ entities: { Thing: { fields: { n: { type: 'integer', default: 1.5 } } } } })[0].includes('default'));
   assert.ok(bad({ entities: { Thing: { fields: { ['x'.repeat(64)]: { type: 'string' } } } } }).some((m) => m.includes('longer than 63')));
   assert.deepEqual(validateModel(model()), []);
@@ -170,3 +170,55 @@ test('the model sub-commands change the file, print what they touch, and refuse 
   const { generateOpenApi } = await import('../src/index.js');
   assert.ok(generateOpenApi(JSON.parse(await readFile(file, 'utf8'))).paths['/notes'], 'the edited model still generates');
 });
+
+test('uuid ids, json fields and references: validation, edits and what is generated', () => {
+  const base = { entities: {
+    User: { id: 'uuid', fields: { name: { type: 'string', required: true }, prefs: { type: 'json' } } },
+    Post: { fields: { title: { type: 'string', required: true }, authorId: { type: 'ref', to: 'User', required: true, onDelete: 'cascade' }, editorId: { type: 'ref', to: 'User', onDelete: 'set null' } } },
+  } };
+  assert.deepEqual(validateModel(base), []);
+  const bad = (m) => validateModel(m).map((p) => `${p.where}: ${p.message}`);
+  const withPost = (field) => ({ entities: { ...base.entities, Post: { fields: { title: { type: 'string' }, ...field } } } });
+  assert.match(bad(withPost({ a: { type: 'ref' } }))[0], /"to" must name an entity/);
+  assert.match(bad(withPost({ a: { type: 'ref', to: 'Nope' } }))[0], /"Nope" is not one/);
+  assert.match(bad(withPost({ a: { type: 'ref', to: 'User', onDelete: 'x' } }))[0], /onDelete/);
+  assert.match(bad(withPost({ a: { type: 'ref', to: 'User', onDelete: 'set null', required: true } }))[0], /cannot be set to null/);
+  assert.match(bad(withPost({ a: { type: 'ref', to: 'User', maxLength: 3 } }))[0], /does not apply to a reference/);
+  assert.match(bad(withPost({ a: { type: 'json', unique: true } }))[0], /does not apply to json/);
+  assert.match(bad(withPost({ a: { type: 'string', to: 'User' } }))[0], /is for references/);
+  assert.match(bad({ entities: { Thing: { id: 'big', fields: { x: { type: 'string' } } } } })[0], /"id" is one of/);
+  assert.match(bad({ entities: { Alpha: { fields: { b: { type: 'ref', to: 'Beta' } } }, Beta: { fields: { a: { type: 'ref', to: 'Alpha' } } } } })[0], /cycle: Alpha -> Beta -> Alpha/);
+  assert.deepEqual(bad({ entities: { Node: { fields: { parent: { type: 'ref', to: 'Node' } } } } }), [], 'a reference to itself is fine');
+
+  // the sql: parents first, a foreign key for each reference, the id of the target decides the column type
+  const pg = generateSql(base, { dialect: 'postgres' });
+  assert.ok(pg.indexOf('CREATE TABLE "users"') < pg.indexOf('CREATE TABLE "posts"'));
+  assert.match(pg, /"id" UUID PRIMARY KEY DEFAULT gen_random_uuid\(\)/);
+  assert.match(pg, /"prefs" JSONB/);
+  assert.match(pg, /"author_id" UUID NOT NULL/);
+  assert.match(pg, /FOREIGN KEY \("author_id"\) REFERENCES "users" \("id"\) ON DELETE CASCADE/);
+  assert.match(pg, /ON DELETE SET NULL/);
+  assert.match(generateSql(base, { dialect: 'mysql' }), /"?`id` CHAR\(36\) PRIMARY KEY DEFAULT \(UUID\(\)\)|`id` CHAR\(36\) PRIMARY KEY DEFAULT \(UUID\(\)\)/);
+  assert.match(generateSql(base, { dialect: 'sqlite' }), /"prefs" TEXT CHECK \(json_valid\("prefs"\)\)/);
+  assert.throws(() => generateSql(base, { dialect: { ...DIALECTS_SQLITE_NO_UUID() } }), /no definition/);
+
+  // the document: the id is a uuid string, a reference has the id schema of its target, a filter for every reference
+  const api = generateOpenApi(base);
+  assert.deepEqual(api.components.schemas.User.properties.id, { type: 'string', format: 'uuid' });
+  assert.deepEqual(api.components.schemas.Post.properties.authorId, { type: 'string', format: 'uuid' });
+  assert.deepEqual(api.components.schemas.Post.properties.id, { type: 'integer' });
+  assert.deepEqual(api.paths['/users/{id}'].parameters[0].schema, { type: 'string', format: 'uuid' });
+  assert.ok(api.paths['/posts'].get.parameters.some((p) => p.name === 'authorId'));
+
+  // edits: a reference follows a rename, and an entity that is pointed at cannot be removed
+  const renamed = renameEntity(base, 'User', 'Member');
+  assert.equal(renamed.model.entities.Post.fields.authorId.to, 'Member');
+  assert.match(renamed.touches[0], /references follow: Post\.authorId, Post\.editorId/);
+  assert.throws(() => removeEntity(base, 'User'), /pointed at by Post\.authorId, Post\.editorId/);
+  const added = addField(base, 'User', 'mentorId', { type: 'ref', to: 'User' });
+  assert.equal(added.model.entities.User.fields.mentorId.to, 'User');
+  assert.ok(formatModel(addEntity(emptyModel(), 'Item', { n: { type: 'integer' } }, 'uuid').model).includes('"id": "uuid"'));
+  assert.deepEqual(parseModel(formatModel(base)), base);
+});
+
+const DIALECTS_SQLITE_NO_UUID = () => { const { uuid, ...rest } = DIALECTS.sqlite; return rest; };

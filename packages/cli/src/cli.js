@@ -62,6 +62,73 @@ try {
     const { findings, checked } = await checkBackend(a.args[0], table, { headers, stream: a.value('--stream') });
     console.log(a.value('--format', 'text') === 'json' ? JSON.stringify(findings, null, 2) : formatBackendFindings(findings, checked));
     process.exitCode = findings.some((f) => f.level === 'error') ? 1 : 0;
+  } else if (cmd === 'backend') {
+    const { startBackend } = await import('./backend.js');
+    const { parseModel, ModelError } = await import('./model.js');
+    let text;
+    try { text = await readFile(a.args[0], 'utf8'); } catch { throw new Error(`xoong: cannot read ${a.args[0]}`); }
+    try {
+      const running = await startBackend(parseModel(text, a.args[0]), { port: Number(a.value('--port', '8787')), db: a.value('--db', '.xoong/dev.db'), reset: a.has('--reset') });
+      console.log(`xoong backend (development only: no authentication, any origin, data in ${running.db})\n  ${running.url}  live events: ${running.url}/_events\n  check it: xoong check-backend ${running.url} --stream /_events`);
+      process.on('SIGINT', () => running.close().then(() => process.exit(0)));
+    } catch (e) {
+      if (!(e instanceof ModelError)) throw e;
+      console.error(`error: ${e.message}\n  ${e.fix}`);
+      process.exitCode = 1;
+    }
+  } else if (name === 'add drizzle') {
+    const { planDrizzle, writePlan, usesTypeScript, DRIZZLE, DRIZZLE_DATABASES } = await import('./add.js');
+    const { parseModel, ModelError } = await import('./model.js');
+    const modelFile = a.value('--model', 'model.json') ?? 'model.json';
+    let text;
+    try { text = await readFile(modelFile, 'utf8'); } catch { throw new Error(`xoong: cannot read ${modelFile}. Make one with \`xoong model import <schema.sql>\` (from a database you have) or write it (see xoong model --help), or pass --model <file>`); }
+    /** Asks for an option that was not given, when there is a terminal to ask on. */
+    const choose = async (/** @type {string} */ what, /** @type {string[]} */ options, /** @type {string} */ flag) => {
+      if (!process.stdin.isTTY) throw new ModelError(`${flag} is missing`, `Give ${flag} (one of ${options.join(', ')}).`);
+      const { createInterface } = await import('node:readline/promises');
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      try {
+        const answer = (await rl.question(`${what}\n${options.map((o, i) => `  ${i + 1}. ${o}`).join('\n')}\n> `)).trim();
+        return options[Number(answer) - 1] ?? (options.includes(answer) ? answer : (() => { throw new ModelError(`"${answer}" is not one of the choices`, `Give ${flag} (one of ${options.join(', ')}).`); })());
+      } finally { rl.close(); }
+    };
+    try {
+      const model = parseModel(text, modelFile);
+      const database = a.value('--database') ?? await choose('Which database?', DRIZZLE_DATABASES, '--database');
+      const clients = Object.keys((/** @type {any} */ (DRIZZLE))[database]?.clients ?? {});
+      const client = a.value('--client') ?? (clients.length === 1 ? clients[0] : await choose(`Which client for ${database}?`, clients, '--client'));
+      const docker = a.has('--docker');
+      const lang = a.value('--language');
+      const ts = lang ? lang === 'ts' : usesTypeScript('.');
+      const plan = planDrizzle(model, { database: /** @type {any} */ (database), client, docker, ts, modelFile });
+      const dryRun = a.has('--dry-run');
+      const done = await writePlan('.', plan, { dryRun, force: a.has('--force') });
+      const verb = dryRun ? 'would write' : 'wrote';
+      console.log(`xoong add drizzle: ${database} + ${client} (${ts ? 'TypeScript' : 'JavaScript'})${dryRun ? ' (dry run: nothing written)' : ''}`);
+      if (done.written.length) console.log(`  ${verb}: ${done.written.join(', ')}`);
+      if (done.kept.length) console.log(`  kept (they exist; --force replaces them): ${done.kept.join(', ')}`);
+      if (done.scripts.length) console.log(`  package.json scripts ${dryRun ? 'to add' : 'added'}: ${done.scripts.join(', ')}`);
+      if (done.keptScripts.length) console.log(`  package.json scripts kept (they exist): ${done.keptScripts.join(', ')}`);
+      if (done.gitignore) console.log(`  .env ${dryRun ? 'to add' : 'added'} to .gitignore`);
+      console.log(`Install (xoong installs nothing):\n${plan.install.map((l) => `  ${l}`).join('\n')}\nNext:\n  1. cp .env.example .env, and set ${plan.env.join(', ')}${docker ? '; docker compose up -d' : ''}\n  2. npm run db:generate, read the SQL in ./drizzle, then npm run db:migrate\n${plan.notes.map((n) => `  - ${n}`).join('\n')}`);
+    } catch (e) {
+      if (!(e instanceof ModelError)) throw e;
+      console.error(`error: ${e.message}`);
+      process.exitCode = 1;
+    }
+  } else if (name === 'model import') {
+    const { importSql, formatImport } = await import('./model-import.js');
+    let text;
+    try { text = await readFile(a.args[0], 'utf8'); } catch { throw new Error(`xoong: cannot read ${a.args[0]}`); }
+    const out = a.value('--out', 'model.json') ?? 'model.json';
+    const result = importSql(text);
+    const { text: modelText, report } = formatImport(result);
+    if (!Object.keys(result.model.entities).length) { console.error(`error: no table could be imported from ${a.args[0]}\n${report}`); process.exitCode = 1; }
+    else if (!a.has('--force') && await readFile(out, 'utf8').then(() => true, () => false)) { console.error(`error: ${out} already exists. Use --out for another file, or --force to replace it.`); process.exitCode = 1; }
+    else {
+      await writeFile(out, modelText);
+      console.log(`${report}\n  written: ${out}\n  next: xoong model ${out}, then xoong sync generated/openapi.json`);
+    }
   } else if (cmd === 'model' && name.startsWith('model ')) {
     const { parseModel, formatModel, applyModelEdit, ModelError } = await import('./model.js');
     const { editFromArgs } = await import('./model-cli.js');
@@ -91,7 +158,15 @@ try {
       await mkdir(out, { recursive: true });
       await writeFile(`${out}/openapi.json`, JSON.stringify(generateOpenApi(model), null, 2) + '\n');
       await writeFile(`${out}/schema.${dialect}.sql`, generateSql(model, { dialect }));
-      console.log(`${Object.keys(model.entities).length} entities -> ${out}/openapi.json, ${out}/schema.${dialect}.sql\n  next: xoong sync ${out}/openapi.json`);
+      let drizzle = '';
+      if (a.has('--drizzle')) {
+        const { generateDrizzle } = await import('./model-drizzle.js');
+        const { usesTypeScript } = await import('./add.js');
+        const ts = usesTypeScript('.');
+        await writeFile(`${out}/schema.drizzle.${ts ? 'ts' : 'js'}`, generateDrizzle(model, { dialect: /** @type {'postgres'|'mysql'|'sqlite'} */ (dialect), ts }));
+        drizzle = `, ${out}/schema.drizzle.${ts ? 'ts' : 'js'}`;
+      }
+      console.log(`${Object.keys(model.entities).length} entities -> ${out}/openapi.json, ${out}/schema.${dialect}.sql${drizzle}\n  next: xoong sync ${out}/openapi.json`);
     } catch (e) {
       if (!(e instanceof ModelError)) throw e;
       console.error(`error: ${e.message}`);
@@ -138,7 +213,7 @@ try {
   } else if (cmd === 'dev') {
     const port = a.value('--port');
     if (port !== undefined && !(/^\d+$/.test(port) && Number(port) <= 65535)) throw new Error(`xoong dev: --port must be a number from 0 to 65535, not "${port}"`);
-    await startDev({ root: a.value('--root'), port: port ? Number(port) : undefined, proxy: parseProxyFlags(a.all('--proxy')), spa: a.has('--spa') || undefined, base: a.value('--base') });
+    await startDev({ root: a.value('--root'), port: port ? Number(port) : undefined, proxy: parseProxyFlags(a.all('--proxy')), spa: a.has('--spa') || undefined, base: a.value('--base'), model: a.value('--model'), backendPort: a.value('--backend-port') ? Number(a.value('--backend-port')) : undefined, db: a.value('--db'), reset: a.has('--reset') });
     // keep running until interrupted
   }
 } catch (e) {
