@@ -40,6 +40,20 @@ So the screens and the backend agree because both come from the same model, but 
 
 The backend cannot be made from any `openapi.json`. A hand-written or existing document says what the API looks like, not which tables stand behind it, and it may have operations that are not CRUD. A document that carries the model in `x-xoong-*` extensions could drive it (see the open questions); one without them cannot.
 
+## Changing the model
+
+The model will change as a project grows, and people and tools (an assistant, a library built on xoong) will change it. Editing the JSON by hand works but drifts: fields in a different order, a missed `required`, a reference to an entity that was renamed. So there is one set of operations, and everything else calls it:
+
+* a **library API** in `@xoong/cli` (pure functions over the model object): `addEntity`, `renameEntity`, `removeEntity`, `addField`, `renameField`, `changeField`, `removeField`, plus `validateModel`. They return the new model and a list of what the change touches (the tables, the endpoints, the screens that name the field). They do not write files and do not run other commands.
+* the **CLI** (`xoong model add-field user email --type string --required`, and so on) reads the file, calls the function, writes the file in one fixed format and prints what changed. `--dry-run` prints without writing.
+* the **MCP server** exposes the same operations as tools, with the same input and the same result, so an assistant changes the model the way the CLI does.
+
+Rules for all three: one fixed order and formatting of the file (a change shows as a small diff); a change that would break the model (a duplicate name, a reference to a missing entity, removing a field that others refer to) is refused with the fix; every operation is idempotent where it can be (adding the field that is already there with the same definition is not an error); a rename is one operation, never a remove and an add. After a change, `xoong model` regenerates the document and `xoong check` lists the screens that use what changed.
+
+A library built on xoong that wants to let its users add, edit and delete model parts calls the library API, not the command line.
+
+What the dev backend does on a change: it recreates its tables from the model (the data is development data). Moving data between shapes is the job of a real backend and is not promised here.
+
 ## Not in this decision
 
 * Authentication, authorization, multi-tenancy, migrations, several databases, computed fields, business rules. A real backend owns them. The model can be exported (OpenAPI, SQL) so that it can start from the same description and grow elsewhere.
@@ -58,7 +72,7 @@ The backend cannot be made from any `openapi.json`. A hand-written or existing d
 
 ## Open questions, to settle before the code
 
-* **SQLite without a dependency.** `node:sqlite` would keep the "no runtime dependency" rule, but it must be checked against `engines.node >=22.12` (it may need a newer Node, or print an experimental warning). If it does not fit, the choice is a flag that needs a newer Node, or an in-memory store with a JSON file, as `examples/admin/backend.mjs` already has.
+* **SQLite without a dependency (settled).** `node:sqlite` needs no flag from Node 22.13.0 (it is still marked experimental in the 22 line, so a warning may be printed there); `engines` says `>=22.12`, which is one release short. Decision: `xoong backend` uses `node:sqlite` and checks the Node version when it starts, with a message that names the fix (Node 22.13 or later). The `engines` field stays as it is, because every other command works on 22.12. Verified on Node 26 here; to be run in CI on 22.13 once the code exists.
 * **Where the server code lives.** `@xoong/cli` as written above, or `@xoong/server` (which already holds the dev server and proxy). `@xoong/cli` is the default because the server package is the one that can run in production.
 * **The model's name and shape.** A JSON file, or the same information written inside the OpenAPI document with `x-xoong-*` extensions. A separate small file is easier for people and assistants to write; the extensions keep one source of truth.
 * **First slice.** One entity with a list, a form, a detail view and the live events, tested against `check-backend`, before relations.
