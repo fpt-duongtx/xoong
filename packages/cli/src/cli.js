@@ -59,6 +59,24 @@ try {
     const { findings, checked } = await checkBackend(a.args[0], table, { headers, stream: a.value('--stream') });
     console.log(a.value('--format', 'text') === 'json' ? JSON.stringify(findings, null, 2) : formatBackendFindings(findings, checked));
     process.exitCode = findings.some((f) => f.level === 'error') ? 1 : 0;
+  } else if (cmd === 'model') {
+    const { parseModel, ModelError } = await import('./model.js');
+    const { generateOpenApi, generateSql } = await import('./model-generate.js');
+    const dialect = a.value('--dialect', 'sqlite') ?? 'sqlite';
+    const out = a.value('--out', 'generated') ?? 'generated';
+    let text;
+    try { text = await readFile(a.args[0], 'utf8'); } catch { throw new Error(`xoong: cannot read ${a.args[0]}`); }
+    try {
+      const model = parseModel(text, a.args[0]);
+      await mkdir(out, { recursive: true });
+      await writeFile(`${out}/openapi.json`, JSON.stringify(generateOpenApi(model), null, 2) + '\n');
+      await writeFile(`${out}/schema.${dialect}.sql`, generateSql(model, { dialect }));
+      console.log(`${Object.keys(model.entities).length} entities -> ${out}/openapi.json, ${out}/schema.${dialect}.sql\n  next: xoong sync ${out}/openapi.json`);
+    } catch (e) {
+      if (!(e instanceof ModelError)) throw e;
+      console.error(`error: ${e.message}`);
+      process.exitCode = 1;
+    }
   } else if (cmd === 'render') {
     let renderPage;
     try { ({ renderPage } = await import('@xoong/ssr')); } catch { throw new Error('xoong: `render` needs the @xoong/ssr package: npm install @xoong/ssr'); }

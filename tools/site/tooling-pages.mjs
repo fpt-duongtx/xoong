@@ -84,6 +84,7 @@ const GLANCE = {
   new: ['Creates a project with a first list screen.', 'The document', 'A project folder'],
   check: ['Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.', 'HTML, JavaScript and TypeScript files, <code>operations.json</code>', 'Nothing'],
   'check-backend': ['Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.', 'A base URL, <code>operations.json</code>', 'Nothing (the backend is never written to)'],
+  model: ['Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).', 'A model file (JSON)', '<code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code>'],
   render: ['Prerenders a page, with its data, into plain HTML.', 'A page, the API it reads from, <code>operations.json</code>', 'The HTML: a file, or standard output'],
   build: ['Writes static files that run under a strict Content-Security-Policy.', 'Every page under the root and what they reference', '<code>dist/</code> and <code>dist/build-report.json</code>'],
   'i18n extract': ['Lists the translatable texts (<code>xo-t</code>) with their source text.', 'HTML and JavaScript files', 'A catalog (JSON): a file, or standard output'],
@@ -384,6 +385,15 @@ ${term(`
 $ npx xoong render index.html --api http://localhost:8080 --out out/index.html
 rendered index.html -> out/index.html`)}
 <p>See ${link('arch-build.html#prerendering-with-xoong-ssr', 'Prerendering with @xoong/ssr')} for what the output contains and its limits.</p>
+
+<h2>xoong model</h2>
+<p>Makes the OpenAPI document and the SQL from a small data model: the first step when you have no backend and no document yet. The model lists entities and their fields (a type, ${c('required')}, ${c('unique')}, ${c('maxLength')}, ${c('enum')}, ${c('default')}); every entity also gets an integer ${c('id')} from the database. The document follows the ${link('backend.html', 'backend contract')} and is the same for every database, so screens do not change when the database does. It is a Draft: the format may change in any 0.0.x release. Decision and plans: ${c('docs/decisions/0015-model-and-dev-backend.md')}.</p>
+${reference('model')}
+${term(`
+$ npx xoong model model.json --dialect postgres
+1 entities -> generated/openapi.json, generated/schema.postgres.sql
+  next: xoong sync generated/openapi.json`)}
+<p>A model that cannot work in every supported database is refused with the fix (a name that is a reserved word, a table name longer than PostgreSQL's 63 characters, a unique string with no ${c('maxLength')}). The SQL of SQLite is run by the tests; the SQL of PostgreSQL and MySQL is compared with stored files and has not been run on a real server.</p>
 
 <h2>xoong check-backend</h2>
 <p>Asks a running backend whether it follows the ${link('backend.html', 'backend contract')}: the list shape (${c('items')}, ${c('total')}), the id of every row, ${c('limit')} and ${c('sort')}, a JSON ${c('404')}, and with ${c('--stream')} the content type and the first event of the live endpoint. It sends only ${c('GET')} requests, so it never writes to the backend. What needs a write (that a ${c('POST')} returns the changed record, that a ${c('422')} carries field messages) it cannot check, and it says so.</p>
