@@ -230,3 +230,41 @@ export function parseModel(/** @type {string} */ text, source = 'the model') {
   assertValid(model);
   return /** @type {Model} */ (model);
 }
+
+/** The names of the edit actions: the same for the command line (add-field), the MCP tool (add_field) and libraries (addField). */
+export const MODEL_ACTIONS = ['add_entity', 'rename_entity', 'remove_entity', 'add_field', 'change_field', 'rename_field', 'remove_field'];
+
+/**
+ * One entry point for every change, so the command line and the MCP server need no logic of their own.
+ * `input` has `entity` and, by action: `fields` (add_entity: name to a Field, or to a type name), `to` (the two renames), `field` (the field actions),
+ * `definition` (add_field), `set` and `unset` (change_field: an object of properties to set, a list of property names to remove).
+ * @param {Model} model
+ * @param {string} action one of MODEL_ACTIONS
+ * @param {Record<string, any>} input
+ * @returns {Change}
+ */
+export function applyModelEdit(model, action, input) {
+  const need = (/** @type {string} */ key) => {
+    if (input[key] === undefined || input[key] === '') throw new ModelError(`${action} needs "${key}"`, `Give ${key}.`);
+    return input[key];
+  };
+  switch (action) {
+    case 'add_entity': {
+      const fields = /** @type {Record<string, Field>} */ ({});
+      for (const [k, v] of Object.entries(need('fields'))) fields[k] = typeof v === 'string' ? /** @type {Field} */ ({ type: v }) : v;
+      return addEntity(model, need('entity'), fields);
+    }
+    case 'rename_entity': return renameEntity(model, need('entity'), need('to'));
+    case 'remove_entity': return removeEntity(model, need('entity'));
+    case 'add_field': return addField(model, need('entity'), need('field'), typeof input.definition === 'string' ? /** @type {Field} */ ({ type: input.definition }) : need('definition'));
+    case 'change_field': {
+      /** @type {Record<string, any>} */ const patch = { ...(input.set ?? {}) };
+      for (const k of input.unset ?? []) patch[k] = null;
+      if (!Object.keys(patch).length) throw new ModelError('change_field changes nothing', 'Give "set" (properties and values) or "unset" (property names).');
+      return changeField(model, need('entity'), need('field'), patch);
+    }
+    case 'rename_field': return renameField(model, need('entity'), need('field'), need('to'));
+    case 'remove_field': return removeField(model, need('entity'), need('field'));
+    default: throw new ModelError(`"${action}" is not a model action`, `Use one of ${MODEL_ACTIONS.join(', ')}.`);
+  }
+}

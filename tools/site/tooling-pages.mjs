@@ -85,6 +85,13 @@ const GLANCE = {
   check: ['Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.', 'HTML, JavaScript and TypeScript files, <code>operations.json</code>', 'Nothing'],
   'check-backend': ['Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.', 'A base URL, <code>operations.json</code>', 'Nothing (the backend is never written to)'],
   model: ['Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).', 'A model file (JSON)', '<code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code>'],
+  'model add-entity': ['Adds an entity with its first fields to the model file.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
+  'model rename-entity': ['Renames an entity; its table, operations and paths follow.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
+  'model remove-entity': ['Removes an entity.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
+  'model add-field': ['Adds a field to an entity.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
+  'model change-field': ['Changes or removes properties of a field.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
+  'model rename-field': ['Renames a field and keeps its place.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
+  'model remove-field': ['Removes a field.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
   render: ['Prerenders a page, with its data, into plain HTML.', 'A page, the API it reads from, <code>operations.json</code>', 'The HTML: a file, or standard output'],
   build: ['Writes static files that run under a strict Content-Security-Policy.', 'Every page under the root and what they reference', '<code>dist/</code> and <code>dist/build-report.json</code>'],
   'i18n extract': ['Lists the translatable texts (<code>xo-t</code>) with their source text.', 'HTML and JavaScript files', 'A catalog (JSON): a file, or standard output'],
@@ -393,6 +400,15 @@ ${term(`
 $ npx xoong model model.json --dialect postgres
 1 entities -> generated/openapi.json, generated/schema.postgres.sql
   next: xoong sync generated/openapi.json`)}
+<h3>Change the model</h3>
+<p>Seven sub-commands change the model file the same way every time: one fixed order and layout, so a change is a small diff, and each prints what it touches (tables, operations, screens). A change that would break the model is refused with the fix. Adding what is already there changes nothing. ${c('--dry-run')} prints without writing. The MCP server has the same operations as the ${c('change_model')} tool, and a library calls ${c('applyModelEdit')} from ${c('@xoong/cli/model')}.</p>
+${['model add-entity', 'model rename-entity', 'model remove-entity', 'model add-field', 'model change-field', 'model rename-field', 'model remove-field'].map((n) => `<h4>${n.replace('model ', '')}</h4>\n${reference(n)}`).join('\n')}
+${term(`
+$ npx xoong model add-field model.json User.email --type string --required --unique --max-length 120 --format email
+changed model.json:
+  table users: column email (new)
+  schemas User, NewUser, UpdateUser: property email
+  screens: a table or form that should show email needs the column or the field`)}
 <p>A model that cannot work in every supported database is refused with the fix (a name that is a reserved word, a table name longer than PostgreSQL's 63 characters, a unique string with no ${c('maxLength')}). The SQL of SQLite is run by the tests; the SQL of PostgreSQL and MySQL is compared with stored files and has not been run on a real server.</p>
 
 <h2>xoong check-backend</h2>
@@ -467,6 +483,8 @@ const TOOL_NOTES = {
   check: 'Runs <code>xoong check</code> on the text it is given and returns the findings (code, line, column, message, fix), or <code>No findings.</code> Give <code>html</code> or <code>script</code>: one of the two is needed. It takes text, not a file name, so it checks what the assistant is about to write.',
   explain_error: 'What a code means and how to fix it: the <code>XO2xx</code> codes of <code>xoong check</code> and the <code>XO1xx</code> codes of <code>xoong doctor</code> and <code>xoong sync</code>. Capitals do not matter. An unknown code gets the list of known ones.',
   explain_syntax: 'What an element or attribute does, which attributes an element has and which values they take. Without a name it lists every element and attribute. A name that does not exist gets suggestions, so an assistant asks before it invents an attribute.',
+  get_model: 'The data model of the project, as the file has it. The server reads <code>model.json</code> of the project folder, or the file of <code>--model</code>; without one the tool says so.',
+  change_model: 'Adds, renames, changes or removes an entity or a field of the model: the same operations as the <code>xoong model</code> sub-commands. It checks the result, refuses what would break the model with the fix, and lists what the change touches. It <strong>previews</strong> unless <code>apply</code> is <code>true</code>, so an assistant shows the change before the file is written.',
   search_docs: 'A case-insensitive search of the <code>.md</code> files, line by line, up to 40 lines, with file names and line numbers. It searches the project\'s own docs folder first, then the xoong documentation (marked <code>xoong/</code> when both are searched).',
 };
 for (const tool of TOOLS) if (!TOOL_NOTES[tool.name]) throw new Error(`tooling-pages: the MCP tool "${tool.name}" has no entry in TOOL_NOTES`);

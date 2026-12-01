@@ -236,6 +236,13 @@ npx xoong <span class="tok-a">--help</span></code></pre></section>
 <tr><td><a href="#xoong-check"><code>xoong&nbsp;check</code></a></td><td>Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.</td><td>HTML, JavaScript and TypeScript files, <code>operations.json</code></td><td>Nothing</td></tr>
 <tr><td><a href="#xoong-check-backend"><code>xoong&nbsp;check-backend</code></a></td><td>Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.</td><td>A base URL, <code>operations.json</code></td><td>Nothing (the backend is never written to)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model</code></a></td><td>Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).</td><td>A model file (JSON)</td><td><code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code></td></tr>
+<tr><td><a href="#xoong-model"><code>xoong&nbsp;model add-entity</code></a></td><td>Adds an entity with its first fields to the model file.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
+<tr><td><a href="#xoong-model"><code>xoong&nbsp;model rename-entity</code></a></td><td>Renames an entity; its table, operations and paths follow.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
+<tr><td><a href="#xoong-model"><code>xoong&nbsp;model remove-entity</code></a></td><td>Removes an entity.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
+<tr><td><a href="#xoong-model"><code>xoong&nbsp;model add-field</code></a></td><td>Adds a field to an entity.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
+<tr><td><a href="#xoong-model"><code>xoong&nbsp;model change-field</code></a></td><td>Changes or removes properties of a field.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
+<tr><td><a href="#xoong-model"><code>xoong&nbsp;model rename-field</code></a></td><td>Renames a field and keeps its place.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
+<tr><td><a href="#xoong-model"><code>xoong&nbsp;model remove-field</code></a></td><td>Removes a field.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
 <tr><td><a href="#xoong-render"><code>xoong&nbsp;render</code></a></td><td>Prerenders a page, with its data, into plain HTML.</td><td>A page, the API it reads from, <code>operations.json</code></td><td>The HTML: a file, or standard output</td></tr>
 <tr><td><a href="#xoong-build"><code>xoong&nbsp;build</code></a></td><td>Writes static files that run under a strict Content-Security-Policy.</td><td>Every page under the root and what they reference</td><td><code>dist/</code> and <code>dist/build-report.json</code></td></tr>
 <tr><td><a href="#xoong-i18n"><code>xoong&nbsp;i18n extract</code></a></td><td>Lists the translatable texts (<code>xo-t</code>) with their source text.</td><td>HTML and JavaScript files</td><td>A catalog (JSON): a file, or standard output</td></tr>
@@ -488,6 +495,72 @@ rendered index.html -&gt; out/index.html</code></pre>
 <pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong model model.json <span class="tok-a">--dialect</span> postgres
 1 entities -&gt; generated/openapi.json, generated/schema.postgres.sql
   next: xoong sync generated/openapi.json</code></pre>
+<h3>Change the model</h3>
+<p>Seven sub-commands change the model file the same way every time: one fixed order and layout, so a change is a small diff, and each prints what it touches (tables, operations, screens). A change that would break the model is refused with the fix. Adding what is already there changes nothing. <code>--dry-run</code> prints without writing. The MCP server has the same operations as the <code>change_model</code> tool, and a library calls <code>applyModelEdit</code> from <code>@xoong/cli/model</code>.</p>
+<h4>add-entity</h4>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model add-entity &lt;model.json&gt; &lt;Entity&gt; [--field name:string]... [--dry-run]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--field</code></td><td>none</td><td>A field of the entity as name:type (string, integer, number, boolean, date, datetime). Give it once for each field; refine one afterwards with add-field. May be given more than once.</td></tr>
+<tr><td><code>--dry-run</code></td><td>off</td><td>Print what the change does and touches, and do not write the file.</td></tr>
+</tbody></table></div>
+<h4>rename-entity</h4>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model rename-entity &lt;model.json&gt; &lt;Entity&gt; &lt;NewName&gt; [--dry-run]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--dry-run</code></td><td>off</td><td>Print what the change does and touches, and do not write the file.</td></tr>
+</tbody></table></div>
+<h4>remove-entity</h4>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model remove-entity &lt;model.json&gt; &lt;Entity&gt; [--dry-run]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--dry-run</code></td><td>off</td><td>Print what the change does and touches, and do not write the file.</td></tr>
+</tbody></table></div>
+<h4>add-field</h4>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model add-field &lt;model.json&gt; &lt;Entity.field&gt; <span class="tok-a">--type</span> string [--max-length 60] [--enum admin,member] [--default member] [--format email] [--required] [--unique] [--dry-run]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--type</code></td><td><em>required</em></td><td>The type: string, integer, number, boolean, date or datetime.</td></tr>
+<tr><td><code>--max-length</code></td><td>none</td><td>The longest text of a string field.</td></tr>
+<tr><td><code>--enum</code></td><td>none</td><td>The only values of a string field, separated by commas.</td></tr>
+<tr><td><code>--default</code></td><td>none</td><td>The value when none is given, read as the type of the field.</td></tr>
+<tr><td><code>--format</code></td><td>none</td><td>email or uri, for a string field.</td></tr>
+<tr><td><code>--required</code></td><td>off</td><td>The field must have a value.</td></tr>
+<tr><td><code>--unique</code></td><td>off</td><td>No two records have the same value (a string needs --max-length).</td></tr>
+<tr><td><code>--dry-run</code></td><td>off</td><td>Print what the change does and touches, and do not write the file.</td></tr>
+</tbody></table></div>
+<h4>change-field</h4>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model change-field &lt;model.json&gt; &lt;Entity.field&gt; [--set maxLength=80]... [--unset required]... [--dry-run]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--set</code></td><td>none</td><td>A property and its value; the value is JSON when it can be (true, 5, ["a","b"]), text otherwise. May be given more than once.</td></tr>
+<tr><td><code>--unset</code></td><td>none</td><td>A property to remove. May be given more than once.</td></tr>
+<tr><td><code>--dry-run</code></td><td>off</td><td>Print what the change does and touches, and do not write the file.</td></tr>
+</tbody></table></div>
+<h4>rename-field</h4>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model rename-field &lt;model.json&gt; &lt;Entity.field&gt; &lt;new-name&gt; [--dry-run]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--dry-run</code></td><td>off</td><td>Print what the change does and touches, and do not write the file.</td></tr>
+</tbody></table></div>
+<h4>remove-field</h4>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model remove-field &lt;model.json&gt; &lt;Entity.field&gt; [--dry-run]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--dry-run</code></td><td>off</td><td>Print what the change does and touches, and do not write the file.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong model add-field model.json User.email <span class="tok-a">--type</span> string <span class="tok-a">--required</span> <span class="tok-a">--unique</span> <span class="tok-a">--max-length</span> 120 <span class="tok-a">--format</span> email
+changed model.json:
+  table users: column email (new)
+  schemas User, NewUser, UpdateUser: property email
+  screens: a table or form that should show email needs the column or the field</code></pre>
 <p>A model that cannot work in every supported database is refused with the fix (a name that is a reserved word, a table name longer than PostgreSQL's 63 characters, a unique string with no <code>maxLength</code>). The SQL of SQLite is run by the tests; the SQL of PostgreSQL and MySQL is compared with stored files and has not been run on a real server.</p>
 
 <h2 id="xoong-check-backend">xoong check-backend</h2>

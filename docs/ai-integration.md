@@ -87,10 +87,10 @@ and mistakes in the hints file: a key that is not a hint (XO171), a `fields` or 
 
 ## 4. MCP server
 
-**Implemented** as `@xoong/mcp` (`xoong-mcp [--operations .xoong/operations.json] [--llms llms.txt] [--docs docs]`):
+**Implemented** as `@xoong/mcp` (`xoong-mcp [--operations .xoong/operations.json] [--llms llms.txt] [--docs docs] [--model model.json]`):
 JSON-RPC over stdio, no SDK, no dependency beyond `@xoong/cli`. Register it in an assistant, for example
 `{ "mcpServers": { "xoong": { "command": "npx", "args": ["xoong-mcp"] } } }`. Tools: `get_spec`, `list_operations`, `check`, `explain_error`,
-`explain_syntax`, `search_docs`. `scaffold` is not built yet. It reports the version of the package in `initialize`.
+`explain_syntax`, `get_model`, `change_model`, `search_docs`. `scaffold` is not built yet. It reports the version of the package in `initialize`.
 
 The spec and the documentation **ship inside the package** (`prepack.mjs` copies `llms.txt` and `docs/*.md` into `src/` when the package is
 packed, because the tarball may only hold `src/`; the copies are not committed). So `get_spec` and `search_docs` work in a project that
@@ -106,6 +106,8 @@ of `packages/core/src/syntax.js` (`test/architecture.test.mjs`).
 | `get_spec` | Returns `llms.txt` |
 | `search_docs` | Searches the xoong documentation (the `docs/` folder, shipped with the package; for example the dialogs from JavaScript, `confirm`, `alert`, `prompt`, `ask`) and the project's own docs |
 | `list_operations` | Lists operations from the synced OpenAPI document |
+| `get_model` | Returns the data model file of the project (`--model`, or `model.json` when it exists); see [ADR-0015](decisions/0015-model-and-dev-backend.md) |
+| `change_model` | Adds, renames, changes or removes an entity or a field of the model, the same operations as `xoong model add-field` and the others. It checks the result, refuses what would break the model with the fix, and lists what the change touches. It only previews unless `apply` is `true` |
 | `scaffold` (planned) | Generates a view, form or admin screen for an operation |
 | `check` | Runs `xoong check` on HTML source text (or `script` source: `html` templates and `client.*` calls) and returns structured errors |
 | `explain_error` | Explains an error code (XO2xx from `check`, XO1xx from `doctor`) with the fix |

@@ -15,7 +15,7 @@ npm install @xoong/mcp
 ```bash
 npx xoong-mcp
 ```
-Add it to your assistant's MCP configuration as a stdio server running `xoong-mcp`. Tools: `get_spec`, `list_operations`, `check`, `explain_error`, `explain_syntax`, `search_docs`. The spec and the docs come with the package.
+Add it to your assistant's MCP configuration as a stdio server running `xoong-mcp`. Tools: `get_spec`, `list_operations`, `check`, `explain_error`, `explain_syntax`, `get_model`, `change_model`, `search_docs`. The spec and the docs come with the package.
 
 ## Measured, not promised
 

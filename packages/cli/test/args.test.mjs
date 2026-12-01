@@ -77,7 +77,7 @@ describe('xoong --help matches what the code accepts', () => {
   });
 
   it('cli.js reads every option the table lists (an option that is listed and never read would be accepted and ignored)', () => {
-    const source = readFileSync(cli, 'utf8');
+    const source = readFileSync(cli, 'utf8') + readFileSync(new URL('../src/model-cli.js', import.meta.url), 'utf8'); // the model sub-commands read their options in model-cli.js
     for (const c of USAGE) for (const o of c.options) expect(source, `${c.name} ${o.flag}`).toContain(`'${o.flag}'`);
   });
 
@@ -97,7 +97,7 @@ describe('xoong: refused input, exit codes', () => {
     await writeFile(join(dir, 'a.html'), '<p>x</p>');
     const cases = {
       sync: ['sync', 'api.json', '--outt', 'x'], doctor: ['doctor', 'api.json', '--al'], new: ['new', 'app', '--spec', 'a.json', '--titel', 'x'],
-      check: ['check', 'a.html', '--exclud', 'x'], 'check-backend': ['check-backend', 'http://x', '--hedder', 'x'], model: ['model', 'm.json', '--dialact', 'x'], render: ['render', 'a.html', '--api', 'http://x', '--ur', '/'], 'i18n extract': ['i18n', 'extract', 'a.html', '--ot', 'x'],
+      check: ['check', 'a.html', '--exclud', 'x'], 'check-backend': ['check-backend', 'http://x', '--hedder', 'x'], model: ['model', 'm.json', '--dialact', 'x'], 'model add-entity': ['model', 'add-entity', 'm.json', 'A', '--fild', 'x'], 'model rename-entity': ['model', 'rename-entity', 'm.json', 'A', 'B', '--dry'], 'model remove-entity': ['model', 'remove-entity', 'm.json', 'A', '--dry'], 'model add-field': ['model', 'add-field', 'm.json', 'A.b', '--type', 'string', '--requird'], 'model change-field': ['model', 'change-field', 'm.json', 'A.b', '--st', 'x=1'], 'model rename-field': ['model', 'rename-field', 'm.json', 'A.b', 'c', '--dry'], 'model remove-field': ['model', 'remove-field', 'm.json', 'A.b', '--dry'], render: ['render', 'a.html', '--api', 'http://x', '--ur', '/'], 'i18n extract': ['i18n', 'extract', 'a.html', '--ot', 'x'],
       'i18n check': ['i18n', 'check', 'a.json', '--sourc', 'x'], build: ['build', '--hlep'], dev: ['dev', '--prot', '3000'],
     };
     expect(Object.keys(cases).sort()).toEqual(Object.keys(COMMANDS).sort()); // a new command needs a case here

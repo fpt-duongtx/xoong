@@ -25,7 +25,7 @@ test('initialize announces tools; notifications get no reply; unknown methods ar
   assert.equal((await server.handle({ jsonrpc: '2.0', id: 2, method: 'nope' })).error.code, -32601);
   assert.equal((await server.handle({ nonsense: true })).error.code, -32600);
   const list = await server.handle({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.deepEqual(list.result.tools.map((t) => t.name), ['get_spec', 'list_operations', 'check', 'explain_error', 'explain_syntax', 'search_docs']);
+  assert.deepEqual(list.result.tools.map((t) => t.name), ['get_spec', 'list_operations', 'check', 'explain_error', 'explain_syntax', 'get_model', 'change_model', 'search_docs']);
 });
 
 test('get_spec and list_operations', async () => {
@@ -161,4 +161,28 @@ test('the package ships what prepack.mjs makes: the scripts are declared, the co
   assert.deepEqual(pkg.scripts, { prepack: 'node prepack.mjs', postpack: 'node prepack.mjs --clean' });
   assert.deepEqual(pkg.files, ['src']);
   assert.match(readFileSync(new URL('../.gitignore', import.meta.url), 'utf8'), /^src\/llms\.txt$[\s\S]*^src\/docs\/$/m);
+});
+
+test('get_model and change_model: preview by default, write only with apply, refuse with the fix', async () => {
+  let file = JSON.stringify({ entities: { User: { fields: { name: { type: 'string' } } } } });
+  const withModel = createServer({ llms: async () => '', operations: async () => ({ operations: {} }), model: { read: async () => file, write: async (t) => { file = t; } } });
+  const run = async (name, args) => (await withModel.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })).result;
+  assert.match((await run('get_model', {})).content[0].text, /"User"/);
+  const preview = await run('change_model', { action: 'add_field', entity: 'User', field: 'email', definition: { type: 'string', required: true } });
+  const p = JSON.parse(preview.content[0].text);
+  assert.equal(p.applied, false);
+  assert.ok(p.touches.some((t) => t.includes('column email')));
+  assert.ok(p.preview.entities.User.fields.email);
+  assert.equal(JSON.parse(file).entities.User.fields.email, undefined, 'a preview writes nothing');
+  const done = JSON.parse((await run('change_model', { action: 'add_field', entity: 'User', field: 'email', definition: { type: 'string', required: true }, apply: true })).content[0].text);
+  assert.equal(done.applied, true);
+  assert.deepEqual(JSON.parse(file).entities.User.fields.email, { type: 'string', required: true });
+  const again = JSON.parse((await run('change_model', { action: 'add_field', entity: 'User', field: 'email', definition: { type: 'string', required: true }, apply: true })).content[0].text);
+  assert.equal(again.changed, false);
+  const bad = await run('change_model', { action: 'remove_field', entity: 'Nope', field: 'x' });
+  assert.equal(bad.isError, true);
+  assert.match(bad.content[0].text, /no entity "Nope".*Entities: User/);
+  assert.equal((await run('change_model', { action: 'explode' })).isError, true);
+  const none = createServer({ llms: async () => '', operations: async () => ({ operations: {} }) });
+  assert.equal((await none.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_model', arguments: {} } })).result.isError, true);
 });

@@ -142,3 +142,31 @@ test('xoong model writes the files, refuses a bad model with the fix, and reject
   await assert.rejects(run('node', [cli, 'model', file, '--out', join(dir, 'h')]), (e) => e.code === 1 && /reserved/.test(e.stderr) && /Rename the entity/.test(e.stderr));
   await assert.rejects(run('node', [cli, 'model', file, '--dialect', 'oracle']), (e) => e.code === 1 && /sqlite, postgres, mysql|sqlite or postgres or mysql/.test(e.stderr));
 });
+
+test('the model sub-commands change the file, print what they touch, and refuse what breaks it', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'xo-model-edit-'));
+  const file = join(dir, 'model.json');
+  await writeFile(file, '{"entities":{"User":{"fields":{"name":{"type":"string"}}}}}');
+  const x = (...args) => run('node', [cli, 'model', ...args]);
+  const add = ['add-field', file, 'User.email', '--type', 'string', '--required', '--unique', '--max-length', '120', '--format', 'email'];
+  const r1 = await x(...add);
+  assert.match(r1.stdout, /changed .*model\.json/);
+  assert.match(r1.stdout, /column email \(new/);
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).entities.User.fields.email, { type: 'string', required: true, unique: true, maxLength: 120, format: 'email' });
+  assert.match((await x(...add)).stdout, /nothing changed/, 'the same again is not an error');
+  const before = await readFile(file, 'utf8');
+  assert.match((await x('rename-field', file, 'User.name', 'fullName', '--dry-run')).stdout, /would change/);
+  assert.equal(await readFile(file, 'utf8'), before, '--dry-run writes nothing');
+  await x('change-field', file, 'User.email', '--set', 'maxLength=200', '--unset', 'format');
+  await x('add-entity', file, 'Note', '--field', 'title:string', '--field', 'done:boolean');
+  await x('add-field', file, 'User.age', '--type', 'integer', '--default', '18');
+  const m = JSON.parse(await readFile(file, 'utf8'));
+  assert.deepEqual(m.entities.User.fields.email, { type: 'string', required: true, unique: true, maxLength: 200 });
+  assert.equal(m.entities.User.fields.age.default, 18);
+  assert.deepEqual(Object.keys(m.entities.Note.fields), ['title', 'done']);
+  await assert.rejects(x('remove-entity', file, 'Nope'), (e) => e.code === 1 && /no entity "Nope"/.test(e.stderr) && /Entities: User, Note/.test(e.stderr));
+  await assert.rejects(x('add-field', file, 'User', '--type', 'string'), (e) => e.code === 1 && /not Entity\.field/.test(e.stderr));
+  await assert.rejects(x('add-field', file, 'User.age2', '--type', 'integer', '--default', 'x'), (e) => e.code === 1 && /not a number/.test(e.stderr));
+  const { generateOpenApi } = await import('../src/index.js');
+  assert.ok(generateOpenApi(JSON.parse(await readFile(file, 'utf8'))).paths['/notes'], 'the edited model still generates');
+});

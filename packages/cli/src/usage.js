@@ -80,6 +80,58 @@ export const USAGE = [
     ],
   },
   {
+    name: 'model add-entity', args: '<model.json> <Entity>', count: 2, summary: 'add an entity with its first fields',
+    options: [
+      { flag: '--field', value: 'name:string', repeatable: true, doc: 'A field of the entity as name:type (string, integer, number, boolean, date, datetime). Give it once for each field; refine one afterwards with add-field.' },
+      { flag: '--dry-run', doc: 'Print what the change does and touches, and do not write the file.' },
+    ],
+  },
+  {
+    name: 'model rename-entity', args: '<model.json> <Entity> <NewName>', count: 3, summary: 'rename an entity (its table and operations follow)',
+    options: [
+      { flag: '--dry-run', doc: 'Print what the change does and touches, and do not write the file.' },
+    ],
+  },
+  {
+    name: 'model remove-entity', args: '<model.json> <Entity>', count: 2, summary: 'remove an entity',
+    options: [
+      { flag: '--dry-run', doc: 'Print what the change does and touches, and do not write the file.' },
+    ],
+  },
+  {
+    name: 'model add-field', args: '<model.json> <Entity.field>', count: 2, summary: 'add a field to an entity',
+    options: [
+      { flag: '--type', value: 'string', required: true, doc: 'The type: string, integer, number, boolean, date or datetime.' },
+      { flag: '--max-length', value: '60', doc: 'The longest text of a string field.' },
+      { flag: '--enum', value: 'admin,member', doc: 'The only values of a string field, separated by commas.' },
+      { flag: '--default', value: 'member', doc: 'The value when none is given, read as the type of the field.' },
+      { flag: '--format', value: 'email', doc: 'email or uri, for a string field.' },
+      { flag: '--required', doc: 'The field must have a value.' },
+      { flag: '--unique', doc: 'No two records have the same value (a string needs --max-length).' },
+      { flag: '--dry-run', doc: 'Print what the change does and touches, and do not write the file.' },
+    ],
+  },
+  {
+    name: 'model change-field', args: '<model.json> <Entity.field>', count: 2, summary: 'change properties of a field',
+    options: [
+      { flag: '--set', value: 'maxLength=80', repeatable: true, doc: 'A property and its value; the value is JSON when it can be (true, 5, ["a","b"]), text otherwise.' },
+      { flag: '--unset', value: 'required', repeatable: true, doc: 'A property to remove.' },
+      { flag: '--dry-run', doc: 'Print what the change does and touches, and do not write the file.' },
+    ],
+  },
+  {
+    name: 'model rename-field', args: '<model.json> <Entity.field> <new-name>', count: 3, summary: 'rename a field in place',
+    options: [
+      { flag: '--dry-run', doc: 'Print what the change does and touches, and do not write the file.' },
+    ],
+  },
+  {
+    name: 'model remove-field', args: '<model.json> <Entity.field>', count: 2, summary: 'remove a field',
+    options: [
+      { flag: '--dry-run', doc: 'Print what the change does and touches, and do not write the file.' },
+    ],
+  },
+  {
     name: 'render', args: '<page.html>', count: 1, summary: 'prerender a page (a route, with --url) with its data (needs @xoong/ssr)',
     options: [
       { flag: '--api', value: '<url>', required: true, doc: 'The base URL of the API the page reads its data from.' },

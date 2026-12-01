@@ -19,9 +19,12 @@ if (rest.includes('--help') || rest.includes('-h') || cmd === '--help' || cmd ==
 
 try {
   // `i18n` has two sub-commands; the table of options is per command (args.js). An option that does not exist is refused, never ignored.
-  const name = cmd === 'i18n' ? `i18n ${rest[0]}` : cmd;
+  // A command with sub-commands (`i18n extract`, `model add-field`): the two words are the name when the table has them. `model <file>` has none.
+  const two = `${cmd} ${rest[0]}`;
+  const sub = cmd === 'i18n' || Object.hasOwn(COMMANDS, two);
+  const name = sub ? two : cmd;
   const known = Object.hasOwn(COMMANDS, name);
-  const a = known ? parseArgs(name, cmd === 'i18n' ? rest.slice(1) : rest) : null;
+  const a = known ? parseArgs(name, sub ? rest.slice(1) : rest) : null;
   if (!a) {
     console.log(HELP); // an unknown command, or a missing argument
     process.exitCode = cmd ? 2 : 0;
@@ -59,6 +62,23 @@ try {
     const { findings, checked } = await checkBackend(a.args[0], table, { headers, stream: a.value('--stream') });
     console.log(a.value('--format', 'text') === 'json' ? JSON.stringify(findings, null, 2) : formatBackendFindings(findings, checked));
     process.exitCode = findings.some((f) => f.level === 'error') ? 1 : 0;
+  } else if (cmd === 'model' && name.startsWith('model ')) {
+    const { parseModel, formatModel, applyModelEdit, ModelError } = await import('./model.js');
+    const { editFromArgs } = await import('./model-cli.js');
+    const file = a.args[0];
+    let text;
+    try { text = await readFile(file, 'utf8'); } catch { throw new Error(`xoong: cannot read ${file}`); }
+    try {
+      const { action, input } = editFromArgs(name.slice(6), a.args.slice(1), a);
+      const { model, touches } = applyModelEdit(parseModel(text, file), action, input);
+      const changed = formatModel(model);
+      if (!a.has('--dry-run') && changed !== text) await writeFile(file, changed);
+      console.log(touches.length ? `${a.has('--dry-run') ? 'would change' : 'changed'} ${file}:\n${touches.map((t) => `  ${t}`).join('\n')}` : `${file} already has this: nothing changed`);
+    } catch (e) {
+      if (!(e instanceof ModelError)) throw e;
+      console.error(`error: ${e.message}`);
+      process.exitCode = 1;
+    }
   } else if (cmd === 'model') {
     const { parseModel, ModelError } = await import('./model.js');
     const { generateOpenApi, generateSql } = await import('./model-generate.js');
