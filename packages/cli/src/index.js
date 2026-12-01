@@ -4,3 +4,5 @@ export { MODEL_ACTIONS, applyModelEdit, FIELD_TYPES, ModelError, validateModel, 
 export { generateOpenApi, generateSql, DIALECTS } from './model-generate.js';
 export { startBackend, createBackendHandler, openDatabase, assertNodeSqlite, STREAM_PATH } from './backend.js';
 export { importSql, formatImport } from './model-import.js';
+export { generateDrizzle } from './model-drizzle.js';
+export { planDrizzle, writePlan, DRIZZLE, DRIZZLE_DATABASES, DRIZZLE_CLIENTS, usesTypeScript } from './add.js';

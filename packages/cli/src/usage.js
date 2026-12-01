@@ -85,6 +85,19 @@ export const USAGE = [
     options: [
       { flag: '--dialect', value: 'sqlite|postgres|mysql', default: 'sqlite', choices: ['sqlite', 'postgres', 'mysql'], doc: 'The database the SQL is written for. The OpenAPI document is the same for all of them.' },
       { flag: '--out', value: 'generated', default: 'generated', doc: 'The folder for openapi.json and schema.<dialect>.sql (created when it is missing). Nothing outside it is touched.' },
+      { flag: '--drizzle', doc: 'Also write schema.drizzle.ts (schema.drizzle.js without a tsconfig.json): the schema for Drizzle, in the dialect given. drizzle-kit makes the migrations from it (xoong add drizzle).' },
+    ],
+  },
+  {
+    name: 'add drizzle', count: 0, summary: 'connect the model to Drizzle: config, schema, db client, scripts (installs nothing)',
+    options: [
+      { flag: '--model', value: 'model.json', default: 'model.json', doc: 'The model file.' },
+      { flag: '--database', value: 'postgres|mysql|sqlite', choices: ['postgres', 'mysql', 'sqlite'], doc: 'The database. Asked for when it is missing and there is a terminal.' },
+      { flag: '--client', value: 'neon', choices: ['neon', 'postgres-js', 'pg', 'mysql2', 'better-sqlite3', 'libsql'], doc: 'The driver. postgres: neon, postgres-js or pg; mysql: mysql2; sqlite: better-sqlite3 or libsql (Turso).' },
+      { flag: '--docker', doc: 'Also write a docker-compose.yml for a local database (postgres and mysql only).' },
+      { flag: '--language', value: 'ts|js', choices: ['ts', 'js'], doc: 'The language of the files it writes. Default: TypeScript when there is a tsconfig.json, JavaScript otherwise.' },
+      { flag: '--dry-run', doc: 'Print what it would write, and write nothing.' },
+      { flag: '--force', doc: 'Replace files and package.json scripts that exist.' },
     ],
   },
   {

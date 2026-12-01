@@ -1,6 +1,6 @@
 # ADR-0016: Database add-ons, written into the project the way `sv add` does
 
-Status: Proposed
+Status: Accepted (the add-on, the Drizzle schema, `model import` and `docs/database.md` are built; the remaining open questions are below)
 
 ## Context
 
@@ -21,7 +21,7 @@ Status: Proposed
 
 **xoong does not write its own migration engine and does not take database drivers as dependencies.** It writes the files that connect a project to a tool that already does both, the way `sv add` does, and says in the output what to install.
 
-1. **`xoong add drizzle`** (the first add-on) asks, or takes as options: `--database postgres|mysql|sqlite`, `--client` (postgres: `neon`, `postgres-js`, `pg`; mysql: `mysql2`; sqlite: `better-sqlite3`, `libsql`, `node-sqlite`), and `--docker` (PostgreSQL and MySQL only, as in Svelte). It writes `drizzle.config.*`, `src/db/schema.*` made **from the model**, `.env.example`, the `db:generate`, `db:migrate`, `db:push` and `db:studio` scripts, and a `docker-compose.yml` when asked. It never runs `npm install`: it prints the exact command, and `docs/database.md` explains each choice and what it adds.
+1. **`xoong add drizzle`** (the first add-on) asks, or takes as options: `--database postgres|mysql|sqlite`, `--client` (postgres: `neon`, `postgres-js`, `pg`; mysql: `mysql2`; sqlite: `better-sqlite3`, `libsql`; Drizzle has no driver for `node:sqlite`), and `--docker` (PostgreSQL and MySQL only, as in Svelte). It writes `drizzle.config.*`, `src/db/schema.*` made **from the model**, `.env.example`, the `db:generate`, `db:migrate`, `db:push` and `db:studio` scripts, and a `docker-compose.yml` when asked. It never runs `npm install`: it prints the exact command, and `docs/database.md` explains each choice and what it adds.
 2. **The model leads the schema, Drizzle owns the migrations.** After `xoong model add-field`, `xoong add drizzle` is not run again: `xoong model` writes the Drizzle schema (`generated/schema.drizzle.ts`) next to the OpenAPI document, and the person runs `drizzle-kit generate` and `drizzle-kit migrate`. Those make versioned SQL files that keep existing rows. xoong prints that this is the next step; it does not run it against a database.
 3. **A project that already has a database** starts from the database: `drizzle-kit pull` writes the schema from the live database (a documented step, not ours), and `xoong model import <schema>` reads the **SQL or the introspected schema** into a `model.json`, and says exactly what it could not represent (see 4). The import is read-only and never connects: it takes a file (`pg_dump --schema-only` output, or the SQL `drizzle-kit` wrote).
 4. **The model grows only as far as real schemas need, and says so when it cannot follow.** Done in this order: `id` kinds (`integer`, `uuid`), the `json` type and `ref` (a reference to another entity, with `onDelete`); timestamps with a time zone are `datetime` in PostgreSQL already. Still missing: composite keys, indexes, defaults that are expressions (`now()`), arrays, and a join table for many-to-many. Until a feature exists in the model, the import writes the entity it can, leaves the rest out, and lists every table, column and constraint it skipped. A project with 23 tables, uuids and `jsonb` is within reach of `import` now for its keys, types and references, but will list what it skips (indexes, expression defaults, arrays) until those exist.
@@ -48,6 +48,6 @@ Every add-on prints, before it writes anything: the files it will write, the pac
 
 ## Open questions
 
-1. Whether the Drizzle schema should be written in TypeScript or JavaScript (the project may have neither toolchain). The proposal: TypeScript when the project has `tsconfig.json`, otherwise JavaScript with `// @ts-check`.
+1. ~~TypeScript or JavaScript~~ Settled: TypeScript when the project has `tsconfig.json`, otherwise JavaScript (`--language` overrides).
 2. Whether `import` should also read a live database through an optional driver the person passes in (`--driver ./neon.mjs`), after the file route works.
 3. The name: `xoong add drizzle` (like `sv add`), or `xoong db drizzle`.

@@ -86,6 +86,7 @@ const GLANCE = {
   backend: ['Runs a development backend (SQLite) made from the data model: list, create, read, update and delete for every entity, validation, and live events. For development only.', 'A model file (JSON)', 'A SQLite file (<code>.xoong/dev.db</code>)'],
   'check-backend': ['Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.', 'A base URL, <code>operations.json</code>', 'Nothing (the backend is never written to)'],
   model: ['Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).', 'A model file (JSON)', '<code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code>'],
+  'add drizzle': ['Connects the model to Drizzle: the schema, drizzle-kit configuration, the db client for your driver, an .env.example, scripts, and optionally a docker-compose.yml. Installs nothing and never connects to a database.', 'The model file', 'Files in the project and scripts in package.json'],
   'model import': ['Reads the data model of an existing database from its SQL (pg_dump, drizzle-kit, MySQL or SQLite dumps) and lists what the model cannot say. It never connects to a database.', 'A SQL file', 'The model file (not replaced unless <code>--force</code>)'],
   'model add-entity': ['Adds an entity with its first fields to the model file.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
   'model rename-entity': ['Renames an entity; its table, operations and paths follow.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
@@ -437,6 +438,21 @@ $ npx xoong backend model.json
 xoong backend (development only: no authentication, any origin, data in .xoong/dev.db)
   http://127.0.0.1:8787  live events: http://127.0.0.1:8787/_events
   check it: xoong check-backend http://127.0.0.1:8787 --stream /_events`)}
+
+<h2 id="xoong-add">xoong add drizzle</h2>
+<p>Connects the model to ${c('Drizzle')}, the way ${c('sv add drizzle')} does for Svelte: xoong writes files into your project, says what to install, and <strong>Drizzle owns the migrations</strong>, so a database that has data keeps its rows. It asks for the database (PostgreSQL, MySQL, SQLite) and the client (${c('neon')}, ${c('postgres-js')}, ${c('pg')}, ${c('mysql2')}, ${c('better-sqlite3')}, ${c('libsql')}) when you do not give them. It writes ${c('generated/schema.drizzle.ts')} (made from the model), ${c('drizzle.config.ts')}, ${c('src/db/index.ts')}, ${c('.env.example')}, the scripts ${c('db:generate')}, ${c('db:migrate')}, ${c('db:push')} and ${c('db:studio')}, and with ${c('--docker')} a ${c('docker-compose.yml')}. It installs nothing, never connects to a database and keeps files that exist. ${c('xoong model --drizzle')} writes the schema again after a change of the model. What was run on real servers, and what was not, is on ${c('docs/database.md')}.</p>
+${reference('add drizzle')}
+${term(`
+$ npx xoong add drizzle --database postgres --client neon
+xoong add drizzle: postgres + neon (TypeScript)
+  wrote: generated/schema.drizzle.ts, drizzle.config.ts, src/db/index.ts, .env.example
+  package.json scripts added: db:schema, db:generate, db:migrate, db:push, db:studio
+Install (xoong installs nothing):
+  npm install drizzle-orm @neondatabase/serverless
+  npm install -D drizzle-kit
+Next:
+  1. cp .env.example .env, and set DATABASE_URL
+  2. npm run db:generate, read the SQL in ./drizzle, then npm run db:migrate`)}
 
 <h2>xoong check-backend</h2>
 <p>Asks a running backend whether it follows the ${link('backend.html', 'backend contract')}: the list shape (${c('items')}, ${c('total')}), the id of every row, ${c('limit')} and ${c('sort')}, a JSON ${c('404')}, and with ${c('--stream')} the content type and the first event of the live endpoint. It sends only ${c('GET')} requests, so it never writes to the backend. What needs a write (that a ${c('POST')} returns the changed record, that a ${c('422')} carries field messages) it cannot check, and it says so.</p>
