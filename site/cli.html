@@ -237,6 +237,7 @@ npx xoong <span class="tok-a">--help</span></code></pre></section>
 <tr><td><a href="#xoong-check-backend"><code>xoong&nbsp;check-backend</code></a></td><td>Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.</td><td>A base URL, <code>operations.json</code></td><td>Nothing (the backend is never written to)</td></tr>
 <tr><td><a href="#xoong-backend"><code>xoong&nbsp;backend</code></a></td><td>Runs a development backend (SQLite) made from the data model: list, create, read, update and delete for every entity, validation, and live events. For development only.</td><td>A model file (JSON)</td><td>A SQLite file (<code>.xoong/dev.db</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model</code></a></td><td>Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).</td><td>A model file (JSON)</td><td><code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code></td></tr>
+<tr><td><a href="#xoong-model"><code>xoong&nbsp;model import</code></a></td><td>Reads the data model of an existing database from its SQL (pg_dump, drizzle-kit, MySQL or SQLite dumps) and lists what the model cannot say. It never connects to a database.</td><td>A SQL file</td><td>The model file (not replaced unless <code>--force</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model add-entity</code></a></td><td>Adds an entity with its first fields to the model file.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model rename-entity</code></a></td><td>Renames an entity; its table, operations and paths follow.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model remove-entity</code></a></td><td>Removes an entity.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
@@ -501,6 +502,24 @@ rendered index.html -&gt; out/index.html</code></pre>
 <pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong model model.json <span class="tok-a">--dialect</span> postgres
 1 entities -&gt; generated/openapi.json, generated/schema.postgres.sql
   next: xoong sync generated/openapi.json</code></pre>
+<h3>Start from a database you already have</h3>
+<p><code>xoong model import</code> reads the SQL of a database that already exists (<code>pg_dump --schema-only</code>, the SQL of drizzle-kit, a MySQL or SQLite dump) and writes a model file. It never connects to a database. It reads tables with a single <code>id</code> primary key (an integer or a uuid), the column types of the model, <code>NOT NULL</code>, <code>UNIQUE</code>, plain defaults, <code>CHECK (col IN (...))</code> as an enum, and foreign keys with their <code>ON DELETE</code>. <strong>Everything else is left out and listed with its reason</strong>, so you see what the model does not cover: indexes, join tables with a composite key, arrays and other types, defaults such as <code>now()</code>, other checks, a table whose name is not the plural of an entity name (the model makes the table name from the entity), and a column the model refuses (a reserved word). It was tested on the dumps of PostgreSQL 17 and on the SQL that <code>xoong model</code> writes for the three databases; MySQL and SQLite dumps made by other tools are read on the same rules and have not been tried on real ones.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong model import &lt;schema.sql&gt; [--out model.json] [--force]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--out</code></td><td><code>model.json</code></td><td>The model file to write. It is not replaced when it exists, unless --force.</td></tr>
+<tr><td><code>--force</code></td><td>off</td><td>Replace the model file when it exists.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> pg_dump <span class="tok-a">--schema-only</span> <span class="tok-a">--no-owner</span> <span class="tok-s">"$DATABASE_URL"</span> &gt; schema.sql
+<span class="tok-c">$</span> npx xoong model import schema.sql
+2 of 4 tables imported; not in the model:
+  article_tags: a composite primary key (article_id, tag): a join table, which the model cannot say yet
+  users.legacy: the type bytea is not in the model
+  indexes: 1 index (the model has none; the database keeps its own)
+  written: model.json
+  next: xoong model model.json, then xoong sync generated/openapi.json</code></pre>
+<p>The model is for the screens and the OpenAPI document; it does not replace your migrations. Keep the tool that migrates your database (drizzle-kit, Prisma, SQL files) and read the left-out list as the part of the database that xoong does not know about.</p>
 <h3>Change the model</h3>
 <p>Seven sub-commands change the model file the same way every time: one fixed order and layout, so a change is a small diff, and each prints what it touches (tables, operations, screens). A change that would break the model is refused with the fix. Adding what is already there changes nothing. <code>--dry-run</code> prints without writing. The MCP server has the same operations as the <code>change_model</code> tool, and a library calls <code>applyModelEdit</code> from <code>@xoong/cli/model</code>.</p>
 <h4>add-entity</h4>

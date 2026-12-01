@@ -86,6 +86,7 @@ const GLANCE = {
   backend: ['Runs a development backend (SQLite) made from the data model: list, create, read, update and delete for every entity, validation, and live events. For development only.', 'A model file (JSON)', 'A SQLite file (<code>.xoong/dev.db</code>)'],
   'check-backend': ['Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.', 'A base URL, <code>operations.json</code>', 'Nothing (the backend is never written to)'],
   model: ['Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).', 'A model file (JSON)', '<code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code>'],
+  'model import': ['Reads the data model of an existing database from its SQL (pg_dump, drizzle-kit, MySQL or SQLite dumps) and lists what the model cannot say. It never connects to a database.', 'A SQL file', 'The model file (not replaced unless <code>--force</code>)'],
   'model add-entity': ['Adds an entity with its first fields to the model file.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
   'model rename-entity': ['Renames an entity; its table, operations and paths follow.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
   'model remove-entity': ['Removes an entity.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
@@ -403,6 +404,19 @@ ${term(`
 $ npx xoong model model.json --dialect postgres
 1 entities -> generated/openapi.json, generated/schema.postgres.sql
   next: xoong sync generated/openapi.json`)}
+<h3>Start from a database you already have</h3>
+<p>${c('xoong model import')} reads the SQL of a database that already exists (${c('pg_dump --schema-only')}, the SQL of drizzle-kit, a MySQL or SQLite dump) and writes a model file. It never connects to a database. It reads tables with a single ${c('id')} primary key (an integer or a uuid), the column types of the model, ${c('NOT NULL')}, ${c('UNIQUE')}, plain defaults, ${c('CHECK (col IN (...))')} as an enum, and foreign keys with their ${c('ON DELETE')}. <strong>Everything else is left out and listed with its reason</strong>, so you see what the model does not cover: indexes, join tables with a composite key, arrays and other types, defaults such as ${c('now()')}, other checks, a table whose name is not the plural of an entity name (the model makes the table name from the entity), and a column the model refuses (a reserved word). It was tested on the dumps of PostgreSQL 17 and on the SQL that ${c('xoong model')} writes for the three databases; MySQL and SQLite dumps made by other tools are read on the same rules and have not been tried on real ones.</p>
+${reference('model import')}
+${term(`
+$ pg_dump --schema-only --no-owner "$DATABASE_URL" > schema.sql
+$ npx xoong model import schema.sql
+2 of 4 tables imported; not in the model:
+  article_tags: a composite primary key (article_id, tag): a join table, which the model cannot say yet
+  users.legacy: the type bytea is not in the model
+  indexes: 1 index (the model has none; the database keeps its own)
+  written: model.json
+  next: xoong model model.json, then xoong sync generated/openapi.json`)}
+<p>The model is for the screens and the OpenAPI document; it does not replace your migrations. Keep the tool that migrates your database (drizzle-kit, Prisma, SQL files) and read the left-out list as the part of the database that xoong does not know about.</p>
 <h3>Change the model</h3>
 <p>Seven sub-commands change the model file the same way every time: one fixed order and layout, so a change is a small diff, and each prints what it touches (tables, operations, screens). A change that would break the model is refused with the fix. Adding what is already there changes nothing. ${c('--dry-run')} prints without writing. The MCP server has the same operations as the ${c('change_model')} tool, and a library calls ${c('applyModelEdit')} from ${c('@xoong/cli/model')}.</p>
 ${['model add-entity', 'model rename-entity', 'model remove-entity', 'model add-field', 'model change-field', 'model rename-field', 'model remove-field'].map((n) => `<h4>${n.replace('model ', '')}</h4>\n${reference(n)}`).join('\n')}

@@ -76,6 +76,19 @@ try {
       console.error(`error: ${e.message}\n  ${e.fix}`);
       process.exitCode = 1;
     }
+  } else if (name === 'model import') {
+    const { importSql, formatImport } = await import('./model-import.js');
+    let text;
+    try { text = await readFile(a.args[0], 'utf8'); } catch { throw new Error(`xoong: cannot read ${a.args[0]}`); }
+    const out = a.value('--out', 'model.json') ?? 'model.json';
+    const result = importSql(text);
+    const { text: modelText, report } = formatImport(result);
+    if (!Object.keys(result.model.entities).length) { console.error(`error: no table could be imported from ${a.args[0]}\n${report}`); process.exitCode = 1; }
+    else if (!a.has('--force') && await readFile(out, 'utf8').then(() => true, () => false)) { console.error(`error: ${out} already exists. Use --out for another file, or --force to replace it.`); process.exitCode = 1; }
+    else {
+      await writeFile(out, modelText);
+      console.log(`${report}\n  written: ${out}\n  next: xoong model ${out}, then xoong sync generated/openapi.json`);
+    }
   } else if (cmd === 'model' && name.startsWith('model ')) {
     const { parseModel, formatModel, applyModelEdit, ModelError } = await import('./model.js');
     const { editFromArgs } = await import('./model-cli.js');

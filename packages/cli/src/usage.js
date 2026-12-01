@@ -88,6 +88,13 @@ export const USAGE = [
     ],
   },
   {
+    name: 'model import', args: '<schema.sql>', count: 1, summary: 'read the data model of an existing database from its SQL (no connection)',
+    options: [
+      { flag: '--out', value: 'model.json', default: 'model.json', doc: 'The model file to write. It is not replaced when it exists, unless --force.' },
+      { flag: '--force', doc: 'Replace the model file when it exists.' },
+    ],
+  },
+  {
     name: 'model add-entity', args: '<model.json> <Entity>', count: 2, summary: 'add an entity with its first fields',
     options: [
       { flag: '--field', value: 'name:string', repeatable: true, doc: 'A field of the entity as name:type (string, integer, number, boolean, date, datetime, json), or authorId:ref:User for a reference to another entity. Give it once for each field; refine one afterwards with add-field.' },
