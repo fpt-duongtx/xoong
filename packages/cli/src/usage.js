@@ -73,6 +73,13 @@ export const USAGE = [
     ],
   },
   {
+    name: 'model', args: '<model.json>', count: 1, summary: 'make the OpenAPI document and the SQL from a data model',
+    options: [
+      { flag: '--dialect', value: 'sqlite|postgres|mysql', default: 'sqlite', choices: ['sqlite', 'postgres', 'mysql'], doc: 'The database the SQL is written for. The OpenAPI document is the same for all of them.' },
+      { flag: '--out', value: 'generated', default: 'generated', doc: 'The folder for openapi.json and schema.<dialect>.sql (created when it is missing). Nothing outside it is touched.' },
+    ],
+  },
+  {
     name: 'render', args: '<page.html>', count: 1, summary: 'prerender a page (a route, with --url) with its data (needs @xoong/ssr)',
     options: [
       { flag: '--api', value: '<url>', required: true, doc: 'The base URL of the API the page reads its data from.' },
