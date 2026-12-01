@@ -83,6 +83,7 @@ const GLANCE = {
   doctor: ['Audits the document and says what limits xoong, with a fix for each finding.', 'The document, a hints file', 'Nothing'],
   new: ['Creates a project with a first list screen.', 'The document', 'A project folder'],
   check: ['Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.', 'HTML, JavaScript and TypeScript files, <code>operations.json</code>', 'Nothing'],
+  backend: ['Runs a development backend (SQLite) made from the data model: list, create, read, update and delete for every entity, validation, and live events. For development only.', 'A model file (JSON)', 'A SQLite file (<code>.xoong/dev.db</code>)'],
   'check-backend': ['Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.', 'A base URL, <code>operations.json</code>', 'Nothing (the backend is never written to)'],
   model: ['Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).', 'A model file (JSON)', '<code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code>'],
   'model add-entity': ['Adds an entity with its first fields to the model file.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
@@ -223,6 +224,7 @@ $ npx xoong check-backend http://localhost:8080 --stream /events
 5 requests (GET only), 0 errors, 0 warnings`)}
 <p>It checks the list shape, the id of every row, ${c('limit')} and ${c('sort')}, a JSON ${c('404')}, and with ${c('--stream')} the content type and first event of the live endpoint. It cannot check what needs a write: that a ${c('POST')} returns the changed record, that a ${c('422')} carries field messages. Those stay a manual checklist in ${c('docs/backend-contract.md')}.</p>
 ${table(['Code', 'Level', 'Meaning'], Object.entries(BACKEND_CODES).map(([id, [level, text]]) => [c(id), level, md(text)]))}
+<p>No backend yet? ${link('cli.html#xoong-backend', c('xoong backend model.json'))} runs a development one from a data model, and it passes this check. It is for development only.</p>
 ${see(link('data.html', 'Data and tables'), link('cli.html#xoong-check-backend', 'xoong check-backend'), link('codes.html', 'Error codes'))}
 `,
 };
@@ -410,6 +412,16 @@ changed model.json:
   schemas User, NewUser, UpdateUser: property email
   screens: a table or form that should show email needs the column or the field`)}
 <p>A model that cannot work in every supported database is refused with the fix (a name that is a reserved word, a table name longer than PostgreSQL's 63 characters, a unique string with no ${c('maxLength')}). The SQL of SQLite is run by the tests; the SQL of PostgreSQL and MySQL is compared with stored files and has not been run on a real server.</p>
+
+<h2>xoong backend</h2>
+<p>Runs a <strong>development</strong> backend from the model: every operation of the document that ${c('xoong model')} writes, over SQLite, with validation (types, ${c('required')}, ${c('maxLength')}, ${c('enum')}, ${c('unique')}, email and URL formats; a wrong field is a ${c('422')} with a message per field), ${c('limit')}, ${c('offset')}, ${c('sort')} and a filter for every enum and boolean field, and the live endpoint ${c('/_events')} (a ${c('patch')} event for a changed field, ${c('resync')} for a create or a delete). It follows the ${link('backend.html', 'backend contract')}, so ${link('cli.html#xoong-check-backend', c('xoong check-backend'))} finds nothing to report, and every screen works against it.</p>
+<p>It is for development and says so: it listens on ${c('127.0.0.1')} only, answers any origin, has no authentication, and keeps its data in a local file. It does not migrate: when the model gets a new field, start with ${c('--reset')} (the data is lost). SQLite is ${c('node:sqlite')}, so the command adds no dependency; it needs Node 22.13 or later and says what to do on an older Node. The way out to a real backend is the document and the SQL of ${c('xoong model')}, tested with ${c('xoong check-backend')}.</p>
+${reference('backend')}
+${term(`
+$ npx xoong backend model.json
+xoong backend (development only: no authentication, any origin, data in .xoong/dev.db)
+  http://127.0.0.1:8787  live events: http://127.0.0.1:8787/_events
+  check it: xoong check-backend http://127.0.0.1:8787 --stream /_events`)}
 
 <h2>xoong check-backend</h2>
 <p>Asks a running backend whether it follows the ${link('backend.html', 'backend contract')}: the list shape (${c('items')}, ${c('total')}), the id of every row, ${c('limit')} and ${c('sort')}, a JSON ${c('404')}, and with ${c('--stream')} the content type and the first event of the live endpoint. It sends only ${c('GET')} requests, so it never writes to the backend. What needs a write (that a ${c('POST')} returns the changed record, that a ${c('422')} carries field messages) it cannot check, and it says so.</p>

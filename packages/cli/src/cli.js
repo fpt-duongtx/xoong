@@ -62,6 +62,20 @@ try {
     const { findings, checked } = await checkBackend(a.args[0], table, { headers, stream: a.value('--stream') });
     console.log(a.value('--format', 'text') === 'json' ? JSON.stringify(findings, null, 2) : formatBackendFindings(findings, checked));
     process.exitCode = findings.some((f) => f.level === 'error') ? 1 : 0;
+  } else if (cmd === 'backend') {
+    const { startBackend } = await import('./backend.js');
+    const { parseModel, ModelError } = await import('./model.js');
+    let text;
+    try { text = await readFile(a.args[0], 'utf8'); } catch { throw new Error(`xoong: cannot read ${a.args[0]}`); }
+    try {
+      const running = await startBackend(parseModel(text, a.args[0]), { port: Number(a.value('--port', '8787')), db: a.value('--db', '.xoong/dev.db'), reset: a.has('--reset') });
+      console.log(`xoong backend (development only: no authentication, any origin, data in ${running.db})\n  ${running.url}  live events: ${running.url}/_events\n  check it: xoong check-backend ${running.url} --stream /_events`);
+      process.on('SIGINT', () => running.close().then(() => process.exit(0)));
+    } catch (e) {
+      if (!(e instanceof ModelError)) throw e;
+      console.error(`error: ${e.message}\n  ${e.fix}`);
+      process.exitCode = 1;
+    }
   } else if (cmd === 'model' && name.startsWith('model ')) {
     const { parseModel, formatModel, applyModelEdit, ModelError } = await import('./model.js');
     const { editFromArgs } = await import('./model-cli.js');

@@ -124,6 +124,8 @@ xoong check-backend http://localhost:8080 [--header "Authorization: Bearer x"] [
 
 It sends **only `GET` requests**, so it never writes to your backend. It checks the list shape (`items`, `total`), that every row has its id, that `limit` and `sort` are honoured, that a missing path is a JSON `404`, and, with `--stream`, the content type and the first event of the live endpoint. Findings have the codes `XB01` to `XB34`, each with its fix. It cannot check what needs a write (that `POST`, `PUT` and `PATCH` return the changed record, that a `422` carries field messages); those stay on the checklist.
 
+No backend yet? [`xoong backend model.json`](decisions/0015-model-and-dev-backend.md) runs a development one from a data model, and it passes this check. It is for development only.
+
 ## What the contract does not cover
 
 Business rules, the database, migrations, authentication schemes, file storage, and how the backend is deployed. These belong to the backend, whatever it is built

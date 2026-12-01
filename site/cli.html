@@ -235,6 +235,7 @@ npx xoong <span class="tok-a">--help</span></code></pre></section>
 <tr><td><a href="#xoong-new"><code>xoong&nbsp;new</code></a></td><td>Creates a project with a first list screen.</td><td>The document</td><td>A project folder</td></tr>
 <tr><td><a href="#xoong-check"><code>xoong&nbsp;check</code></a></td><td>Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.</td><td>HTML, JavaScript and TypeScript files, <code>operations.json</code></td><td>Nothing</td></tr>
 <tr><td><a href="#xoong-check-backend"><code>xoong&nbsp;check-backend</code></a></td><td>Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.</td><td>A base URL, <code>operations.json</code></td><td>Nothing (the backend is never written to)</td></tr>
+<tr><td><a href="#xoong-backend"><code>xoong&nbsp;backend</code></a></td><td>Runs a development backend (SQLite) made from the data model: list, create, read, update and delete for every entity, validation, and live events. For development only.</td><td>A model file (JSON)</td><td>A SQLite file (<code>.xoong/dev.db</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model</code></a></td><td>Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).</td><td>A model file (JSON)</td><td><code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code></td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model add-entity</code></a></td><td>Adds an entity with its first fields to the model file.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model rename-entity</code></a></td><td>Renames an entity; its table, operations and paths follow.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
@@ -563,6 +564,22 @@ changed model.json:
   screens: a table or form that should show email needs the column or the field</code></pre>
 <p>A model that cannot work in every supported database is refused with the fix (a name that is a reserved word, a table name longer than PostgreSQL's 63 characters, a unique string with no <code>maxLength</code>). The SQL of SQLite is run by the tests; the SQL of PostgreSQL and MySQL is compared with stored files and has not been run on a real server.</p>
 
+<h2 id="xoong-backend">xoong backend</h2>
+<p>Runs a <strong>development</strong> backend from the model: every operation of the document that <code>xoong model</code> writes, over SQLite, with validation (types, <code>required</code>, <code>maxLength</code>, <code>enum</code>, <code>unique</code>, email and URL formats; a wrong field is a <code>422</code> with a message per field), <code>limit</code>, <code>offset</code>, <code>sort</code> and a filter for every enum and boolean field, and the live endpoint <code>/_events</code> (a <code>patch</code> event for a changed field, <code>resync</code> for a create or a delete). It follows the <a href="backend.html">backend contract</a>, so <a href="cli.html#xoong-check-backend"><code>xoong check-backend</code></a> finds nothing to report, and every screen works against it.</p>
+<p>It is for development and says so: it listens on <code>127.0.0.1</code> only, answers any origin, has no authentication, and keeps its data in a local file. It does not migrate: when the model gets a new field, start with <code>--reset</code> (the data is lost). SQLite is <code>node:sqlite</code>, so the command adds no dependency; it needs Node 22.13 or later and says what to do on an older Node. The way out to a real backend is the document and the SQL of <code>xoong model</code>, tested with <code>xoong check-backend</code>.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong backend &lt;model.json&gt; [--port 8787] [--db .xoong/dev.db] [--reset]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--port</code></td><td><code>8787</code></td><td>The port, on 127.0.0.1 only.</td></tr>
+<tr><td><code>--db</code></td><td><code>.xoong/dev.db</code></td><td>The SQLite file (created when missing), or :memory: for data that is gone when the command stops.</td></tr>
+<tr><td><code>--reset</code></td><td>off</td><td>Delete the database first and make it again from the model. The backend does not migrate, so use it after the model gets a new field.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong backend model.json
+xoong backend (development only: no authentication, any origin, data in .xoong/dev.db)
+  http://127.0.0.1:8787  live events: http://127.0.0.1:8787/_events
+  check it: xoong check-backend http://127.0.0.1:8787 --stream /_events</code></pre>
+
 <h2 id="xoong-check-backend">xoong check-backend</h2>
 <p>Asks a running backend whether it follows the <a href="backend.html">backend contract</a>: the list shape (<code>items</code>, <code>total</code>), the id of every row, <code>limit</code> and <code>sort</code>, a JSON <code>404</code>, and with <code>--stream</code> the content type and the first event of the live endpoint. It sends only <code>GET</code> requests, so it never writes to the backend. What needs a write (that a <code>POST</code> returns the changed record, that a <code>422</code> carries field messages) it cannot check, and it says so.</p>
 <pre class="plain" data-lang="bash" tabindex="0"><code>xoong check-backend &lt;base-url&gt; [--operations .xoong/operations.json] [--header <span class="tok-s">"Authorization: Bearer x"</span>]... [--stream /api/events] [--format text|json]</code></pre>
@@ -692,7 +709,7 @@ jobs:
     </main>
     <aside class="rail" aria-label="On this page">
       <h2>On this page</h2>
-      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-model">xoong model</a></li><li><a href="#xoong-check-backend">xoong check-backend</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
+      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-model">xoong model</a></li><li><a href="#xoong-backend">xoong backend</a></li><li><a href="#xoong-check-backend">xoong check-backend</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
     </aside>
   </div>
   <footer class="foot">

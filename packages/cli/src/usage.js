@@ -73,6 +73,14 @@ export const USAGE = [
     ],
   },
   {
+    name: 'backend', args: '<model.json>', count: 1, summary: 'run a development backend (SQLite) made from the data model',
+    options: [
+      { flag: '--port', value: '8787', default: '8787', doc: 'The port, on 127.0.0.1 only.' },
+      { flag: '--db', value: '.xoong/dev.db', default: '.xoong/dev.db', doc: 'The SQLite file (created when missing), or :memory: for data that is gone when the command stops.' },
+      { flag: '--reset', doc: 'Delete the database first and make it again from the model. The backend does not migrate, so use it after the model gets a new field.' },
+    ],
+  },
+  {
     name: 'model', args: '<model.json>', count: 1, summary: 'make the OpenAPI document and the SQL from a data model',
     options: [
       { flag: '--dialect', value: 'sqlite|postgres|mysql', default: 'sqlite', choices: ['sqlite', 'postgres', 'mysql'], doc: 'The database the SQL is written for. The OpenAPI document is the same for all of them.' },
