@@ -134,9 +134,21 @@ test('keeps its data in a file, and says what to do when the model grew', async 
     assert.equal((await call(b, 'GET', '/events')).json.items[0].title, 'kept');
     await b.close();
 
+    // a simple new column is added in place and the data stays
     const grown = structuredClone(model);
     grown.entities.Event.fields.place = { type: 'string' };
-    await assert.rejects(startBackend(grown, { port: 0, db }), (e) => /no column place/.test(e.message) && /--reset/.test(e.fix));
+    b = await startBackend(grown, { port: 0, db });
+    assert.equal((await call(b, 'GET', '/events')).json.items[0].place, null);
+    assert.equal((await call(b, 'POST', '/events', { title: 'two', place: 'Hue' })).status, 201);
+    await b.close();
+
+    // a required column with no default cannot be added to a table that has rows
+    grown.entities.Event.fields.owner = { type: 'string', required: true };
+    await assert.rejects(startBackend(grown, { port: 0, db }), (e) => /no column owner/.test(e.message) && /--reset/.test(e.fix));
+    // a column the model dropped that would refuse every insert
+    const dropped = structuredClone(model);
+    dropped.entities.Event.fields = { note: { type: 'string' } };
+    await assert.rejects(startBackend(dropped, { port: 0, db }), (e) => /required column title/.test(e.message));
     b = await startBackend(grown, { port: 0, db, reset: true });
     assert.equal((await call(b, 'GET', '/events')).json.total, 0);
     await b.close();

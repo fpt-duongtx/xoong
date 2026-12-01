@@ -152,7 +152,7 @@ try {
   } else if (cmd === 'dev') {
     const port = a.value('--port');
     if (port !== undefined && !(/^\d+$/.test(port) && Number(port) <= 65535)) throw new Error(`xoong dev: --port must be a number from 0 to 65535, not "${port}"`);
-    await startDev({ root: a.value('--root'), port: port ? Number(port) : undefined, proxy: parseProxyFlags(a.all('--proxy')), spa: a.has('--spa') || undefined, base: a.value('--base') });
+    await startDev({ root: a.value('--root'), port: port ? Number(port) : undefined, proxy: parseProxyFlags(a.all('--proxy')), spa: a.has('--spa') || undefined, base: a.value('--base'), model: a.value('--model'), backendPort: a.value('--backend-port') ? Number(a.value('--backend-port')) : undefined, db: a.value('--db'), reset: a.has('--reset') });
     // keep running until interrupted
   }
 } catch (e) {

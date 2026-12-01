@@ -77,7 +77,7 @@ export const USAGE = [
     options: [
       { flag: '--port', value: '8787', default: '8787', doc: 'The port, on 127.0.0.1 only.' },
       { flag: '--db', value: '.xoong/dev.db', default: '.xoong/dev.db', doc: 'The SQLite file (created when missing), or :memory: for data that is gone when the command stops.' },
-      { flag: '--reset', doc: 'Delete the database first and make it again from the model. The backend does not migrate, so use it after the model gets a new field.' },
+      { flag: '--reset', doc: 'Delete the database first and make it again from the model. The backend adds a new simple column by itself and does not migrate the rest, so use it when it says it cannot.' },
     ],
   },
   {
@@ -183,6 +183,10 @@ export const USAGE = [
       { flag: '--port', value: '5173', default: '5173', doc: 'The port, a number from 0 to 65535 (0 lets the system pick one). The server listens on 127.0.0.1 only.' },
       { flag: '--proxy', value: '/api=http://localhost:8080', repeatable: true, doc: 'Forward the requests under a prefix to a backend, written /prefix=http://host:port. It adds to proxy of xoong.config.json; for the same prefix the flag wins.' },
       { flag: '--spa', doc: 'Answer every path without a file extension with index.html, for an app with an <xo-router>.' },
+      { flag: '--model', value: 'model.json', doc: 'Start from a data model (also "model" in xoong.config.json): write generated/openapi.json and run sync, run the development backend (see xoong backend), proxy /api to it, and write everything again and restart the backend when the model file changes. A change that is not valid is printed and the last good model keeps running.' },
+      { flag: '--backend-port', value: '8787', default: '8787', doc: 'With --model: the port of the development backend (also "backendPort" in xoong.config.json).' },
+      { flag: '--db', value: '.xoong/dev.db', default: '.xoong/dev.db', doc: 'With --model: the SQLite file of the development backend, or :memory:.' },
+      { flag: '--reset', doc: 'With --model: delete the database first and make it again from the model.' },
     ],
   },
 ];

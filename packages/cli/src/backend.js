@@ -245,7 +245,8 @@ export function createBackendHandler(model, db) {
 
 /**
  * Opens (and when needed creates) the database of a model. A table that is missing is created from the SQL `xoong model` writes;
- * a table that exists but lacks a column of the model is reported, because the backend does not migrate data.
+ * a column the model gained is added when SQLite can (not for a unique column, or a required one with no default). That is all the
+ * migration there is: anything else is reported, with `--reset` as the way out.
  * @param {Model} model
  * @param {string} file  a path, or ':memory:'
  */
@@ -256,12 +257,28 @@ export async function openDatabase(model, file) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(generateSql(model, { dialect: 'sqlite' }).replace(/CREATE TABLE /g, 'CREATE TABLE IF NOT EXISTS '));
+  const sql = generateSql(model, { dialect: 'sqlite' });
   for (const [name, entity] of Object.entries(model.entities)) {
-    const have = new Set(db.prepare(`PRAGMA table_info("${tableName(name)}")`).all().map((/** @type {any} */ c) => c.name));
-    const missing = Object.keys(entity.fields).map(snake).filter((c) => !have.has(c));
-    if (missing.length) {
+    const table = tableName(name);
+    const columns = db.prepare(`PRAGMA table_info("${table}")`).all();
+    const have = new Set(columns.map((/** @type {any} */ c) => c.name));
+    /** @type {string[]} */ const stuck = [];
+    for (const key of Object.keys(entity.fields)) {
+      const column = snake(key);
+      if (have.has(column)) continue;
+      // SQLite adds a column in place unless it is unique, or required with no default.
+      const f = entity.fields[key];
+      const definition = new RegExp(`^  ("${column}" .*?),?$`, 'm').exec(sql.slice(sql.indexOf(`CREATE TABLE "${table}"`)))?.[1];
+      if (!definition || f.unique || (f.required && f.default === undefined)) { stuck.push(column); continue; }
+      db.exec(`ALTER TABLE "${table}" ADD COLUMN ${definition}`);
+    }
+    // A column the model no longer has is left alone, unless it would now refuse every insert.
+    const known = new Set(['id', ...Object.keys(entity.fields).map(snake)]);
+    const blocking = columns.filter((/** @type {any} */ c) => !known.has(c.name) && c.notnull && c.dflt_value === null).map((/** @type {any} */ c) => c.name);
+    if (stuck.length || blocking.length) {
       db.close();
-      throw new ModelError(`${file}: table ${tableName(name)} has no column ${missing.join(', ')} (the model changed after the database was made)`, 'The development backend does not migrate. Start with --reset to make the database again (its data is lost).');
+      const what = stuck.length ? `has no column ${stuck.join(', ')} and SQLite cannot add it to a table (it is unique, or required with no default)` : `still has the required column ${blocking.join(', ')} that the model no longer has`;
+      throw new ModelError(`${file}: table ${table} ${what}`, 'The development backend adds simple new columns by itself and does not migrate the rest. Start with --reset to make the database again (its data is lost).');
     }
   }
   return db;

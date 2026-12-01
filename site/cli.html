@@ -248,7 +248,7 @@ npx xoong <span class="tok-a">--help</span></code></pre></section>
 <tr><td><a href="#xoong-build"><code>xoong&nbsp;build</code></a></td><td>Writes static files that run under a strict Content-Security-Policy.</td><td>Every page under the root and what they reference</td><td><code>dist/</code> and <code>dist/build-report.json</code></td></tr>
 <tr><td><a href="#xoong-i18n"><code>xoong&nbsp;i18n extract</code></a></td><td>Lists the translatable texts (<code>xo-t</code>) with their source text.</td><td>HTML and JavaScript files</td><td>A catalog (JSON): a file, or standard output</td></tr>
 <tr><td><a href="#xoong-i18n"><code>xoong&nbsp;i18n check</code></a></td><td>Compares a translation with the source catalog.</td><td>Two catalog files</td><td>Nothing</td></tr>
-<tr><td><a href="#xoong-dev"><code>xoong&nbsp;dev</code></a></td><td>Serves the app while you work: static files, an API proxy, TypeScript.</td><td>The project folder</td><td>Nothing</td></tr>
+<tr><td><a href="#xoong-dev"><code>xoong&nbsp;dev</code></a></td><td>Serves the app while you work: static files, an API proxy, TypeScript. With <code>--model</code> it also runs the development backend and follows the model file.</td><td>The project folder, a model file (optional)</td><td>With <code>--model</code>: <code>generated/openapi.json</code>, <code>.xoong/</code>, the SQLite file</td></tr>
 </tbody></table></div>
 <p>A project uses them in this order: <code>sync</code> when the API changes, <code>check</code> while you write screens, <code>dev</code> to look at them, <code>build</code> to ship them.</p>
 <xo-tabs label="A project, day to day" class="example">
@@ -388,12 +388,13 @@ screens/people.html:2:34  error XO270  xo-confirm-kind does nothing without xo-c
 <li><strong>Static files</strong> from the root, with <code>Cache-Control: no-cache</code>. There is no live reload yet: refresh the page.</li>
 <li><strong>An import map.</strong> An HTML page that has none gets one before its first script, listing the installed xoong packages (and those named in <code>packages</code>), so <code>import '@xoong/data'</code> works as it is.</li>
 <li><strong>TypeScript.</strong> A <code>.ts</code> file is served as JavaScript, with its types stripped (erasable syntax only: no <code>enum</code>, <code>namespace</code> or parameter properties; lines and columns stay the same). Import your own files with the <code>.ts</code> extension.</li>
+<li><strong>A data model</strong>, with <code>--model model.json</code> (or <code>"model"</code> in <code>xoong.config.json</code>): it writes <code>generated/openapi.json</code> and runs <code>sync</code>, runs <a href="#xoong-backend"><code>xoong backend</code></a> (port 8787, <code>--backend-port</code>) and proxies <code>/api</code> to it, and watches the model file. After a valid change (for example <code>xoong model add-field</code>) it writes everything again and restarts the backend, and a new column is added to the database by itself; a change that is not valid is printed and the last good model keeps running. One terminal, no proxy flags.</li>
 <li><strong>A proxy</strong> for every prefix you give. <code>/api/people</code> reaches <code>http://localhost:8080</code> as <code>/people</code>: the prefix is removed, so put it in the target (<code>/api=http://localhost:8080/api</code>) to keep it. Whole path segments only (<code>/api</code> does not match <code>/apix</code>), the longest prefix first, bodies streamed both ways (server-sent events pass through), and a backend that does not answer gives a 502 with the reason.</li>
 <li><strong><code>--spa</code></strong> answers a path without a file extension with <code>index.html</code>, for an app with an <code>&lt;xo-router&gt;</code>.</li>
 <li><strong><code>--base</code></strong> (or <code>base</code> in the config, or the <code>X-Forwarded-Prefix</code> header) prefixes the import map and root-absolute asset URLs, the same prefix as <code>xoong build --base</code>. A request that still carries the prefix is served from the root.</li>
 <li><strong>Safe on a shared network.</strong> It listens on 127.0.0.1 only, serves nothing outside the root, hides folders that start with a dot (except <code>.xoong</code> and <code>.well-known</code>) and refuses a <code>Host</code> that is not local (<code>allowedHosts</code> adds names; <code>"*"</code> turns the check off).</li>
 </ul>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong dev [--root .] [--base /admin] [--port 5173] [--proxy /api=http://localhost:8080]... [--spa]</code></pre>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong dev [--root .] [--base /admin] [--port 5173] [--proxy /api=http://localhost:8080]... [--spa] [--model model.json] [--backend-port 8787] [--db .xoong/dev.db] [--reset]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
@@ -402,6 +403,10 @@ screens/people.html:2:34  error XO270  xo-confirm-kind does nothing without xo-c
 <tr><td><code>--port</code></td><td><code>5173</code></td><td>The port, a number from 0 to 65535 (0 lets the system pick one). The server listens on 127.0.0.1 only.</td></tr>
 <tr><td><code>--proxy</code></td><td>none</td><td>Forward the requests under a prefix to a backend, written /prefix=http://host:port. It adds to proxy of xoong.config.json; for the same prefix the flag wins. May be given more than once.</td></tr>
 <tr><td><code>--spa</code></td><td>off</td><td>Answer every path without a file extension with index.html, for an app with an &lt;xo-router&gt;.</td></tr>
+<tr><td><code>--model</code></td><td>none</td><td>Start from a data model (also "model" in xoong.config.json): write generated/openapi.json and run sync, run the development backend (see xoong backend), proxy /api to it, and write everything again and restart the backend when the model file changes. A change that is not valid is printed and the last good model keeps running.</td></tr>
+<tr><td><code>--backend-port</code></td><td><code>8787</code></td><td>With --model: the port of the development backend (also "backendPort" in xoong.config.json).</td></tr>
+<tr><td><code>--db</code></td><td><code>.xoong/dev.db</code></td><td>With --model: the SQLite file of the development backend, or :memory:.</td></tr>
+<tr><td><code>--reset</code></td><td>off</td><td>With --model: delete the database first and make it again from the model.</td></tr>
 </tbody></table></div>
 <pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong dev
 xoong dev  http://127.0.0.1:5173   (root: /home/you/people-app)
@@ -566,14 +571,14 @@ changed model.json:
 
 <h2 id="xoong-backend">xoong backend</h2>
 <p>Runs a <strong>development</strong> backend from the model: every operation of the document that <code>xoong model</code> writes, over SQLite, with validation (types, <code>required</code>, <code>maxLength</code>, <code>enum</code>, <code>unique</code>, email and URL formats; a wrong field is a <code>422</code> with a message per field), <code>limit</code>, <code>offset</code>, <code>sort</code> and a filter for every enum and boolean field, and the live endpoint <code>/_events</code> (a <code>patch</code> event for a changed field, <code>resync</code> for a create or a delete). It follows the <a href="backend.html">backend contract</a>, so <a href="cli.html#xoong-check-backend"><code>xoong check-backend</code></a> finds nothing to report, and every screen works against it.</p>
-<p>It is for development and says so: it listens on <code>127.0.0.1</code> only, answers any origin, has no authentication, and keeps its data in a local file. It does not migrate: when the model gets a new field, start with <code>--reset</code> (the data is lost). SQLite is <code>node:sqlite</code>, so the command adds no dependency; it needs Node 22.13 or later and says what to do on an older Node. The way out to a real backend is the document and the SQL of <code>xoong model</code>, tested with <code>xoong check-backend</code>.</p>
+<p>It is for development and says so: it listens on <code>127.0.0.1</code> only, answers any origin, has no authentication, and keeps its data in a local file. It migrates only by adding: a new column is added to the table in place (not a unique one, nor a required one with no default); for anything else it says so, and <code>--reset</code> makes the database again (the data is lost). SQLite is <code>node:sqlite</code>, so the command adds no dependency; it needs Node 22.13 or later and says what to do on an older Node. The way out to a real backend is the document and the SQL of <code>xoong model</code>, tested with <code>xoong check-backend</code>.</p>
 <pre class="plain" data-lang="bash" tabindex="0"><code>xoong backend &lt;model.json&gt; [--port 8787] [--db .xoong/dev.db] [--reset]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><code>--port</code></td><td><code>8787</code></td><td>The port, on 127.0.0.1 only.</td></tr>
 <tr><td><code>--db</code></td><td><code>.xoong/dev.db</code></td><td>The SQLite file (created when missing), or :memory: for data that is gone when the command stops.</td></tr>
-<tr><td><code>--reset</code></td><td>off</td><td>Delete the database first and make it again from the model. The backend does not migrate, so use it after the model gets a new field.</td></tr>
+<tr><td><code>--reset</code></td><td>off</td><td>Delete the database first and make it again from the model. The backend adds a new simple column by itself and does not migrate the rest, so use it when it says it cannot.</td></tr>
 </tbody></table></div>
 <pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong backend model.json
 xoong backend (development only: no authentication, any origin, data in .xoong/dev.db)
