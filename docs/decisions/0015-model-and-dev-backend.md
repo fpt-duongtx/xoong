@@ -40,6 +40,18 @@ So the screens and the backend agree because both come from the same model, but 
 
 The backend cannot be made from any `openapi.json`. A hand-written or existing document says what the API looks like, not which tables stand behind it, and it may have operations that are not CRUD. A document that carries the model in `x-xoong-*` extensions could drive it (see the open questions); one without them cannot.
 
+## Many databases
+
+The model says what the data **is** (a string of at most 60 characters, a date, a reference to another entity), never how one database stores it. `xoong model --dialect <name>` turns that into the SQL of a database; the OpenAPI document is the same whatever the dialect, so the screens do not change.
+
+* **First dialects: `sqlite`, `postgres`, `mysql`.** SQLite is also what the dev backend runs on. A dialect is one small module with three things: how a model type maps to a column type, how a name is quoted, and how an `id` is generated. A library built on xoong can add a dialect by passing such a module, without a change to xoong.
+* **A portable subset.** The model has only what every one of these databases can express: scalar types, `required`, `unique`, a default, an enum, a reference. An enum is written as a `CHECK` constraint, not as the native `ENUM` type, so the same shape works everywhere and a new value is a one-line change. Indexes, JSON operators, partial indexes and the other engine-specific features are not in the model; they belong to the real backend.
+* **Types by example.** `id` is an integer identity (`INTEGER PRIMARY KEY` in SQLite, `GENERATED ... AS IDENTITY` in PostgreSQL, `AUTO_INCREMENT` in MySQL); a string is `VARCHAR(n)` or `TEXT`; a date-time is `TIMESTAMP`/`DATETIME` in UTC; a boolean is `BOOLEAN` (a `TINYINT(1)` in MySQL); a decimal is `NUMERIC(p,s)`.
+* **Names are checked against the strictest dialect** (identifier length of PostgreSQL, reserved words of all three), so a model that passes works on every one of them, and the error says which name to change.
+* **Tested in two ways.** Golden files for the SQL of each dialect (so a change in the output is a visible diff), and the SQLite output is run for real. PostgreSQL and MySQL output is run against real servers in CI only when a service is available there; until it is, the docs say those two dialects are checked by their golden files and not by a database.
+
+What this does not promise: that the dev backend runs on anything but SQLite, and that the generated SQL is the whole schema of a real application. Another output (for example a Prisma or Drizzle schema, which many projects already use) is a later dialect-like target of the same model, not part of this decision.
+
 ## Changing the model
 
 The model will change as a project grows, and people and tools (an assistant, a library built on xoong) will change it. Editing the JSON by hand works but drifts: fields in a different order, a missed `required`, a reference to an entity that was renamed. So there is one set of operations, and everything else calls it:
@@ -75,4 +87,4 @@ What the dev backend does on a change: it recreates its tables from the model (t
 * **SQLite without a dependency (settled).** `node:sqlite` needs no flag from Node 22.13.0 (it is still marked experimental in the 22 line, so a warning may be printed there); `engines` says `>=22.12`, which is one release short. Decision: `xoong backend` uses `node:sqlite` and checks the Node version when it starts, with a message that names the fix (Node 22.13 or later). The `engines` field stays as it is, because every other command works on 22.12. Verified on Node 26 here; to be run in CI on 22.13 once the code exists.
 * **Where the server code lives.** `@xoong/cli` as written above, or `@xoong/server` (which already holds the dev server and proxy). `@xoong/cli` is the default because the server package is the one that can run in production.
 * **The model's name and shape.** A JSON file, or the same information written inside the OpenAPI document with `x-xoong-*` extensions. A separate small file is easier for people and assistants to write; the extensions keep one source of truth.
-* **First slice.** One entity with a list, a form, a detail view and the live events, tested against `check-backend`, before relations.
+* **First slice.** One entity with a list, a form, a detail view and the live events, tested against `check-backend`, before relations. SQL for `sqlite` first (it can be run), then `postgres` and `mysql` from the same dialect interface.
