@@ -64,6 +64,15 @@ export const USAGE = [
     ],
   },
   {
+    name: 'check-backend', args: '<base-url>', count: 1, summary: 'ask a running backend if it follows docs/backend-contract.md (GET requests only)',
+    options: [
+      { flag: '--operations', value: OPERATIONS, default: OPERATIONS, doc: 'The operations table that sync wrote.' },
+      { flag: '--header', value: '"Authorization: Bearer x"', repeatable: true, doc: 'A header sent with every request, for a backend that needs credentials.' },
+      { flag: '--stream', value: '/api/events', doc: 'The live endpoint (what configure({ streamUrl }) is set to). It is opened and its first event is checked.' },
+      { flag: '--format', value: 'text|json', default: 'text', choices: ['text', 'json'], doc: 'text prints each finding with its fix; json prints the list, for tools.' },
+    ],
+  },
+  {
     name: 'render', args: '<page.html>', count: 1, summary: 'prerender a page (a route, with --url) with its data (needs @xoong/ssr)',
     options: [
       { flag: '--api', value: '<url>', required: true, doc: 'The base URL of the API the page reads its data from.' },

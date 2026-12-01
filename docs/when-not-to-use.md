@@ -6,7 +6,7 @@ syntax). This page says where it fits badly, so you can decide before you start.
 
 ## A good fit
 
-* Your backend already has, or can easily have, an OpenAPI document, and most screens are lists, forms and detail pages over it.
+* Your backend already has, or can easily have, an OpenAPI document (and follows [backend-contract.md](backend-contract.md); `xoong check-backend` tests that), and most screens are lists, forms and detail pages over it.
 * You want few moving parts: no bundler required, no virtual DOM, no state library to choose, a strict CSP from day one.
 * You want screens that people and AI assistants can write the same way every time, and a checker (`xoong check`) that says what is wrong with the message that has the fix.
 * You are fine with the latest two versions of Chrome, Edge, Firefox and Safari ([browser-support.md](browser-support.md)).

@@ -15,6 +15,7 @@ import { USAGE, GLOBAL_OPTIONS, EXIT_CODES, commandUsage } from '../../packages/
 import { checkHtml, formatFindings } from '../../packages/cli/src/check.js';
 import { analyze, runtimeTable, HINT_KEYS } from '../../packages/cli/src/openapi.js';
 import { htmlData } from '../../packages/cli/src/html-data.js';
+import { BACKEND_CODES } from '../../packages/cli/src/check-backend.js';
 import { TOOLS, EXPLANATIONS } from '../../packages/mcp/src/server.js';
 
 const root = new URL('../..', import.meta.url).pathname;
@@ -82,6 +83,7 @@ const GLANCE = {
   doctor: ['Audits the document and says what limits xoong, with a fix for each finding.', 'The document, a hints file', 'Nothing'],
   new: ['Creates a project with a first list screen.', 'The document', 'A project folder'],
   check: ['Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.', 'HTML, JavaScript and TypeScript files, <code>operations.json</code>', 'Nothing'],
+  'check-backend': ['Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.', 'A base URL, <code>operations.json</code>', 'Nothing (the backend is never written to)'],
   render: ['Prerenders a page, with its data, into plain HTML.', 'A page, the API it reads from, <code>operations.json</code>', 'The HTML: a file, or standard output'],
   build: ['Writes static files that run under a strict Content-Security-Policy.', 'Every page under the root and what they reference', '<code>dist/</code> and <code>dist/build-report.json</code>'],
   'i18n extract': ['Lists the translatable texts (<code>xo-t</code>) with their source text.', 'HTML and JavaScript files', 'A catalog (JSON): a file, or standard output'],
@@ -149,6 +151,73 @@ jobs:
       - run: npx xoong build --out dist
       # a warning of the build does not fail it: this step does
       - run: jq -e '.warnings | length == 0' dist/build-report.json`;
+
+export const backendPage = {
+  file: 'backend.html', section: 'docs', group: 'Tools', nav: 'Backend contract', title: 'Backend contract',
+  description: 'What a backend must do for xoong screens: the OpenAPI document, ids, list shape, errors, live events, and xoong check-backend to test a running one.',
+  body: `
+<h1>Backend contract</h1>
+<p class="lead">xoong never contains your backend, but it expects one to behave in a few specific ways. This page is the whole list, for whoever writes a backend: by hand, with a framework or with a generator. If the backend does what is below, screens written for it need no adapter code. The same text is ${c('docs/backend-contract.md')} in the repository; the reference implementation is ${c('examples/admin/backend.mjs')}, a hundred lines used by the end-to-end test.</p>
+
+<h2>The document and identity</h2>
+<ul>
+<li>An <strong>OpenAPI 3.x</strong> document describes every operation the screens use. ${link('cli.html#xoong-sync', c('xoong sync'))} reads it.</li>
+<li>Give every operation an ${c('operationId')}: cache keys and ${c('xoong check')} use it.</li>
+<li>An object that appears in more than one place has an ${c('id')}, or its schema says which property with ${c('x-xoong-id')}. Composite keys and other shapes are declared with hints. The same id means the same record in every response, so two screens showing ${c('User#42')} read one record.</li>
+</ul>
+
+<h2>Reads</h2>
+${table(['Rule', 'Why'], [
+  ['A <code>GET</code> is safe and has no side effects', 'Reads are cached and refetched freely (<code>staleTime</code>, 30 s by default).'],
+  ['A list returns an object with the rows in <code>items</code> and a numeric <code>total</code>', '<code>&lt;xo-table&gt;</code> reads <code>items</code> (change it with <code>of=</code>) and shows Next only while <code>offset + limit &lt; total</code>.'],
+  ['A list shown as a table accepts <code>limit</code>, <code>offset</code> and <code>sort</code>', 'Declare them on the operation; <code>xoong check</code> reports XO250 when a table asks for one the operation lacks.'],
+  ['<code>sort</code> is a field name, <code>-name</code> for descending; an unknown field is a <code>400</code>', 'The header buttons set it; the server sorts.'],
+  ['A filter is a query parameter with the field\'s name', '<code>filters="status"</code> on a table sets exactly that.'],
+  ['One record is <code>GET /things/{id}</code>, and <code>404</code> when it does not exist', 'A detail view shows the server\'s error as it is.'],
+])}
+<p>A response wrapped in an envelope (${c('{ code, message, data }')}) is read with the hint ${c('unwrap')} instead of changing the backend.</p>
+
+<h2>Writes</h2>
+<ul>
+<li>The REST path says what changed. After a mutation succeeds, every cached read whose path shares a prefix with the mutation's path is refetched, whatever the HTTP method: ${c('POST /users')}, ${c('PATCH /users/{id}')}, ${c('DELETE /users/{id}')} and ${c('POST /users/{id}/disable')} refresh the list and the record with no configuration.</li>
+<li><strong>Return the changed record</strong> from ${c('POST')}, ${c('PUT')} and ${c('PATCH')} (the full object). It goes into the entity store at once, so other screens update without a refetch. ${c('DELETE')} may answer ${c('204')}.</li>
+<li>An action that is not CRUD is a ${c('POST')} on a sub-path, named by its operation.</li>
+<li>A bulk action needs no bulk endpoint: a selectable table calls the single-record operation once per ticked row.</li>
+</ul>
+
+<h2>Errors</h2>
+<p>Any ${c('4xx')} or ${c('5xx')} with a JSON body. RFC 9457 ${c('application/problem+json')} is preferred; the compact ${c('{ "error": { "code", "message", "fields" } }')} of the example backend works the same way. Field messages go next to the inputs, keyed by the dotted path of the input. The error shapes of FastAPI, Laravel and Rails, Django REST, Spring, Zod and JSON:API are understood as they are.</p>
+${table(['Status', 'What the screen does'], [
+  ['<code>400</code>', 'A request the client should not have sent (a bad <code>sort</code>, bad JSON): a toast.'],
+  ['<code>401</code>', 'Goes to <code>onUnauthorized</code> (a redirect to login, a token refresh). No toast.'],
+  ['<code>403</code>', 'Shown as an error; a view can handle it with <code>$error.status</code>.'],
+  ['<code>404</code>', 'A detail view shows the error.'],
+  ['<code>422</code>', 'Validation: the field messages are put next to the inputs, the summary is the <code>detail</code> or <code>message</code>.'],
+  ['<code>5xx</code>, network', 'Logged to the console with the operation, and retried according to <code>retry</code>.'],
+])}
+
+<h2>Live updates (optional)</h2>
+<p>Only for views with ${c('live')}: one Server-Sent Events endpoint, set once with ${c('configure({ streamUrl })')}. Each message is one JSON object on a ${c('data:')} line.</p>
+${tabs('Live events', [['Events', 'json', `{ "type": "patch",  "entity": "User", "id": "42", "path": "/status", "value": "disabled", "version": 17 }
+{ "type": "upsert", "entity": "User", "id": "42", "value": { "id": 42, "name": "Ada" }, "version": 18 }
+{ "type": "delete", "entity": "User", "id": "42", "version": 19 }
+{ "type": "resync" }`]])}
+<p>${c('entity')} is the schema name, ${c('id')} the record's id as a string. Use ${c('patch')} for a field change and ${c('resync')} for a created or removed record (clients refetch what they show), or ${c('upsert')} and ${c('delete')} when you know the exact record. ${c('version')} is optional and per entity. Missed events need no replay: after a reconnect the client refetches. Do not buffer the response.</p>
+
+<h2>What the backend owns</h2>
+<p>xoong cannot do these for you: authentication and authorization on <em>every</em> operation (hiding a button is not access control), validation of every field on the server, CSRF when you use cookies, and CORS or a same-origin proxy.</p>
+
+<h2 id="check-backend">Test a running backend</h2>
+<p>${link('cli.html#xoong-check-backend', c('xoong check-backend'))} asks a backend whether it follows this page. It sends only ${c('GET')} requests, so it never writes to your backend.</p>
+${term(`
+$ npx xoong sync openapi.json
+$ npx xoong check-backend http://localhost:8080 --stream /events
+5 requests (GET only), 0 errors, 0 warnings`)}
+<p>It checks the list shape, the id of every row, ${c('limit')} and ${c('sort')}, a JSON ${c('404')}, and with ${c('--stream')} the content type and first event of the live endpoint. It cannot check what needs a write: that a ${c('POST')} returns the changed record, that a ${c('422')} carries field messages. Those stay a manual checklist in ${c('docs/backend-contract.md')}.</p>
+${table(['Code', 'Level', 'Meaning'], Object.entries(BACKEND_CODES).map(([id, [level, text]]) => [c(id), level, md(text)]))}
+${see(link('data.html', 'Data and tables'), link('cli.html#xoong-check-backend', 'xoong check-backend'), link('codes.html', 'Error codes'))}
+`,
+};
 
 export const cliPage = {
   file: 'cli.html', section: 'docs', group: 'Tools', nav: 'Command line', title: 'Command line',
@@ -315,6 +384,14 @@ ${term(`
 $ npx xoong render index.html --api http://localhost:8080 --out out/index.html
 rendered index.html -> out/index.html`)}
 <p>See ${link('arch-build.html#prerendering-with-xoong-ssr', 'Prerendering with @xoong/ssr')} for what the output contains and its limits.</p>
+
+<h2>xoong check-backend</h2>
+<p>Asks a running backend whether it follows the ${link('backend.html', 'backend contract')}: the list shape (${c('items')}, ${c('total')}), the id of every row, ${c('limit')} and ${c('sort')}, a JSON ${c('404')}, and with ${c('--stream')} the content type and the first event of the live endpoint. It sends only ${c('GET')} requests, so it never writes to the backend. What needs a write (that a ${c('POST')} returns the changed record, that a ${c('422')} carries field messages) it cannot check, and it says so.</p>
+${reference('check-backend')}
+${term(`
+$ npx xoong check-backend http://localhost:8080 --stream /events
+5 requests (GET only), 0 errors, 0 warnings`)}
+<p>Findings have the codes ${c('XB01')} to ${c('XB34')}, each with its fix. The exit code is 1 when there is an error.</p>
 
 <h2>xoong i18n</h2>
 <p>Two sub-commands keep translations honest. The text written in the HTML is the default of a key (${link('how-it-works.html#language', 'Language')}), so a catalog for the source language can be made from the pages themselves.</p>

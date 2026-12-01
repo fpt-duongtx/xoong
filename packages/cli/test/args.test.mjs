@@ -97,7 +97,7 @@ describe('xoong: refused input, exit codes', () => {
     await writeFile(join(dir, 'a.html'), '<p>x</p>');
     const cases = {
       sync: ['sync', 'api.json', '--outt', 'x'], doctor: ['doctor', 'api.json', '--al'], new: ['new', 'app', '--spec', 'a.json', '--titel', 'x'],
-      check: ['check', 'a.html', '--exclud', 'x'], render: ['render', 'a.html', '--api', 'http://x', '--ur', '/'], 'i18n extract': ['i18n', 'extract', 'a.html', '--ot', 'x'],
+      check: ['check', 'a.html', '--exclud', 'x'], 'check-backend': ['check-backend', 'http://x', '--hedder', 'x'], render: ['render', 'a.html', '--api', 'http://x', '--ur', '/'], 'i18n extract': ['i18n', 'extract', 'a.html', '--ot', 'x'],
       'i18n check': ['i18n', 'check', 'a.json', '--sourc', 'x'], build: ['build', '--hlep'], dev: ['dev', '--prot', '3000'],
     };
     expect(Object.keys(cases).sort()).toEqual(Object.keys(COMMANDS).sort()); // a new command needs a case here

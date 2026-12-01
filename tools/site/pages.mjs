@@ -7,7 +7,7 @@ import { dialogsPage } from './dialogs-page.mjs';
 import { recipesPage } from './recipes-page.mjs';
 import { benchmarksPage, homeBenchmarks } from './benchmarks-page.mjs';
 import { iconsPage } from './icons-page.mjs';
-import { cliPage, mcpPage, editorPage, codesPage } from './tooling-pages.mjs';
+import { cliPage, backendPage, mcpPage, editorPage, codesPage } from './tooling-pages.mjs';
 import { referencePage } from './reference-page.mjs';
 
 /** The inside of a page of the design kit (design/brand-kit/<file>): its content column with the icon sprite it uses; the crumbs are made by the layout. */
@@ -819,6 +819,7 @@ ${tabs('Shell', [['HTML', 'html', `
   dialogsPage,
   recipesPage,
   cliPage,
+  backendPage,
   mcpPage,
   editorPage,
   codesPage,

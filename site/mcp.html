@@ -110,6 +110,7 @@
     <div class="grp">
     <h2>Tools</h2>
     <a href="cli.html">Command line</a>
+    <a href="backend.html">Backend contract</a>
     <a href="mcp.html" aria-current="page">MCP server</a>
     <a href="editor.html">Editor support</a>
     <a href="codes.html">Error codes</a>
@@ -183,6 +184,7 @@
       <div class="grp">
       <h2>Tools</h2>
       <a href="cli.html">Command line</a>
+      <a href="backend.html">Backend contract</a>
       <a href="mcp.html" aria-current="page">MCP server</a>
       <a href="editor.html">Editor support</a>
       <a href="codes.html">Error codes</a>
@@ -353,7 +355,7 @@ claude mcp list</code></pre></section>
 <h2 id="without-mcp">Without MCP</h2>
 <p>An assistant that cannot run a server can still work from two things. <a href="https://github.com/fpt-duongtx/xoong/blob/main/llms.txt"><code>llms.txt</code></a>, at the root of the repository, is what <code>get_spec</code> returns: attach it or paste it. And <code>npx xoong check --format json</code> gives it the same findings that the <code>check</code> tool does; paste them back. Without <code>list_operations</code>, give it the operation names from <code>.xoong/operations.json</code>. A test keeps <code>llms.txt</code> honest: it stays within a token budget, names only commands that exist and documents every attribute the code defines.</p>
 <p><strong>See also:</strong> <a href="cli.html">Command line</a> · <a href="editor.html">Editor support</a> · <a href="codes.html">Error codes</a> · <a href="arch-tooling.html#for-ai-assistants-llms-txt-and-the-mcp-server">How it is built</a></p>
-<nav class="pager" aria-label="Pages"><a rel="prev" href="cli.html"><small>Previous</small><span>Command line</span></a><a rel="next" href="editor.html"><small>Next</small><span>Editor support</span></a></nav>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="backend.html"><small>Previous</small><span>Backend contract</span></a><a rel="next" href="editor.html"><small>Next</small><span>Editor support</span></a></nav>
     </main>
     <aside class="rail" aria-label="On this page">
       <h2>On this page</h2>

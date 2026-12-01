@@ -94,7 +94,7 @@ const html = await renderPage(pageHtml, { operations, baseUrl: 'http://backend',
 
 ## 4. Stream gateway
 
-For backends that cannot emit xoong stream events:
+For backends that cannot emit xoong stream events (the format a backend can emit itself is in [backend-contract.md](backend-contract.md#6-live-updates-optional)):
 
 ```mermaid
 flowchart LR
