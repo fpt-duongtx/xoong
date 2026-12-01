@@ -5,6 +5,9 @@ Status: **Draft**. Package: `@xoong/data`.
 The data layer turns an OpenAPI 3.x document into a typed client, an automatic
 cache, a shared entity store, derived views and live updates.
 
+What a backend must do for all of this to work (list shape, ids, errors, live events), and how to test a running one with `xoong check-backend`, is in
+[backend-contract.md](backend-contract.md).
+
 For the rules of `{path}` scopes, nested views, when a view starts and how `p-*`, `url-params` and `?param` differ, see
 [scope-and-lifecycle.md](scope-and-lifecycle.md).
 

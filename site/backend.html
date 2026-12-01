@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Backend contract · xoong</title>
+  <meta name="description" content="What a backend must do for xoong screens: the OpenAPI document, ids, list shape, errors, live events, and xoong check-backend to test a running one.">
+  <meta property="og:title" content="Backend contract · xoong">
+  <meta property="og:description" content="What a backend must do for xoong screens: the OpenAPI document, ids, list shape, errors, live events, and xoong check-backend to test a running one.">
+  <meta property="og:image" content="brand/mist/social-card.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="brand/mist/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="brand/mist/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="brand/mist/apple-touch-icon.png">
+  <script src="src/palette.js"></script>
+  <link rel="stylesheet" href="/@xoong/ui/src/xoong.css">
+  <link rel="stylesheet" href="/@xoong/controls/controls.css">
+  <link rel="stylesheet" href="/@xoong/richtext/richtext.css">
+  <link rel="stylesheet" href="src/fonts.css">
+  <link rel="stylesheet" href="src/mist-tokens.css">
+  <link rel="stylesheet" href="src/brand.css">
+  <link rel="stylesheet" href="src/xo-map.css">
+  <link rel="stylesheet" href="src/standard.css">
+  <link rel="stylesheet" href="src/icons.css">
+  <link rel="stylesheet" href="src/components.css">
+  <link rel="stylesheet" href="src/states.css">
+  <link rel="stylesheet" href="src/controls-new.css">
+  <link rel="stylesheet" href="src/shell.css">
+  <link rel="stylesheet" href="src/mist.css">
+  <link rel="stylesheet" href="src/site.css">
+  <link rel="stylesheet" href="src/reference.css">
+  <link rel="stylesheet" href="src/print.css" media="print">
+  <script type="module" src="src/site.js"></script>
+  <script type="module" src="src/reference-menu.js"></script>
+  <script type="module" src="src/search.js"></script>
+</head>
+<body class="shell-page">
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="xoong, home"><picture><source media="(prefers-color-scheme: dark)" srcset="brand/mist/xoong-lockup-dark.svg"><img src="brand/mist/xoong-lockup.svg" alt="xoong" width="105" height="28"></picture></a>
+      <div class="hdr-tools">
+        <a class="hdr-btn hdr-ref" href="reference.html" data-ref-menu>Reference<span class="ic" data-ic="chevron-down" aria-hidden="true"></span></a>
+        <a class="hdr-btn hdr-search" href="reference.html" data-search aria-keyshortcuts="Control+K Meta+K"><span class="ic" data-ic="search" aria-hidden="true"></span><span class="hdr-label">Search</span><kbd class="hdr-kbd" aria-hidden="true">Ctrl K</kbd></a>
+      </div>
+      <nav aria-label="Main">
+        <a href="index.html">Home</a>
+        <a href="overview.html" aria-current="page">Docs</a>
+        <a href="demo.html">Demo</a>
+        <a href="brand.html">Brand</a>
+        <xo-menu class="palette" label="Colour palette" value="mist">
+          <button xo-menu-trigger xo-tooltip="Switch the colour palette"><span class="dot" aria-hidden="true"></span>Palette</button>
+          <button value="mist">Mist</button>
+          <button value="calm">Calm</button>
+          <button value="ember">Ember</button>
+          <hr>
+          <a href="theme-builder.html">Build your own theme</a>
+        </xo-menu>
+        <xo-theme-toggle></xo-theme-toggle>
+      </nav>
+    </div>
+  </header>
+  <details class="docs-menu"><summary><span>Menu · <span class="here">Backend contract</span></span></summary><nav aria-label="Documentation menu">
+    <div class="grp">
+    <h2>Start</h2>
+    <a href="overview.html">Overview</a>
+    <a href="install.html">Install</a>
+    <a href="how-it-works.html">How it works</a>
+    <a href="benchmarks.html">Benchmarks</a>
+    </div>
+    <div class="grp">
+    <h2>Guides</h2>
+    <a href="data.html">Data and tables</a>
+    <a href="forms.html">Forms</a>
+    <a href="data-states.html">Loading, empty, error</a>
+    <a href="richtext.html">Rich text</a>
+    </div>
+    <div class="grp">
+    <h2>Overlays</h2>
+    <a href="dialogs.html">Dialogs and modals</a>
+    <a href="menu.html">Menu and tooltip</a>
+    <a href="overlays.html">All overlays</a>
+    </div>
+    <div class="grp">
+    <h2>Controls</h2>
+    <a href="controls.html">Introduction</a>
+    <a href="tabs.html">Tabs</a>
+    <a href="combobox.html">Combobox and tags</a>
+    <a href="more-controls.html">More controls</a>
+    <a href="carousel.html">Carousel</a>
+    <a href="controls-demo.html">All controls</a>
+    </div>
+    <div class="grp">
+    <h2>Reference</h2>
+    <a href="reference.html">All elements and attributes</a>
+    </div>
+    <div class="grp">
+    <h2>Design</h2>
+    <a href="theme-builder.html">Theme builder</a>
+    <a href="layout.html">Layout</a>
+    <a href="styling.html">Styling</a>
+    <a href="components.html">Controls standard</a>
+    <a href="focus-audit.html">Focus audit</a>
+    <a href="icons.html">Icons</a>
+    </div>
+    <div class="grp">
+    <h2>Extend</h2>
+    <a href="recipes.html">Recipes</a>
+    <a href="own-control.html">Your own control</a>
+    </div>
+    <div class="grp">
+    <h2>Tools</h2>
+    <a href="cli.html">Command line</a>
+    <a href="backend.html" aria-current="page">Backend contract</a>
+    <a href="mcp.html">MCP server</a>
+    <a href="editor.html">Editor support</a>
+    <a href="codes.html">Error codes</a>
+    </div>
+    <div class="grp">
+    <h2>Architecture</h2>
+    <a href="arch-overview.html">Layers</a>
+    <a href="arch-data-flow.html">Data flow</a>
+    <a href="arch-forms.html">Forms flow</a>
+    <a href="arch-rendering.html">Rendering</a>
+    <a href="arch-routing.html">Router</a>
+    <a href="arch-build.html">Build and delivery</a>
+    <a href="arch-tooling.html">Tooling and tests</a>
+    </div>
+    <div class="grp">
+    <h2>Live demos</h2>
+    <a href="demo.html">All demos</a>
+    <a href="live-admin.html" title="A full-page demo, outside the docs">Admin app<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+    <a href="live-landing.html" title="A full-page demo, outside the docs">Landing site<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+    </div>
+  </nav></details>
+  <div class="shell">
+    <nav class="side" aria-label="Documentation">
+      <div class="grp">
+      <h2>Start</h2>
+      <a href="overview.html">Overview</a>
+      <a href="install.html">Install</a>
+      <a href="how-it-works.html">How it works</a>
+      <a href="benchmarks.html">Benchmarks</a>
+      </div>
+      <div class="grp">
+      <h2>Guides</h2>
+      <a href="data.html">Data and tables</a>
+      <a href="forms.html">Forms</a>
+      <a href="data-states.html">Loading, empty, error</a>
+      <a href="richtext.html">Rich text</a>
+      </div>
+      <div class="grp">
+      <h2>Overlays</h2>
+      <a href="dialogs.html">Dialogs and modals</a>
+      <a href="menu.html">Menu and tooltip</a>
+      <a href="overlays.html">All overlays</a>
+      </div>
+      <div class="grp">
+      <h2>Controls</h2>
+      <a href="controls.html">Introduction</a>
+      <a href="tabs.html">Tabs</a>
+      <a href="combobox.html">Combobox and tags</a>
+      <a href="more-controls.html">More controls</a>
+      <a href="carousel.html">Carousel</a>
+      <a href="controls-demo.html">All controls</a>
+      </div>
+      <div class="grp">
+      <h2>Reference</h2>
+      <a href="reference.html">All elements and attributes</a>
+      </div>
+      <div class="grp">
+      <h2>Design</h2>
+      <a href="theme-builder.html">Theme builder</a>
+      <a href="layout.html">Layout</a>
+      <a href="styling.html">Styling</a>
+      <a href="components.html">Controls standard</a>
+      <a href="focus-audit.html">Focus audit</a>
+      <a href="icons.html">Icons</a>
+      </div>
+      <div class="grp">
+      <h2>Extend</h2>
+      <a href="recipes.html">Recipes</a>
+      <a href="own-control.html">Your own control</a>
+      </div>
+      <div class="grp">
+      <h2>Tools</h2>
+      <a href="cli.html">Command line</a>
+      <a href="backend.html" aria-current="page">Backend contract</a>
+      <a href="mcp.html">MCP server</a>
+      <a href="editor.html">Editor support</a>
+      <a href="codes.html">Error codes</a>
+      </div>
+      <div class="grp">
+      <h2>Architecture</h2>
+      <a href="arch-overview.html">Layers</a>
+      <a href="arch-data-flow.html">Data flow</a>
+      <a href="arch-forms.html">Forms flow</a>
+      <a href="arch-rendering.html">Rendering</a>
+      <a href="arch-routing.html">Router</a>
+      <a href="arch-build.html">Build and delivery</a>
+      <a href="arch-tooling.html">Tooling and tests</a>
+      </div>
+      <div class="grp">
+      <h2>Live demos</h2>
+      <a href="demo.html">All demos</a>
+      <a href="live-admin.html" title="A full-page demo, outside the docs">Admin app<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+      <a href="live-landing.html" title="A full-page demo, outside the docs">Landing site<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+      </div>
+    </nav>
+    <main class="content" id="main">
+      <div class="crumbs"><a href="overview.html">Docs</a><span class="ic" data-ic="chevron-right" aria-hidden="true"></span><span>Tools</span><span class="ic" data-ic="chevron-right" aria-hidden="true"></span><span>Backend contract</span></div>
+
+<h1>Backend contract</h1>
+<p class="lead">xoong never contains your backend, but it expects one to behave in a few specific ways. This page is the whole list, for whoever writes a backend: by hand, with a framework or with a generator. If the backend does what is below, screens written for it need no adapter code. The same text is <code>docs/backend-contract.md</code> in the repository; the reference implementation is <code>examples/admin/backend.mjs</code>, a hundred lines used by the end-to-end test.</p>
+
+<h2 id="the-document-and-identity">The document and identity</h2>
+<ul>
+<li>An <strong>OpenAPI 3.x</strong> document describes every operation the screens use. <a href="cli.html#xoong-sync"><code>xoong sync</code></a> reads it.</li>
+<li>Give every operation an <code>operationId</code>: cache keys and <code>xoong check</code> use it.</li>
+<li>An object that appears in more than one place has an <code>id</code>, or its schema says which property with <code>x-xoong-id</code>. Composite keys and other shapes are declared with hints. The same id means the same record in every response, so two screens showing <code>User#42</code> read one record.</li>
+</ul>
+
+<h2 id="reads">Reads</h2>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Rule</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>A <code>GET</code> is safe and has no side effects</td><td>Reads are cached and refetched freely (<code>staleTime</code>, 30 s by default).</td></tr>
+<tr><td>A list returns an object with the rows in <code>items</code> and a numeric <code>total</code></td><td><code>&lt;xo-table&gt;</code> reads <code>items</code> (change it with <code>of=</code>) and shows Next only while <code>offset + limit &lt; total</code>.</td></tr>
+<tr><td>A list shown as a table accepts <code>limit</code>, <code>offset</code> and <code>sort</code></td><td>Declare them on the operation; <code>xoong check</code> reports XO250 when a table asks for one the operation lacks.</td></tr>
+<tr><td><code>sort</code> is a field name, <code>-name</code> for descending; an unknown field is a <code>400</code></td><td>The header buttons set it; the server sorts.</td></tr>
+<tr><td>A filter is a query parameter with the field's name</td><td><code>filters="status"</code> on a table sets exactly that.</td></tr>
+<tr><td>One record is <code>GET /things/{id}</code>, and <code>404</code> when it does not exist</td><td>A detail view shows the server's error as it is.</td></tr>
+</tbody></table></div>
+<p>A response wrapped in an envelope (<code>{ code, message, data }</code>) is read with the hint <code>unwrap</code> instead of changing the backend.</p>
+
+<h2 id="writes">Writes</h2>
+<ul>
+<li>The REST path says what changed. After a mutation succeeds, every cached read whose path shares a prefix with the mutation's path is refetched, whatever the HTTP method: <code>POST /users</code>, <code>PATCH /users/{id}</code>, <code>DELETE /users/{id}</code> and <code>POST /users/{id}/disable</code> refresh the list and the record with no configuration.</li>
+<li><strong>Return the changed record</strong> from <code>POST</code>, <code>PUT</code> and <code>PATCH</code> (the full object). It goes into the entity store at once, so other screens update without a refetch. <code>DELETE</code> may answer <code>204</code>.</li>
+<li>An action that is not CRUD is a <code>POST</code> on a sub-path, named by its operation.</li>
+<li>A bulk action needs no bulk endpoint: a selectable table calls the single-record operation once per ticked row.</li>
+</ul>
+
+<h2 id="errors">Errors</h2>
+<p>Any <code>4xx</code> or <code>5xx</code> with a JSON body. RFC 9457 <code>application/problem+json</code> is preferred; the compact <code>{ "error": { "code", "message", "fields" } }</code> of the example backend works the same way. Field messages go next to the inputs, keyed by the dotted path of the input. The error shapes of FastAPI, Laravel and Rails, Django REST, Spring, Zod and JSON:API are understood as they are.</p>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Status</th><th>What the screen does</th></tr></thead>
+<tbody>
+<tr><td><code>400</code></td><td>A request the client should not have sent (a bad <code>sort</code>, bad JSON): a toast.</td></tr>
+<tr><td><code>401</code></td><td>Goes to <code>onUnauthorized</code> (a redirect to login, a token refresh). No toast.</td></tr>
+<tr><td><code>403</code></td><td>Shown as an error; a view can handle it with <code>$error.status</code>.</td></tr>
+<tr><td><code>404</code></td><td>A detail view shows the error.</td></tr>
+<tr><td><code>422</code></td><td>Validation: the field messages are put next to the inputs, the summary is the <code>detail</code> or <code>message</code>.</td></tr>
+<tr><td><code>5xx</code>, network</td><td>Logged to the console with the operation, and retried according to <code>retry</code>.</td></tr>
+</tbody></table></div>
+
+<h2 id="live-updates-optional">Live updates (optional)</h2>
+<p>Only for views with <code>live</code>: one Server-Sent Events endpoint, set once with <code>configure({ streamUrl })</code>. Each message is one JSON object on a <code>data:</code> line.</p>
+<xo-tabs label="Live events" class="example">
+  <section xo-tab="Events"><pre data-lang="json" tabindex="0"><code>{ <span class="tok-a">"type"</span>: <span class="tok-s">"patch"</span>,  <span class="tok-a">"entity"</span>: <span class="tok-s">"User"</span>, <span class="tok-a">"id"</span>: <span class="tok-s">"42"</span>, <span class="tok-a">"path"</span>: <span class="tok-s">"/status"</span>, <span class="tok-a">"value"</span>: <span class="tok-s">"disabled"</span>, <span class="tok-a">"version"</span>: <span class="tok-n">17</span> }
+{ <span class="tok-a">"type"</span>: <span class="tok-s">"upsert"</span>, <span class="tok-a">"entity"</span>: <span class="tok-s">"User"</span>, <span class="tok-a">"id"</span>: <span class="tok-s">"42"</span>, <span class="tok-a">"value"</span>: { <span class="tok-a">"id"</span>: <span class="tok-n">42</span>, <span class="tok-a">"name"</span>: <span class="tok-s">"Ada"</span> }, <span class="tok-a">"version"</span>: <span class="tok-n">18</span> }
+{ <span class="tok-a">"type"</span>: <span class="tok-s">"delete"</span>, <span class="tok-a">"entity"</span>: <span class="tok-s">"User"</span>, <span class="tok-a">"id"</span>: <span class="tok-s">"42"</span>, <span class="tok-a">"version"</span>: <span class="tok-n">19</span> }
+{ <span class="tok-a">"type"</span>: <span class="tok-s">"resync"</span> }</code></pre></section>
+</xo-tabs>
+<p><code>entity</code> is the schema name, <code>id</code> the record's id as a string. Use <code>patch</code> for a field change and <code>resync</code> for a created or removed record (clients refetch what they show), or <code>upsert</code> and <code>delete</code> when you know the exact record. <code>version</code> is optional and per entity. Missed events need no replay: after a reconnect the client refetches. Do not buffer the response.</p>
+
+<h2 id="what-the-backend-owns">What the backend owns</h2>
+<p>xoong cannot do these for you: authentication and authorization on <em>every</em> operation (hiding a button is not access control), validation of every field on the server, CSRF when you use cookies, and CORS or a same-origin proxy.</p>
+
+<h2 id="check-backend">Test a running backend</h2>
+<p><a href="cli.html#xoong-check-backend"><code>xoong check-backend</code></a> asks a backend whether it follows this page. It sends only <code>GET</code> requests, so it never writes to your backend.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong sync openapi.json
+<span class="tok-c">$</span> npx xoong check-backend http://localhost:8080 <span class="tok-a">--stream</span> /events
+5 requests (GET only), 0 errors, 0 warnings</code></pre>
+<p>It checks the list shape, the id of every row, <code>limit</code> and <code>sort</code>, a JSON <code>404</code>, and with <code>--stream</code> the content type and first event of the live endpoint. It cannot check what needs a write: that a <code>POST</code> returns the changed record, that a <code>422</code> carries field messages. Those stay a manual checklist in <code>docs/backend-contract.md</code>.</p>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Code</th><th>Level</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>XB01</code></td><td>warning</td><td>The operations table has no GET operation without a path parameter, so there is nothing to ask.</td></tr>
+<tr><td><code>XB02</code></td><td>error</td><td>The backend did not answer (wrong URL, not running, timeout).</td></tr>
+<tr><td><code>XB03</code></td><td>warning</td><td>A read answered 401 or 403 and was not checked: pass the credentials with --header.</td></tr>
+<tr><td><code>XB04</code></td><td>error</td><td>A read of a list with no parameters answered an error status.</td></tr>
+<tr><td><code>XB05</code></td><td>error</td><td>A read did not answer JSON.</td></tr>
+<tr><td><code>XB06</code></td><td>warning</td><td>A JSON body without a JSON content-type.</td></tr>
+<tr><td><code>XB07</code></td><td>warning</td><td>A read answered 400 or 422 and was not checked: it may need a query parameter the check cannot invent.</td></tr>
+<tr><td><code>XB10</code></td><td>error</td><td>A list has no <code>items</code> array (or the response is not an array).</td></tr>
+<tr><td><code>XB11</code></td><td>error</td><td>The operation takes limit or offset but the response has no numeric <code>total</code>.</td></tr>
+<tr><td><code>XB12</code></td><td>error</td><td>A row of an entity has no id.</td></tr>
+<tr><td><code>XB13</code></td><td>error</td><td><code>limit=1</code> returned more than one row.</td></tr>
+<tr><td><code>XB14</code></td><td>warning</td><td>Sorting by a field that does not exist answered 200 instead of 400.</td></tr>
+<tr><td><code>XB20</code></td><td>warning</td><td>A path that does not exist did not answer 404.</td></tr>
+<tr><td><code>XB21</code></td><td>warning</td><td>The 404 body is not JSON.</td></tr>
+<tr><td><code>XB30</code></td><td>error</td><td>The live endpoint did not answer 200 (or did not answer at all).</td></tr>
+<tr><td><code>XB31</code></td><td>error</td><td>The live endpoint is not <code>text/event-stream</code>.</td></tr>
+<tr><td><code>XB32</code></td><td>error</td><td>An event is not JSON.</td></tr>
+<tr><td><code>XB33</code></td><td>error</td><td>An event type is not patch, upsert, delete or resync.</td></tr>
+<tr><td><code>XB34</code></td><td>error</td><td>A patch, upsert or delete event has no <code>entity</code> or no <code>id</code>.</td></tr>
+</tbody></table></div>
+<p><strong>See also:</strong> <a href="data.html">Data and tables</a> · <a href="cli.html#xoong-check-backend">xoong check-backend</a> · <a href="codes.html">Error codes</a></p>
+
+<nav class="pager" aria-label="Pages"><a rel="prev" href="cli.html"><small>Previous</small><span>Command line</span></a><a rel="next" href="mcp.html"><small>Next</small><span>MCP server</span></a></nav>
+    </main>
+    <aside class="rail" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol><li><a href="#the-document-and-identity" aria-current="true">The document and identity</a></li><li><a href="#reads">Reads</a></li><li><a href="#writes">Writes</a></li><li><a href="#errors">Errors</a></li><li><a href="#live-updates-optional">Live updates (optional)</a></li><li><a href="#what-the-backend-owns">What the backend owns</a></li><li><a href="#check-backend">Test a running backend</a></li></ol>
+    </aside>
+  </div>
+  <footer class="foot">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="xoong, home"><picture><source media="(prefers-color-scheme: dark)" srcset="brand/mist/xoong-lockup-dark.svg"><img src="brand/mist/xoong-lockup.svg" alt="xoong" width="105" height="28"></picture></a>
+      <p>A working prototype (0.0.x). MIT licence. Made with xoong itself.</p>
+      <nav aria-label="Footer"><a href="install.html">Install</a><a href="overview.html">Docs</a><a href="brand.html">Brand kit</a></nav>
+    </div>
+  </footer>
+</body>
+</html>

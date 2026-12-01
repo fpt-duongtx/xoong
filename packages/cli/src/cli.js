@@ -50,6 +50,15 @@ try {
     const { findings, files } = await checkFiles(a.args, table, { exclude });
     console.log(a.value('--format', 'text') === 'json' ? JSON.stringify(findings, null, 2) : formatFindings(findings, { files }));
     process.exitCode = findings.some((f) => f.level === 'error') ? 1 : 0;
+  } else if (cmd === 'check-backend') {
+    const { checkBackend, formatBackendFindings } = await import('./check-backend.js');
+    const opsFile = a.value('--operations', '.xoong/operations.json');
+    let table;
+    try { table = JSON.parse(await readFile(opsFile, 'utf8')); } catch { throw new Error(`xoong: cannot read ${opsFile}. Run \`xoong sync <openapi>\` first, or pass --operations <file>`); }
+    const headers = Object.fromEntries(a.all('--header').map((h) => { const i = h.indexOf(':'); if (i < 1) throw new Error(`xoong check-backend: --header must be "Name: value", not "${h}"`); return [h.slice(0, i).trim(), h.slice(i + 1).trim()]; }));
+    const { findings, checked } = await checkBackend(a.args[0], table, { headers, stream: a.value('--stream') });
+    console.log(a.value('--format', 'text') === 'json' ? JSON.stringify(findings, null, 2) : formatBackendFindings(findings, checked));
+    process.exitCode = findings.some((f) => f.level === 'error') ? 1 : 0;
   } else if (cmd === 'render') {
     let renderPage;
     try { ({ renderPage } = await import('@xoong/ssr')); } catch { throw new Error('xoong: `render` needs the @xoong/ssr package: npm install @xoong/ssr'); }

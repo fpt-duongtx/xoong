@@ -110,6 +110,7 @@
     <div class="grp">
     <h2>Tools</h2>
     <a href="cli.html" aria-current="page">Command line</a>
+    <a href="backend.html">Backend contract</a>
     <a href="mcp.html">MCP server</a>
     <a href="editor.html">Editor support</a>
     <a href="codes.html">Error codes</a>
@@ -183,6 +184,7 @@
       <div class="grp">
       <h2>Tools</h2>
       <a href="cli.html" aria-current="page">Command line</a>
+      <a href="backend.html">Backend contract</a>
       <a href="mcp.html">MCP server</a>
       <a href="editor.html">Editor support</a>
       <a href="codes.html">Error codes</a>
@@ -232,6 +234,7 @@ npx xoong <span class="tok-a">--help</span></code></pre></section>
 <tr><td><a href="#xoong-doctor"><code>xoong&nbsp;doctor</code></a></td><td>Audits the document and says what limits xoong, with a fix for each finding.</td><td>The document, a hints file</td><td>Nothing</td></tr>
 <tr><td><a href="#xoong-new"><code>xoong&nbsp;new</code></a></td><td>Creates a project with a first list screen.</td><td>The document</td><td>A project folder</td></tr>
 <tr><td><a href="#xoong-check"><code>xoong&nbsp;check</code></a></td><td>Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.</td><td>HTML, JavaScript and TypeScript files, <code>operations.json</code></td><td>Nothing</td></tr>
+<tr><td><a href="#xoong-check-backend"><code>xoong&nbsp;check-backend</code></a></td><td>Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.</td><td>A base URL, <code>operations.json</code></td><td>Nothing (the backend is never written to)</td></tr>
 <tr><td><a href="#xoong-render"><code>xoong&nbsp;render</code></a></td><td>Prerenders a page, with its data, into plain HTML.</td><td>A page, the API it reads from, <code>operations.json</code></td><td>The HTML: a file, or standard output</td></tr>
 <tr><td><a href="#xoong-build"><code>xoong&nbsp;build</code></a></td><td>Writes static files that run under a strict Content-Security-Policy.</td><td>Every page under the root and what they reference</td><td><code>dist/</code> and <code>dist/build-report.json</code></td></tr>
 <tr><td><a href="#xoong-i18n"><code>xoong&nbsp;i18n extract</code></a></td><td>Lists the translatable texts (<code>xo-t</code>) with their source text.</td><td>HTML and JavaScript files</td><td>A catalog (JSON): a file, or standard output</td></tr>
@@ -472,6 +475,21 @@ warning: /index.html:3: an inline &lt;script&gt; is blocked by script-src 'self'
 rendered index.html -&gt; out/index.html</code></pre>
 <p>See <a href="arch-build.html#prerendering-with-xoong-ssr">Prerendering with @xoong/ssr</a> for what the output contains and its limits.</p>
 
+<h2 id="xoong-check-backend">xoong check-backend</h2>
+<p>Asks a running backend whether it follows the <a href="backend.html">backend contract</a>: the list shape (<code>items</code>, <code>total</code>), the id of every row, <code>limit</code> and <code>sort</code>, a JSON <code>404</code>, and with <code>--stream</code> the content type and the first event of the live endpoint. It sends only <code>GET</code> requests, so it never writes to the backend. What needs a write (that a <code>POST</code> returns the changed record, that a <code>422</code> carries field messages) it cannot check, and it says so.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong check-backend &lt;base-url&gt; [--operations .xoong/operations.json] [--header <span class="tok-s">"Authorization: Bearer x"</span>]... [--stream /api/events] [--format text|json]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--operations</code></td><td><code>.xoong/operations.json</code></td><td>The operations table that sync wrote.</td></tr>
+<tr><td><code>--header</code></td><td>none</td><td>A header sent with every request, for a backend that needs credentials. May be given more than once.</td></tr>
+<tr><td><code>--stream</code></td><td>none</td><td>The live endpoint (what configure({ streamUrl }) is set to). It is opened and its first event is checked.</td></tr>
+<tr><td><code>--format</code></td><td><code>text</code></td><td>text prints each finding with its fix; json prints the list, for tools. One of <code>text</code> or <code>json</code>.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong check-backend http://localhost:8080 <span class="tok-a">--stream</span> /events
+5 requests (GET only), 0 errors, 0 warnings</code></pre>
+<p>Findings have the codes <code>XB01</code> to <code>XB34</code>, each with its fix. The exit code is 1 when there is an error.</p>
+
 <h2 id="xoong-i18n">xoong i18n</h2>
 <p>Two sub-commands keep translations honest. The text written in the HTML is the default of a key (<a href="how-it-works.html#language">Language</a>), so a catalog for the source language can be made from the pages themselves.</p>
 <h3>i18n extract</h3>
@@ -582,11 +600,11 @@ jobs:
 <li>No command at all prints the help and exits with 0. An unknown command, a missing argument or a missing required option prints the help and exits with 2. A refused option exits with 1.</li>
 </ul>
 <p><strong>See also:</strong> <a href="mcp.html">MCP server</a> · <a href="editor.html">Editor support</a> · <a href="codes.html">Error codes</a> · <a href="install.html">Install</a> · <a href="data.html">Data and tables</a> · <a href="recipes.html">Recipes</a></p>
-<nav class="pager" aria-label="Pages"><a rel="prev" href="own-control.html"><small>Previous</small><span>Your own control</span></a><a rel="next" href="mcp.html"><small>Next</small><span>MCP server</span></a></nav>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="own-control.html"><small>Previous</small><span>Your own control</span></a><a rel="next" href="backend.html"><small>Next</small><span>Backend contract</span></a></nav>
     </main>
     <aside class="rail" aria-label="On this page">
       <h2>On this page</h2>
-      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
+      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-check-backend">xoong check-backend</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
     </aside>
   </div>
   <footer class="foot">

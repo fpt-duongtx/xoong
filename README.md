@@ -92,6 +92,7 @@ export const revenueByRegion = derived(({ orders }) => groupBy(orders, 'region')
 | [docs/design-principles.md](docs/design-principles.md) | The rules every feature must obey |
 | [docs/admin.md](docs/admin.md) | `xoong.css`, `xo-table`, `xo-form`, `xo-dialog`: the admin set |
 | [docs/data-layer.md](docs/data-layer.md) | OpenAPI client, cache, entity store, derived views, streaming |
+| [docs/backend-contract.md](docs/backend-contract.md) | What a backend must do for xoong screens: lists, errors, ids, live events |
 | [docs/styling.md](docs/styling.md) | CSS conventions and design tokens |
 | [docs/editor-integration.md](docs/editor-integration.md) | Planned VS Code extension and lint integrations |
 | [docs/test-corpus.md](docs/test-corpus.md) | How xoong is checked against real-world OpenAPI documents |
