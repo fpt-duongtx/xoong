@@ -14,12 +14,18 @@ What was decided in the discussion that led here:
 * What every backend needs from xoong is written down: [backend-contract.md](../backend-contract.md), with `xoong check-backend` to test a running one (0.0.64, GET requests only).
 * No new package. The work goes in packages that exist.
 
+## Goal
+
+A person should not write the same query logic again for every endpoint, the way the front end already does not write the same HTTP client again for every screen (no handful of `axios` instances in a React project). xoong has done this for the client: one OpenAPI document gives the typed client, the cache and the forms. The server side is still written by hand. This ADR is about that half.
+
 ## Decision
 
 Two additions, both inside `@xoong/cli`, both optional, both off the browser path (so the runtime and its budgets do not change):
 
 1. **`xoong model <model.json>`** writes, from one small model file, an OpenAPI 3 document and the SQL `CREATE TABLE` statements for it. The document follows the backend contract (`{ items, total }` lists, `limit`, `offset`, `sort`, `id` on every record, `operationId` on every operation), so `xoong sync` and every screen work on it without hints.
 2. **`xoong backend <model.json>`** runs a **development** backend from the same model: CRUD on SQLite, answering the contract, with the live `patch` and `resync` events. Its test is `xoong check-backend` run against it. It is for trying screens and for demos, not for production.
+
+**The model file is required for the backend, and recommended as the way to start.** Nobody is forced to use a backend: `xoong sync` still works on any OpenAPI document, written by hand or by another tool. A person who chooses `xoong backend` (or `xoong model`) must have a model file, and `xoong new` offers to write a starter one (the recommended path), because the model is the only place that says which tables stand behind the API.
 
 The model file is deliberately small and is a Draft like the HTML syntax: entities, their fields with a type, `required`, `unique`, an enum, a reference to another entity. Nothing else.
 
