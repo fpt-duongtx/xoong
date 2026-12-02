@@ -17,6 +17,8 @@ const CORES = {
 
 const str = (/** @type {string} */ s) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 const lit = (/** @type {string|number|boolean} */ v) => (typeof v === 'string' ? str(v) : String(v));
+/** The SQL expression of the default "now", as the SQL of `xoong model` writes it. */
+const nowSql = (/** @type {string} */ dialect, /** @type {string} */ type) => (dialect === 'postgres' ? (type === 'date' ? 'CURRENT_DATE' : 'now()') : dialect === 'mysql' ? (type === 'date' ? '(CURDATE())' : 'CURRENT_TIMESTAMP') : type === 'date' ? "(date('now'))" : "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))");
 const camel = (/** @type {string} */ s) => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
 
 /**
@@ -62,6 +64,7 @@ export function generateDrizzle(model, { dialect = 'postgres', ts = true } = {})
       case 'datetime':
         if (dialect === 'sqlite') return `${use('text')}(${c})`;
         return dialect === 'postgres' ? `${use('timestamp')}(${c}, { withTimezone: true, mode: 'string' })` : `${use('datetime')}(${c}, { mode: 'string' })`;
+      case 'uuid': return dialect === 'postgres' ? `${use('uuid')}(${c})` : dialect === 'mysql' ? `${use('char')}(${c}, { length: 36 })` : `${use('text')}(${c})`;
       case 'json': return dialect === 'sqlite' ? `${use('text')}(${c}, { mode: 'json' })` : `${use(dialect === 'postgres' ? 'jsonb' : 'json')}(${c})`;
       default: return `${use('text')}(${c})`;
     }
@@ -86,8 +89,12 @@ export function generateDrizzle(model, { dialect = 'postgres', ts = true } = {})
       } else {
         line = typeOf(col, f);
         if (f.required) line += '.notNull()';
-        if (f.unique) line += '.unique()';
-        if (f.default !== undefined) line += `.default(${lit(f.default)})`;
+        if (f.unique) {
+          if (dialect === 'mysql' && f.type === 'string' && !f.maxLength && !f.enum) throw new ModelError(`${name}.${fname}: mysql cannot keep a unique constraint on a text with no length`, 'Add "maxLength" to the field (for example 255) to use mysql; the other databases do not need it.');
+          line += '.unique()';
+        }
+        if (f.default === 'now') { needsSql = true; line += `.default(sql\`${nowSql(dialect, f.type)}\`)`; } else if (f.type === 'json' && f.default !== undefined) line += `.default(${JSON.stringify(f.default)})`;
+        else if (f.default !== undefined) line += `.default(${lit(f.default)})`;
         if (f.enum) { needsSql = true; use('check'); checks.push(`check(${str(`${table}_${col}_check`)}, sql\`\${t.${fname}} IN (${f.enum.map((v) => str(v)).join(', ')})\`)`); }
       }
       lines.push(`  ${fname}: ${line},`);

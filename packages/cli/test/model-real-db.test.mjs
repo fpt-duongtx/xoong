@@ -20,6 +20,10 @@ const model = {
       born: { type: 'date' },
       seenAt: { type: 'datetime' },
       prefs: { type: 'json' },
+      settings: { type: 'json', required: true, default: { theme: 'light' } },
+      createdAt: { type: 'datetime', required: true, default: 'now' },
+      day: { type: 'date', default: 'now' },
+      externalId: { type: 'uuid' },
     } },
     Post: { fields: {
       title: { type: 'string', required: true },
@@ -57,6 +61,11 @@ for (const [dialect, server] of Object.entries(servers)) {
         // a uuid is made by the database when none is given
         ok(server.run(db, `INSERT INTO members (name, email) VALUES ('Ada', 'ada@example.com');`), 'insert with a generated uuid');
         ok(server.run(db, `INSERT INTO members (id, name, email, prefs) VALUES (${id}, 'Bob', 'bob@example.com', '{"theme": "dark"}');`), 'insert with json');
+        // defaults made by the database: now, today, a json value
+        const defaults = server.run(db, `SELECT created_at IS NOT NULL, day IS NOT NULL, ${dialect === 'postgres' ? "settings->>'theme'" : "JSON_UNQUOTE(JSON_EXTRACT(settings, '$.theme'))"} FROM members WHERE email = 'ada@example.com';`);
+        ok(defaults, 'read the defaults');
+        assert.match(defaults.stdout.trim(), dialect === 'postgres' ? /^t\|t\|light$/ : /^1\s+1\s+light$/, 'now, today and the json default are filled by the database');
+        if (dialect === 'postgres') bad(server.run(db, `INSERT INTO members (name, email, external_id) VALUES ('X', 'x9@example.com', 'not-a-uuid');`), 'a malformed uuid'); // MySQL keeps it as text: the backend checks the format
         bad(server.run(db, `INSERT INTO members (name, email) VALUES ('Ada 2', 'ada@example.com');`), 'a duplicate email');
         bad(server.run(db, `INSERT INTO members (name, email, role) VALUES ('X', 'x@example.com', 'root');`), 'a role outside the enum');
         bad(server.run(db, `INSERT INTO members (name, email, prefs) VALUES ('X', 'x2@example.com', '{not json');`), 'invalid json');

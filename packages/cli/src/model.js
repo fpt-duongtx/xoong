@@ -15,8 +15,8 @@
  * record of the entity named by "to" ("onDelete": restrict, cascade or set null). Draft: it may change in any 0.0.x release.
  */
 
-/** The types a field may have. `json` is any JSON value; `ref` is the id of a record of another entity (`to`). */
-export const FIELD_TYPES = ['string', 'integer', 'number', 'boolean', 'date', 'datetime', 'json', 'ref'];
+/** The types a field may have. `uuid` is a uuid value that is not an id (a reference that is not a foreign key); `json` is any JSON value; `ref` is the id of a record of another entity (`to`). */
+export const FIELD_TYPES = ['string', 'integer', 'number', 'boolean', 'date', 'datetime', 'uuid', 'json', 'ref'];
 const FIELD_KEYS = ['type', 'to', 'onDelete', 'required', 'unique', 'maxLength', 'enum', 'default', 'format'];
 /** What happens to a record that points at a deleted one. */
 export const ON_DELETE = ['restrict', 'cascade', 'set null'];
@@ -80,14 +80,14 @@ const referencedBy = (/** @type {Model} */ m, /** @type {string} */ target) => O
 
 /**
  * @typedef {object} Field
- * @property {'string'|'integer'|'number'|'boolean'|'date'|'datetime'|'json'|'ref'} type
+ * @property {'string'|'integer'|'number'|'boolean'|'date'|'datetime'|'uuid'|'json'|'ref'} type
  * @property {string} [to]            ref only: the entity it points at
  * @property {'restrict'|'cascade'|'set null'} [onDelete]  ref only (default restrict)
  * @property {boolean} [required]
  * @property {boolean} [unique]
  * @property {number} [maxLength]   string only
  * @property {string[]} [enum]     string only
- * @property {string|number|boolean} [default]
+ * @property {any} [default]   a text, number or true/false; "now" for a date or datetime (the database fills it); any JSON value for json
  * @property {'email'|'uri'} [format]  string only
  *
  * @typedef {{ id?: 'integer'|'uuid', fields: Record<string, Field> }} Entity
@@ -143,17 +143,21 @@ export function validateModel(/** @type {any} */ model) {
         continue;
       }
       for (const key of ['to', 'onDelete']) if (f[key] !== undefined) add(at, `"${key}" is for references (type "ref")`, `Remove "${key}", or make the type "ref".`);
-      if (f.type === 'json') for (const key of ['unique', 'maxLength', 'enum', 'format', 'default']) if (f[key] !== undefined) add(at, `"${key}" does not apply to json`, `Remove "${key}".`);
+      if (f.type === 'json') for (const key of ['unique', 'maxLength', 'enum', 'format']) if (f[key] !== undefined) add(at, `"${key}" does not apply to json`, `Remove "${key}".`);
+      if (f.type === 'uuid') for (const key of ['maxLength', 'enum', 'format', 'default']) if (f[key] !== undefined) add(at, `"${key}" does not apply to a uuid`, `Remove "${key}".`);
       for (const flag of ['required', 'unique']) if (f[flag] !== undefined && typeof f[flag] !== 'boolean') add(at, `"${flag}" must be true or false`, `Write "${flag}": true.`);
       const isString = f.type === 'string';
       if (f.maxLength !== undefined && (!isString || !Number.isInteger(f.maxLength) || f.maxLength < 1 || f.maxLength > 65535)) add(at, '"maxLength" is for strings and is a whole number from 1 to 65535', 'Remove it, or use it on a string field.');
       if (f.format !== undefined && (!isString || !FORMATS.includes(f.format))) add(at, `"format" is for strings and is one of ${FORMATS.join(', ')}`, 'Remove it, or use it on a string field.');
       if (f.enum !== undefined && (!isString || !Array.isArray(f.enum) || !f.enum.length || f.enum.some((v) => typeof v !== 'string' || !v) || new Set(f.enum).size !== f.enum.length)) add(at, '"enum" is for strings: a list of different, non-empty strings', 'Write "enum": ["admin", "member"].');
-      if (f.unique && isString && f.maxLength === undefined && !f.enum) add(at, 'a unique string needs "maxLength"', 'Add "maxLength" (MySQL cannot index an unbounded text): "maxLength": 120.');
-      if (f.default !== undefined) {
-        const okType = { string: 'string', integer: 'number', number: 'number', boolean: 'boolean' }[/** @type {string} */ (f.type)];
-        if (!okType || typeof f.default !== okType || (f.type === 'integer' && !Number.isInteger(f.default))) add(at, `the default does not fit the type ${f.type}`, 'Give a default of the field\'s own type, or remove it (dates have no default).');
-        else if (f.enum && !f.enum.includes(f.default)) add(at, 'the default is not one of the enum values', 'Use one of the values of "enum".');
+      if (f.default !== undefined && f.type !== 'uuid') {
+        if (f.type === 'json') { try { if (JSON.stringify(f.default) === undefined) throw new Error('x'); } catch { add(at, 'the default is not a JSON value', 'Give a value JSON can hold, or remove it.'); } }
+        else if (f.type === 'date' || f.type === 'datetime') { if (f.default !== 'now') add(at, `the default of a ${f.type} is "now" (the database fills it), or none`, 'Write "default": "now", or remove it.'); }
+        else {
+          const okType = { string: 'string', integer: 'number', number: 'number', boolean: 'boolean' }[/** @type {string} */ (f.type)];
+          if (!okType || typeof f.default !== okType || (f.type === 'integer' && !Number.isInteger(f.default))) add(at, `the default does not fit the type ${f.type}`, 'Give a default of the field\'s own type, or remove it.');
+          else if (f.enum && !f.enum.includes(f.default)) add(at, 'the default is not one of the enum values', 'Use one of the values of "enum".');
+        }
       }
     }
   }

@@ -31,7 +31,9 @@ test('names: plurals, tables, and what a model may not use', () => {
   assert.ok(bad({ entities: { Group: { fields: { a: { type: 'string' } } } } })[0].includes('reserved'));
   assert.ok(bad({ entities: { Thing: { fields: { order: { type: 'string' } } } } })[0].includes('reserved'));
   assert.ok(bad({ entities: { Thing: { fields: { id: { type: 'integer' } } } } })[0].includes('"id" is made by the database'));
-  assert.ok(bad({ entities: { Thing: { fields: { n: { type: 'string', unique: true } } } } })[0].includes('maxLength'));
+  assert.deepEqual(bad({ entities: { Thing: { fields: { n: { type: 'string', unique: true } } } } }), [], 'a unique text with no length is fine, except for MySQL (below)');
+  assert.throws(() => generateSql({ entities: { Thing: { fields: { n: { type: 'string', unique: true } } } } }, { dialect: 'mysql' }), (e) => /mysql cannot keep a unique constraint/.test(e.message) && /maxLength/.test(e.fix));
+  assert.match(generateSql({ entities: { Thing: { fields: { n: { type: 'string', unique: true } } } } }, { dialect: 'postgres' }), /"n" TEXT UNIQUE/);
   assert.ok(bad({ entities: { Thing: { fields: { n: { type: 'ref' } } } } })[0].includes('"to" must name an entity'));
   assert.ok(bad({ entities: { Thing: { fields: { n: { type: 'integer', default: 1.5 } } } } })[0].includes('default'));
   assert.ok(bad({ entities: { Thing: { fields: { ['x'.repeat(64)]: { type: 'string' } } } } }).some((m) => m.includes('longer than 63')));
@@ -80,7 +82,7 @@ test('the OpenAPI document follows the backend contract and xoong reads it witho
   assert.deepEqual(doc.components.schemas.UserPage.required, ['items', 'total']);
   const params = doc.paths['/users'].get.parameters.map((p) => p.name);
   assert.deepEqual(params, ['role', 'active', 'limit', 'offset', 'sort']);
-  assert.deepEqual(doc.components.schemas.NewUser.required, ['name', 'email', 'role']);
+  assert.deepEqual(doc.components.schemas.NewUser.required, ['name', 'email'], 'role has a default: it may be left out of a create');
   const a = analyze(doc);
   assert.deepEqual(a.problems.filter((p) => p.level === 'error'), []);
   assert.deepEqual(Object.keys(a.operations).sort(), ['createUser', 'deleteUser', 'getUser', 'listUsers', 'updateUser']);
@@ -222,3 +224,30 @@ test('uuid ids, json fields and references: validation, edits and what is genera
 });
 
 const DIALECTS_SQLITE_NO_UUID = () => { const { uuid, ...rest } = DIALECTS.sqlite; return rest; };
+
+test('a plain uuid, the default now, and a json default: validation, SQL and the document', () => {
+  const m = { entities: { Lead: { fields: {
+    recordId: { type: 'uuid' },
+    createdAt: { type: 'datetime', required: true, default: 'now' },
+    day: { type: 'date', default: 'now' },
+    data: { type: 'json', required: true, default: { a: [1] } },
+  } } } };
+  assert.deepEqual(validateModel(m), []);
+  const bad = (f) => validateModel({ entities: { Lead: { fields: { x: f } } } }).map((p) => p.message);
+  assert.match(bad({ type: 'datetime', default: '2020-01-01' })[0], /default of a datetime is "now"/);
+  assert.match(bad({ type: 'uuid', maxLength: 3 })[0], /does not apply to a uuid/);
+  assert.match(bad({ type: 'uuid', default: 'x' })[0], /does not apply to a uuid/);
+  const pg = generateSql(m, { dialect: 'postgres' });
+  assert.match(pg, /"record_id" UUID,/);
+  assert.match(pg, /"created_at" TIMESTAMPTZ NOT NULL DEFAULT now\(\)/);
+  assert.match(pg, /"day" DATE DEFAULT CURRENT_DATE/);
+  assert.match(pg, /"data" JSONB NOT NULL DEFAULT '\{"a":\[1\]\}'::jsonb/);
+  assert.match(generateSql(m, { dialect: 'mysql' }), /`created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP[\s\S]*`data` JSON NOT NULL DEFAULT \('\{"a":\[1\]\}'\)/);
+  assert.match(generateSql(m, { dialect: 'sqlite' }), /"created_at" TEXT NOT NULL DEFAULT \(strftime\('%Y-%m-%dT%H:%M:%fZ', 'now'\)\)/);
+  const api = generateOpenApi(m);
+  assert.deepEqual(api.components.schemas.NewLead.required, undefined, 'every required field has a default');
+  assert.deepEqual(api.components.schemas.Lead.properties.recordId, { type: 'string', format: 'uuid' });
+  assert.equal(api.components.schemas.Lead.properties.createdAt.default, undefined, 'now is not a value of the document');
+  assert.deepEqual(api.components.schemas.Lead.properties.data.default, { a: [1] });
+  assert.throws(() => generateSql(m, { dialect: { ...DIALECTS.postgres, now: undefined } }), /no definition for the default "now"/);
+});

@@ -126,7 +126,9 @@ function defaultOf(/** @type {string} */ raw, /** @type {string} */ type) {
   let v = raw.trim();
   while (v.startsWith('(') && v.endsWith(')') && inside(v, 0).length === v.length - 2) v = v.slice(1, -1).trim();
   v = v.replace(/::[\w\s".]+(?:\[\])?$/, '').trim();
+  if ((type === 'date' || type === 'datetime') && /^(now\(\)|current_timestamp(\(\d*\))?|current_date|curdate\(\)|strftime\(.*'now'.*\)|date\('now'\))$/i.test(v)) return 'now';
   const str = /^'((?:[^']|'')*)'$/.exec(v);
+  if (str && type === 'json') { try { const parsed = JSON.parse(str[1].replace(/''/g, "'")); return parsed === null ? undefined : parsed; } catch { return undefined; } }
   if (str) return type === 'string' ? str[1].replace(/''/g, "'") : undefined;
   if (/^(true|false)$/i.test(v)) return type === 'boolean' ? v.toLowerCase() === 'true' : undefined;
   if (/^-?\d+(\.\d+)?$/.test(v)) {
@@ -262,7 +264,7 @@ export function importSql(sql) {
         field = { type: 'ref', to: target.entity, ...(onDelete ? { onDelete } : {}) };
       } else {
         const ty = typeOf(col.type);
-        if (!ty || ty.type === 'uuid') { skip(where, ty ? 'a uuid column that is not a reference or the id: the model has no plain uuid type' : `the type ${col.type.trim()} is not in the model`); continue; }
+        if (!ty) { skip(where, `the type ${col.type.trim()} is not in the model`); continue; }
         field = { type: ty.type };
         if (ty.maxLength) field.maxLength = ty.maxLength;
         const checkedEnum = ty.type === 'string' && checks.some((c) => enumOf(c, col.name));
@@ -275,11 +277,10 @@ export function importSql(sql) {
           if (len && !field.maxLength) field.maxLength = Number(len);
           if (checks.some((c) => new RegExp(`json_valid\\(["\`]?${col.name}["\`]?\\)`, 'i').test(c))) field = { type: 'json' };
         }
-        if (col.def !== undefined) {
+        if (col.def !== undefined && field.type !== 'uuid') {
           const value = defaultOf(col.def, field.type);
-          if (value !== undefined && field.type !== 'json' && (!field.enum || field.enum.includes(/** @type {string} */ (value)))) field.default = value;
-          else if (value === undefined && !/^(nextval|now\(|current_timestamp|gen_random_uuid|uuid)/i.test(col.def.trim()) && !/^\(?(UUID|NOW)/i.test(col.def.trim())) skip(where, `the default ${col.def.trim()} stays in the database: the model has only plain defaults (a text, a number, true or false)`);
-          else if (value === undefined) skip(where, `the default ${col.def.trim()} is made by the database (the model has no expression defaults yet)`);
+          if (value !== undefined && (!field.enum || field.enum.includes(/** @type {string} */ (value)))) field.default = value;
+          else skip(where, `the default ${col.def.trim()} stays in the database: the model has plain defaults (a text, a number, true or false, a JSON value) and "now" for a date or datetime`);
         }
         const rest = checks.filter((c) => !enumOf(c, col.name) && !new RegExp(`${col.name}["\`]?\\s+IN\\s*\\(\\s*0\\s*,\\s*1\\s*\\)|length\\(|json_valid\\(`, 'i').test(c));
         if (rest.length) skip(where, `the check ${rest[0].trim().slice(0, 60)} is not in the model`);
@@ -287,8 +288,7 @@ export function importSql(sql) {
       if (col.notNull) field.required = true;
       const isUnique = col.unique || t.uniques.some((u) => u.length === 1 && u[0] === col.name);
       if (isUnique) {
-        if (field.type === 'string' && !field.maxLength && !field.enum) skip(where, 'unique, but the model needs a maxLength on a unique string (some databases cannot index unbounded text): the unique constraint is left out');
-        else if (field.type === 'json') skip(where, 'unique on json is left out');
+        if (field.type === 'json') skip(where, 'unique on json is left out');
         else field.unique = true;
       }
       fields[key] = field;

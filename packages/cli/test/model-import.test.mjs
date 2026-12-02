@@ -101,8 +101,8 @@ test('reads a pg_dump: what it can, and a reason for everything it leaves out', 
       name: { type: 'string', maxLength: 60, required: true },
       email: { type: 'string', maxLength: 120, required: true, unique: true },
       role: { type: 'string', enum: ['admin', 'member'], default: 'member', required: true },
-      createdAt: { type: 'datetime', required: true },
-      settings: { type: 'json' },
+      createdAt: { type: 'datetime', default: 'now', required: true },
+      settings: { type: 'json', default: {} },
     } },
     Article: { fields: {
       title: { type: 'string', required: true },
@@ -114,7 +114,6 @@ test('reads a pg_dump: what it can, and a reason for everything it leaves out', 
   const why = skippedOf(r).join('\n');
   assert.match(why, /users\.legacy: the type bytea is not in the model/);
   assert.match(why, /users\.tags: the type text\[\] is not in the model/);
-  assert.match(why, /users\.created_at: the default now\(\) is made by the database/);
   assert.match(why, /users\.group: left out because the model refuses it: .*reserved word/);
   assert.match(why, /article_tags: a composite primary key \(article_id, tag\): a join table/);
   assert.match(why, /site_theme: the model makes the table name from the entity, and "SiteTheme" would be the table site_themes/);
@@ -142,17 +141,36 @@ CREATE UNIQUE INDEX "users_email_idx" ON "users" USING btree ("email");`;
 test('reads the SQL of drizzle-kit: uuid ids, schema-qualified references, breakpoints', () => {
   const r = importSql(DRIZZLE);
   assert.deepEqual(r.model, { entities: {
-    User: { id: 'uuid', fields: { email: { type: 'string', maxLength: 120, required: true, unique: true }, profile: { type: 'json' }, createdAt: { type: 'datetime', required: true } } },
+    User: { id: 'uuid', fields: { email: { type: 'string', maxLength: 120, required: true, unique: true }, profile: { type: 'json' }, createdAt: { type: 'datetime', default: 'now', required: true } } },
     AuditLog: { id: 'uuid', fields: { userId: { type: 'ref', to: 'User', onDelete: 'set null' }, action: { type: 'string', required: true } } },
   } });
-  assert.deepEqual(skippedOf(r).filter((s) => !/created_at/.test(s)), []);
+  assert.deepEqual(skippedOf(r), []);
 });
 
-test('says so when nothing can be imported, and a unique text without a length loses only the unique', () => {
+test('says so when nothing can be imported, and keeps a unique text with no length', () => {
   assert.deepEqual(importSql('CREATE TABLE a_b (x integer);').model.entities, {});
   const r = importSql('CREATE TABLE users (id integer PRIMARY KEY, handle text UNIQUE NOT NULL);');
-  assert.deepEqual(r.model.entities.User.fields.handle, { type: 'string', required: true });
-  assert.match(skippedOf(r)[0], /users\.handle: unique, but the model needs a maxLength/);
+  assert.deepEqual(r.model.entities.User.fields.handle, { type: 'string', required: true, unique: true });
+  assert.deepEqual(r.skipped, []);
+});
+
+test('reads a plain uuid column, now() defaults, and json defaults', () => {
+  const r = importSql(`CREATE TABLE leads (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+    record_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    day date DEFAULT CURRENT_DATE,
+    data jsonb DEFAULT '{"a": [1, 2]}'::jsonb NOT NULL,
+    note jsonb DEFAULT 'not json'::jsonb
+  );`);
+  assert.deepEqual(r.model.entities.Lead, { id: 'uuid', fields: {
+    recordId: { type: 'uuid' },
+    createdAt: { type: 'datetime', default: 'now', required: true },
+    day: { type: 'date', default: 'now' },
+    data: { type: 'json', default: { a: [1, 2] }, required: true },
+    note: { type: 'json' },
+  } });
+  assert.match(skippedOf(r).join('\n'), /leads\.note: the default 'not json'/);
 });
 
 test('the command writes the model, reports what it left out, and does not replace a file', async () => {
