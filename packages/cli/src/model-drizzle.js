@@ -4,7 +4,7 @@
  * The model leads the schema and Drizzle owns the migrations: the person runs `drizzle-kit generate` and `drizzle-kit migrate`, which write
  * versioned SQL that keeps the rows of a database that already has data. This file only prints text; it imports nothing from Drizzle.
  */
-import { snake, tableName, validateModel, entityOrder, idKind, keyOf, targetField, ModelError } from './model.js';
+import { snake, tableOf, validateModel, entityOrder, idKind, keyOf, targetField, ModelError } from './model.js';
 
 /** @typedef {import('./model.js').Model} Model @typedef {import('./model.js').Field} Field */
 
@@ -47,7 +47,7 @@ export function generateDrizzle(model, { dialect = 'postgres', ts = true } = {})
     const c = str(col);
     switch (f.type) {
       case 'string': {
-        const length = f.maxLength ?? (dialect === 'mysql' && f.enum ? Math.max(...f.enum.map((v) => v.length), 1) : undefined);
+        const length = f.maxLength ?? (dialect === 'mysql' && f.enum ? Math.max(...f.enum.map((v) => String(v).length), 1) : undefined);
         return length && dialect !== 'sqlite' ? `${use('varchar')}(${c}, { length: ${length} })` : `${use('text')}(${c})`;
       }
       case 'integer': return `${use(dialect === 'mysql' ? 'int' : 'integer')}(${c})`;
@@ -65,7 +65,7 @@ export function generateDrizzle(model, { dialect = 'postgres', ts = true } = {})
 
   const tables = entityOrder(model).map((name) => {
     const entity = model.entities[name];
-    const table = tableName(name);
+    const table = tableOf(model, name);
     const variable = camel(table);
     const key = keyOf(entity);
     const lines = key ? [] : [`  id: ${idColumn(idKind(entity))},`];
@@ -76,7 +76,7 @@ export function generateDrizzle(model, { dialect = 'postgres', ts = true } = {})
       if (f.type === 'ref' && f.to) {
         const target = f.to;
         const self = target === name;
-        const targetVar = camel(tableName(target));
+        const targetVar = camel(tableOf(model, target));
         if (ts && self) typeImports.add(core.any);
         const anyType = ts && self ? `(): ${core.any} => ` : '() => ';
         const targetKey = keyOf(model.entities[target]);
@@ -91,11 +91,17 @@ export function generateDrizzle(model, { dialect = 'postgres', ts = true } = {})
         }
         if (f.default === 'now') { needsSql = true; line += `.default(sql\`${nowSql(dialect, f.type)}\`)`; } else if (f.type === 'json' && f.default !== undefined) line += `.default(${JSON.stringify(f.default)})`;
         else if (f.default !== undefined) line += `.default(${lit(f.default)})`;
-        if (f.enum) { needsSql = true; use('check'); checks.push(`check(${str(`${table}_${col}_check`)}, sql\`\${t.${fname}} IN (${f.enum.map((v) => str(v)).join(', ')})\`)`); }
+        if (f.enum) { needsSql = true; use('check'); checks.push(`check(${str(`${table}_${col}_check`)}, sql\`\${t.${fname}} IN (${f.enum.map((v) => (typeof v === 'number' ? String(v) : str(v))).join(', ')})\`)`); }
       }
       if (key?.length === 1 && key[0] === fname) line += '.primaryKey()';
       else if (key?.includes(fname) && !line.includes('.notNull()')) line += '.notNull()';
       lines.push(`  ${fname}: ${line},`);
+    }
+    for (const list of entity.unique ?? []) {
+      const loose = list.find((n) => { const x = entity.fields[n]; return x.type === 'string' && !x.maxLength && !x.enum; });
+      if (loose && dialect === 'mysql') throw new ModelError(`${name}.${loose}: mysql cannot keep a unique constraint on a text with no length`, 'Add "maxLength" to the field (for example 255) to use mysql; the other databases do not need it.');
+      use('unique');
+      checks.push(`unique(${str(`${table}_${list.map(snake).join('_')}_unique`)}).on(${list.map((n) => `t.${n}`).join(', ')})`);
     }
     if (key && key.length > 1) { use('primaryKey'); checks.unshift(`primaryKey({ columns: [${key.map((k) => `t.${k}`).join(', ')}] })`); }
     const extra = checks.length ? `, (t) => [\n  ${checks.join(',\n  ')},\n]` : '';

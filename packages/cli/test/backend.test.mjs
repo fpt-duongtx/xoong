@@ -328,3 +328,26 @@ test('a backend of keyed entities passes xoong check-backend', async () => {
     assert.deepEqual(findings, []);
   } finally { await b.close(); await rm(dir, { recursive: true, force: true }); }
 });
+
+test('an integer enum, a unique constraint on several fields, and a table name of its own', async () => {
+  const model = { entities: {
+    Redirect: { unique: [['fromPath', 'host']], fields: { fromPath: { type: 'string', maxLength: 200 }, host: { type: 'string', maxLength: 80 }, statusCode: { type: 'integer', required: true, enum: [301, 302, 308], default: 301 } } },
+    SiteTheme: { table: 'site_theme', fields: { name: { type: 'string' } } },
+  } };
+  const b = await startBackend(model, { port: 0, db: ':memory:' });
+  try {
+    const made = await call(b, 'POST', '/redirects', { fromPath: '/a', host: 'x.io' });
+    assert.equal(made.json.statusCode, 301);
+    assert.equal((await call(b, 'POST', '/redirects', { fromPath: '/a', host: 'y.io', statusCode: 302 })).status, 201, 'the same path on another host');
+    const dup = await call(b, 'POST', '/redirects', { fromPath: '/a', host: 'x.io' });
+    assert.equal(dup.status, 422);
+    assert.deepEqual(dup.json.error.fields, { fromPath: 'is already used', host: 'is already used' });
+    assert.equal((await call(b, 'POST', '/redirects', { fromPath: '/b', host: 'x.io', statusCode: 200 })).json.error.fields.statusCode, 'must be one of 301, 302, 308');
+    assert.equal((await call(b, 'POST', '/redirects', { fromPath: '/b', host: 'x.io', statusCode: '301' })).json.error.fields.statusCode, 'must be a whole number');
+    assert.equal((await call(b, 'GET', '/redirects?statusCode=302')).json.total, 1);
+    assert.equal((await call(b, 'GET', '/redirects?statusCode=200')).status, 400);
+    assert.equal((await call(b, 'POST', '/site-theme', { name: 'dark' })).status, 201);
+    assert.equal((await call(b, 'GET', '/site-theme')).json.total, 1);
+    assert.equal((await call(b, 'GET', '/site-themes')).status, 404, 'the path is the table name');
+  } finally { await b.close(); }
+});

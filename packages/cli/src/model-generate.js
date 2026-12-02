@@ -4,12 +4,12 @@
  * The document follows docs/backend-contract.md, so `xoong sync` and every screen work on it without hints, and the same
  * document is written whatever the database is. The SQL is the only part that depends on the dialect.
  */
-import { snake, tableName, pluralName, validateModel, entityOrder, keyOf, targetField, targetColumn, ModelError } from './model.js';
+import { snake, tableName, tableOf, pluralName, validateModel, entityOrder, keyOf, targetField, targetColumn, ModelError } from './model.js';
 
 /** @typedef {import('./model.js').Model} Model @typedef {import('./model.js').Field} Field */
 
 /** The path of an entity: `UserGroup` is `/user-groups`. */
-export const pathOf = (/** @type {string} */ entity) => `/${tableName(entity).replace(/_/g, '-')}`;
+export const pathOf = (/** @type {string} */ entity, /** @type {Model | undefined} */ model = undefined) => `/${(model ? tableOf(model, entity) : tableName(entity)).replace(/_/g, '-')}`;
 
 /** The schema of the id of an entity, or of the field a reference to it holds: an integer, a uuid string, or its key field. */
 const idSchema = (/** @type {Model} */ model, /** @type {string} */ entity) => { const t = targetField(model, entity); return t ? schemaOf(t, model) : { type: 'string' }; };
@@ -48,7 +48,7 @@ export function generateOpenApi(model) {
   /** @type {Record<string, any>} */ const schemas = {};
   for (const [name, entity] of Object.entries(model.entities)) {
     const plural = pluralName(name);
-    const base = pathOf(name);
+    const base = pathOf(name, model);
     const fieldsOf = Object.entries(entity.fields);
     const props = Object.fromEntries(fieldsOf.map(([k, f]) => [k, schemaOf(f, model)]));
     const key = keyOf(entity);
@@ -117,7 +117,7 @@ export function generateOpenApi(model) {
  */
 
 const sqlString = (/** @type {string} */ s) => `'${s.replace(/'/g, "''")}'`;
-const enumCheck = (/** @type {Dialect} */ d, /** @type {string} */ col, /** @type {Field} */ f) => (f.enum ? [`CHECK (${d.quote(col)} IN (${f.enum.map(sqlString).join(', ')}))`] : []);
+const enumCheck = (/** @type {Dialect} */ d, /** @type {string} */ col, /** @type {Field} */ f) => (f.enum ? [`CHECK (${d.quote(col)} IN (${f.enum.map((v) => (typeof v === 'number' ? String(v) : sqlString(v))).join(', ')}))`] : []);
 
 /** @type {Record<string, Dialect>} */
 export const DIALECTS = {
@@ -151,7 +151,7 @@ export const DIALECTS = {
     quote: (s) => `\`${s}\``,
     id: 'INT AUTO_INCREMENT PRIMARY KEY',
     uuid: 'CHAR(36) PRIMARY KEY DEFAULT (UUID())',
-    type: (f) => ({ string: f.maxLength ? `VARCHAR(${f.maxLength})` : f.enum ? `VARCHAR(${Math.max(...f.enum.map((v) => v.length), 1)})` : 'TEXT', integer: 'INT', number: 'DOUBLE', boolean: 'BOOLEAN', date: 'DATE', datetime: 'DATETIME', json: 'JSON', uuid: 'CHAR(36)' })[f.type],
+    type: (f) => ({ string: f.maxLength ? `VARCHAR(${f.maxLength})` : f.enum ? `VARCHAR(${Math.max(...f.enum.map((v) => String(v).length), 1)})` : 'TEXT', integer: 'INT', number: 'DOUBLE', boolean: 'BOOLEAN', date: 'DATE', datetime: 'DATETIME', json: 'JSON', uuid: 'CHAR(36)' })[f.type],
     checks(col, f) { return enumCheck(this, col, f); }, // MySQL enforces CHECK from 8.0.16
     literal: (v) => (typeof v === 'string' ? sqlString(v) : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v)),
     now: (t) => (t === 'date' ? '(CURDATE())' : 'CURRENT_TIMESTAMP'),
@@ -194,6 +194,11 @@ export function generateSql(model, { dialect = 'sqlite' } = {}) {
       lines.push(`  ${d.quote('id')} ${idDefinition}`);
     }
     /** @type {string[]} */ const keys = key ? [`  PRIMARY KEY (${key.map((k) => d.quote(snake(k))).join(', ')})`] : [];
+    for (const list of entity.unique ?? []) {
+      const loose = list.find((n) => { const x = entity.fields[n]; return x.type === 'string' && !x.maxLength && !x.enum; });
+      if (loose && d.indexUnbounded === false) throw new ModelError(`${name}.${loose}: ${d.name} cannot keep a unique constraint on a text with no length`, `Add "maxLength" to the field (for example 255) to use ${d.name}; the other databases do not need it.`);
+      keys.push(`  UNIQUE (${list.map((n) => d.quote(snake(n))).join(', ')})`);
+    }
     for (const [fname, f] of Object.entries(entity.fields)) {
       const col = snake(fname);
       const isKey = !!key?.includes(fname);
@@ -208,9 +213,9 @@ export function generateSql(model, { dialect = 'sqlite' } = {}) {
       if (f.default !== undefined) parts.push(`DEFAULT ${defaultSql(d, f, `${name}.${fname}`)}`);
       parts.push(...d.checks(col, f));
       lines.push(`  ${parts.join(' ')}`);
-      if (f.type === 'ref' && f.to) keys.push(`  FOREIGN KEY (${d.quote(col)}) REFERENCES ${d.quote(tableName(f.to))} (${d.quote(targetColumn(model, f.to))}) ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}`);
+      if (f.type === 'ref' && f.to) keys.push(`  FOREIGN KEY (${d.quote(col)}) REFERENCES ${d.quote(tableOf(model, f.to))} (${d.quote(targetColumn(model, f.to))}) ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}`);
     }
-    out.push('', `CREATE TABLE ${d.quote(tableName(name))} (\n${[...lines, ...keys].join(',\n')}\n);`);
+    out.push('', `CREATE TABLE ${d.quote(tableOf(model, name))} (\n${[...lines, ...keys].join(',\n')}\n);`);
   }
   return out.join('\n') + '\n';
 }
