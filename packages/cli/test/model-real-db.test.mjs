@@ -25,6 +25,8 @@ const model = {
       day: { type: 'date', default: 'now' },
       externalId: { type: 'uuid' },
     } },
+    Redirect: { key: 'oldSlug', fields: { oldSlug: { type: 'string', maxLength: 80 }, target: { type: 'string' } } },
+    MemberTag: { key: ['memberId', 'tag'], fields: { memberId: { type: 'ref', to: 'Member', onDelete: 'cascade' }, tag: { type: 'string', maxLength: 20 } } },
     Post: { fields: {
       title: { type: 'string', required: true },
       authorId: { type: 'ref', to: 'Member', required: true, onDelete: 'cascade' },
@@ -69,6 +71,13 @@ for (const [dialect, server] of Object.entries(servers)) {
         bad(server.run(db, `INSERT INTO members (name, email) VALUES ('Ada 2', 'ada@example.com');`), 'a duplicate email');
         bad(server.run(db, `INSERT INTO members (name, email, role) VALUES ('X', 'x@example.com', 'root');`), 'a role outside the enum');
         bad(server.run(db, `INSERT INTO members (name, email, prefs) VALUES ('X', 'x2@example.com', '{not json');`), 'invalid json');
+        // keys: a natural key, a composite key whose parts reference another table
+        ok(server.run(db, `INSERT INTO redirects (old_slug, target) VALUES ('old', '/new');`), 'a natural key');
+        bad(server.run(db, `INSERT INTO redirects (old_slug) VALUES ('old');`), 'the same key twice');
+        bad(server.run(db, `INSERT INTO redirects (target) VALUES ('x');`), 'no key');
+        ok(server.run(db, `INSERT INTO member_tags (member_id, tag) VALUES (${id}, 'a'), (${id}, 'b');`), 'a composite key');
+        bad(server.run(db, `INSERT INTO member_tags (member_id, tag) VALUES (${id}, 'a');`), 'the same composite key twice');
+        bad(server.run(db, `INSERT INTO member_tags (member_id, tag) VALUES ('b0000000-0000-4000-8000-000000000009', 'a');`), 'a part of the key that points at nothing');
         // references: a missing target is refused; set null and cascade follow the model
         bad(server.run(db, `INSERT INTO posts (title, author_id) VALUES ('t', 'b0000000-0000-4000-8000-000000000009');`), 'a reference to nothing');
         ok(server.run(db, `INSERT INTO posts (title, author_id, editor_id) VALUES ('t', ${id}, ${id});`), 'a post');
@@ -76,6 +85,9 @@ for (const [dialect, server] of Object.entries(servers)) {
         const left = server.run(db, `SELECT COUNT(*) FROM posts;`);
         ok(left, 'count');
         assert.equal(left.stdout.trim(), '0', 'the post went with its author (cascade)');
+        const tags = server.run(db, `SELECT COUNT(*) FROM member_tags;`);
+        ok(tags, 'count tags');
+        assert.equal(tags.stdout.trim(), '0', 'the tags went with the member (cascade on a key part)');
       } finally { server.admin(`DROP DATABASE ${db};`); }
     });
   });

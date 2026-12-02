@@ -13,7 +13,7 @@ import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { snake, tableName, validateModel, idKind, ModelError } from './model.js';
+import { snake, tableName, validateModel, idKind, keyOf, targetField, targetColumn, ModelError } from './model.js';
 import { generateSql, pathOf } from './model-generate.js';
 
 /** @typedef {import('./model.js').Model} Model @typedef {import('./model.js').Field} Field */
@@ -38,7 +38,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The message for one value that does not fit its field, or '' when it does. */
-function problemWith(/** @type {Field} */ f, /** @type {any} */ v, /** @type {'integer'|'uuid'} */ refKind = 'integer') {
+function problemWith(/** @type {Field} */ f, /** @type {any} */ v, /** @type {Field} */ target = { type: 'integer' }) {
   if (v === null) return f.required ? 'is required' : '';
   switch (f.type) {
     case 'string':
@@ -50,7 +50,7 @@ function problemWith(/** @type {Field} */ f, /** @type {any} */ v, /** @type {'i
       return '';
     case 'json': return '';
     case 'uuid': return typeof v === 'string' && UUID.test(v) ? '' : 'must be a uuid';
-    case 'ref': return refKind === 'uuid' ? (typeof v === 'string' && UUID.test(v) ? '' : 'must be the uuid of a record') : (Number.isInteger(v) && v > 0 ? '' : 'must be the id of a record (a whole number)');
+    case 'ref': return target.type === 'uuid' ? (typeof v === 'string' && UUID.test(v) ? '' : 'must be the uuid of a record') : target.type === 'integer' ? (Number.isInteger(v) && v > 0 ? '' : 'must be the id of a record (a whole number)') : problemWith(target, v);
     case 'integer': return Number.isInteger(v) ? '' : 'must be a whole number';
     case 'number': return typeof v === 'number' && Number.isFinite(v) ? '' : 'must be a number';
     case 'boolean': return typeof v === 'boolean' ? '' : 'must be true or false';
@@ -75,20 +75,36 @@ export function createBackendHandler(model, db) {
   const problems = validateModel(model);
   if (problems.length) throw new ModelError(`${problems[0].where}: ${problems[0].message}`, problems[0].fix);
   const entities = Object.entries(model.entities).map(([name, entity]) => ({
-    name, path: pathOf(name), table: tableName(name), kind: idKind(entity),
+    name, path: pathOf(name), table: tableName(name), kind: idKind(entity), keyed: keyOf(entity),
     fields: Object.entries(entity.fields).map(([key, field]) => ({ key, column: snake(key), field })),
+  })).map((e) => ({
+    ...e,
+    // What names one record: `id`, or the key fields (a composite key has several). `field` says how a part of the path is read.
+    ids: /** @type {{ name: string, column: string, field: Field }[]} */ (e.keyed
+      ? e.keyed.map((k) => ({ name: k, column: snake(k), field: /** @type {Field} */ (e.fields.find((f) => f.key === k)?.field.type === 'ref' ? targetField(model, /** @type {string} */ (e.fields.find((f) => f.key === k)?.field.to)) : e.fields.find((f) => f.key === k)?.field) }))
+      : [{ name: 'id', column: 'id', field: /** @type {Field} */ ({ type: e.kind === 'uuid' ? 'uuid' : 'integer' }) }]),
   }));
   const byPath = new Map(entities.map((e) => [e.path, e]));
   const byName = new Map(entities.map((e) => [e.name, e]));
-  const refKind = (/** @type {Field} */ f) => byName.get(/** @type {string} */ (f.to))?.kind ?? 'integer';
-  const validId = (/** @type {typeof entities[number]} */ e, /** @type {string} */ id) => (e.kind === 'uuid' ? UUID.test(id) : /^\d+$/.test(id));
+  const refTarget = (/** @type {Field} */ f) => targetField(model, /** @type {string} */ (f.to)) ?? /** @type {Field} */ ({ type: 'integer' });
+  /** A value as a field of this type reads it from a path or a query: undefined when it does not fit. */
+  const parseValue = (/** @type {Field} */ field, /** @type {string} */ raw) => (field.type === 'integer' ? (/^\d+$/.test(raw) ? Number(raw) : undefined) : field.type === 'uuid' ? (UUID.test(raw) ? raw : undefined) : raw);
+  /** The values that name a record, from the parts of the path; undefined when there are not as many, or one does not fit. */
+  const parseIds = (/** @type {typeof entities[number]} */ e, /** @type {string[]} */ parts) => {
+    if (parts.length !== e.ids.length) return undefined;
+    const values = parts.map((part, i) => parseValue(e.ids[i].field, part));
+    return values.includes(undefined) ? undefined : values;
+  };
+  const whereIds = (/** @type {typeof entities[number]} */ e) => e.ids.map((c) => `${q(c.column)} = ?`).join(' AND ');
+  /** The id of a record in an event: the parts joined with a slash (the contract). */
+  const eventId = (/** @type {typeof entities[number]} */ e, /** @type {Record<string, any>} */ record) => e.ids.map((c) => String(record[c.name])).join('/');
   const q = (/** @type {string} */ s) => `"${s}"`;
   /** @type {Set<import('node:http').ServerResponse>} */ const listeners = new Set();
   const emit = (/** @type {any} */ event) => { for (const res of listeners) res.write(`data: ${JSON.stringify(event)}\n\n`); };
 
   /** @param {typeof entities[number]} e @param {any} row */
   const toRecord = (e, row) => {
-    /** @type {Record<string, any>} */ const out = { id: row.id };
+    /** @type {Record<string, any>} */ const out = e.keyed ? {} : { id: row.id };
     for (const { key, column, field } of e.fields) out[key] = row[column] === null || row[column] === undefined ? null : field.type === 'boolean' ? row[column] === 1 : field.type === 'json' ? JSON.parse(row[column]) : row[column];
     return out;
   };
@@ -101,12 +117,13 @@ export function createBackendHandler(model, db) {
     const known = new Set(e.fields.map((f) => f.key));
     for (const k of Object.keys(body)) if (!known.has(k)) fields[k] = 'is not a field of ' + e.name;
     for (const { key, field } of e.fields) {
-      if (!(key in body)) { if (!partial && field.required && field.default === undefined) fields[key] = 'is required'; continue; }
-      const msg = problemWith(field, body[key], refKind(field));
+      if (e.keyed?.includes(key) && partial && key in body) { fields[key] = 'is the key of the record and cannot be changed'; continue; }
+      if (!(key in body)) { if (!partial && (field.required || e.keyed?.includes(key)) && field.default === undefined) fields[key] = 'is required'; continue; }
+      const msg = problemWith(field, body[key], refTarget(field));
       if (msg) fields[key] = msg;
       else if (field.type === 'ref' && body[key] !== null) {
         const target = byName.get(/** @type {string} */ (field.to));
-        if (target && !db.prepare(`SELECT 1 FROM ${q(target.table)} WHERE "id" = ?`).get(target.kind === 'uuid' ? body[key] : Number(body[key]))) fields[key] = `does not exist in ${target.name}`;
+        if (target && !db.prepare(`SELECT 1 FROM ${q(target.table)} WHERE ${q(targetColumn(model, target.name))} = ?`).get(refTarget(field).type === 'integer' ? Number(body[key]) : body[key])) fields[key] = `does not exist in ${target.name}`;
       }
     }
     if (Object.keys(fields).length) throw new HttpError(422, 'validation_failed', 'Some fields are not valid.', fields);
@@ -116,10 +133,11 @@ export function createBackendHandler(model, db) {
   const write = (/** @type {typeof entities[number]} */ e, /** @type {() => any} */ run) => {
     try { return run(); } catch (err) {
       const msg = String(/** @type {Error} */ (err).message);
-      const m = /UNIQUE constraint failed: \w+\.(\w+)/.exec(msg);
+      const m = /UNIQUE constraint failed: (.*)$/.exec(msg);
       if (m) {
-        const hit = e.fields.find((f) => f.column === m[1]);
-        throw new HttpError(422, 'validation_failed', 'Some fields are not valid.', { [hit ? hit.key : m[1]]: 'is already used' });
+        /** @type {Record<string, string>} */ const used = {};
+        for (const part of m[1].split(',')) { const column = part.trim().split('.').pop(); const hit = e.fields.find((f) => f.column === column); used[hit ? hit.key : String(column)] = 'is already used'; }
+        throw new HttpError(422, 'validation_failed', 'Some fields are not valid.', used);
       }
       throw err;
     }
@@ -135,14 +153,14 @@ export function createBackendHandler(model, db) {
     };
     const limit = intParam('limit', 1, MAX_LIMIT, DEFAULT_LIMIT);
     const offset = intParam('offset', 0, Number.MAX_SAFE_INTEGER, 0);
-    let order = q('id');
+    let order = e.ids.map((c) => q(c.column)).join(', ');
     const sort = query.get('sort');
     if (sort) {
       const desc = sort.startsWith('-');
       const name = desc ? sort.slice(1) : sort;
-      const target = name === 'id' ? { column: 'id' } : e.fields.find((f) => f.key === name && f.field.type !== 'json');
+      const target = name === 'id' && !e.keyed ? { column: 'id' } : e.fields.find((f) => f.key === name && f.field.type !== 'json');
       if (!target) throw new HttpError(400, 'bad_request', `sort: "${name}" is not a field of ${e.name}.`);
-      order = `${q(target.column)} ${desc ? 'DESC' : 'ASC'}, ${q('id')} ASC`;
+      order = `${q(target.column)} ${desc ? 'DESC' : 'ASC'}, ${e.ids.map((c) => q(c.column)).join(', ')}`;
     }
     const where = [];
     /** @type {any[]} */ const args = [];
@@ -153,9 +171,9 @@ export function createBackendHandler(model, db) {
         if (raw !== 'true' && raw !== 'false') throw new HttpError(400, 'bad_request', `${key} must be true or false.`);
         args.push(raw === 'true' ? 1 : 0);
       } else if (field.type === 'ref') {
-        const target = byName.get(/** @type {string} */ (field.to));
-        if (!target || !validId(target, raw)) throw new HttpError(400, 'bad_request', `${key} must be the id of a ${field.to}.`);
-        args.push(target.kind === 'uuid' ? raw : Number(raw));
+        const value = parseValue(refTarget(field), raw);
+        if (value === undefined) throw new HttpError(400, 'bad_request', `${key} must be the id of a ${field.to}.`);
+        args.push(value);
       } else {
         if (!field.enum?.includes(raw)) throw new HttpError(400, 'bad_request', `${key} must be one of ${field.enum?.join(', ')}.`);
         args.push(raw);
@@ -168,40 +186,44 @@ export function createBackendHandler(model, db) {
     return { items: rows.map((/** @type {any} */ r) => toRecord(e, r)), total };
   };
 
-  const find = (/** @type {typeof entities[number]} */ e, /** @type {string} */ id) => {
-    const row = validId(e, id) ? db.prepare(`SELECT * FROM ${q(e.table)} WHERE "id" = ?`).get(e.kind === 'uuid' ? id : Number(id)) : undefined;
-    if (!row) throw new HttpError(404, 'not_found', `${e.name} ${id} does not exist.`);
+  const find = (/** @type {typeof entities[number]} */ e, /** @type {string[]} */ parts) => {
+    const values = parseIds(e, parts);
+    const row = values ? db.prepare(`SELECT * FROM ${q(e.table)} WHERE ${whereIds(e)}`).get(...values) : undefined;
+    if (!row) throw new HttpError(404, 'not_found', `${e.name} ${parts.join('/')} does not exist.`);
     return row;
   };
 
   const create = (/** @type {typeof entities[number]} */ e, /** @type {any} */ body) => {
     checkBody(e, body, false);
     const given = e.fields.filter((f) => f.key in body);
-    const newId = e.kind === 'uuid' ? randomUUID() : undefined;
+    const newId = !e.keyed && e.kind === 'uuid' ? randomUUID() : undefined;
     const columns = [...(newId ? ['id'] : []), ...given.map((f) => f.column)];
     const sql = columns.length
       ? `INSERT INTO ${q(e.table)} (${columns.map(q).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`
       : `INSERT INTO ${q(e.table)} DEFAULT VALUES`;
     const info = write(e, () => db.prepare(sql).run(...(newId ? [newId] : []), ...given.map((f) => toColumn(f.field, body[f.key]))));
-    const record = toRecord(e, db.prepare(`SELECT * FROM ${q(e.table)} WHERE "id" = ?`).get(newId ?? Number(info.lastInsertRowid)));
+    const where = e.keyed ? whereIds(e) : '"id" = ?';
+    const values = e.keyed ? e.ids.map((c) => body[c.name]) : [newId ?? Number(info.lastInsertRowid)];
+    const record = toRecord(e, db.prepare(`SELECT * FROM ${q(e.table)} WHERE ${where}`).get(...values.map((v, i) => (e.ids[i].field.type === 'integer' ? Number(v) : v))));
     emit({ type: 'resync' });
     return record;
   };
 
-  const update = (/** @type {typeof entities[number]} */ e, /** @type {string} */ id, /** @type {any} */ body) => {
-    const before = toRecord(e, find(e, id));
+  const update = (/** @type {typeof entities[number]} */ e, /** @type {string[]} */ parts, /** @type {any} */ body) => {
+    const before = toRecord(e, find(e, parts));
     checkBody(e, body, true);
     const given = e.fields.filter((f) => f.key in body);
-    if (given.length) write(e, () => db.prepare(`UPDATE ${q(e.table)} SET ${given.map((f) => `${q(f.column)} = ?`).join(', ')} WHERE "id" = ?`).run(...given.map((f) => toColumn(f.field, body[f.key])), e.kind === 'uuid' ? id : Number(id)));
-    const after = toRecord(e, find(e, id));
-    for (const { key } of given) if (JSON.stringify(after[key]) !== JSON.stringify(before[key])) emit({ type: 'patch', entity: e.name, id: String(after.id), path: `/${key}`, value: after[key] });
+    const values = /** @type {any[]} */ (parseIds(e, parts));
+    if (given.length) write(e, () => db.prepare(`UPDATE ${q(e.table)} SET ${given.map((f) => `${q(f.column)} = ?`).join(', ')} WHERE ${whereIds(e)}`).run(...given.map((f) => toColumn(f.field, body[f.key])), ...values));
+    const after = toRecord(e, find(e, parts));
+    for (const { key } of given) if (JSON.stringify(after[key]) !== JSON.stringify(before[key])) emit({ type: 'patch', entity: e.name, id: eventId(e, after), path: `/${key}`, value: after[key] });
     return after;
   };
 
-  const remove = (/** @type {typeof entities[number]} */ e, /** @type {string} */ id) => {
-    find(e, id);
-    try { db.prepare(`DELETE FROM ${q(e.table)} WHERE "id" = ?`).run(e.kind === 'uuid' ? id : Number(id)); } catch (err) {
-      if (/FOREIGN KEY constraint failed/.test(String(/** @type {Error} */ (err).message))) throw new HttpError(409, 'conflict', `${e.name} ${id} is still used by another record, so it cannot be deleted.`);
+  const remove = (/** @type {typeof entities[number]} */ e, /** @type {string[]} */ parts) => {
+    find(e, parts);
+    try { db.prepare(`DELETE FROM ${q(e.table)} WHERE ${whereIds(e)}`).run(.../** @type {any[]} */ (parseIds(e, parts))); } catch (err) {
+      if (/FOREIGN KEY constraint failed/.test(String(/** @type {Error} */ (err).message))) throw new HttpError(409, 'conflict', `${e.name} ${parts.join('/')} is still used by another record, so it cannot be deleted.`);
       throw err;
     }
     emit({ type: 'resync' });
@@ -242,9 +264,9 @@ export function createBackendHandler(model, db) {
         return;
       }
       const segments = url.pathname.replace(/\/+$/, '').split('/');
-      const id = segments.length === 3 ? decodeURIComponent(segments[2]) : undefined;
       const e = byPath.get(segments.slice(0, 2).join('/'));
-      if (!e || segments.length > 3 || segments[0] !== '') throw new HttpError(404, 'not_found', `No operation for ${method} ${url.pathname}.`);
+      if (!e || segments[0] !== '' || (segments.length > 2 && segments.length !== 2 + e.ids.length)) throw new HttpError(404, 'not_found', `No operation for ${method} ${url.pathname}.`);
+      const id = segments.length > 2 ? segments.slice(2).map(decodeURIComponent) : undefined;
       if (id === undefined) {
         if (method === 'GET') return send(200, list(e, url.searchParams));
         if (method === 'POST') return send(201, create(e, await readJson(req)));

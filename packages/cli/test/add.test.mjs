@@ -161,3 +161,22 @@ test('the command: options, a clear message when something is missing, and no in
   assert.match(made.stdout, /generated\/schema\.drizzle\.ts/);
   assert.match(await readFile(join(dir, 'generated', 'schema.drizzle.ts'), 'utf8'), /sqliteTable\('members'/);
 });
+
+test('the Drizzle schema of entities with a key', () => {
+  const m = { entities: {
+    Redirect: { key: 'oldSlug', fields: { oldSlug: { type: 'string', maxLength: 80 }, target: { type: 'string' } } },
+    Article: { id: 'uuid', fields: { title: { type: 'string', required: true } } },
+    ArticleTag: { key: ['articleId', 'tag'], fields: { articleId: { type: 'ref', to: 'Article', onDelete: 'cascade' }, tag: { type: 'string', maxLength: 20 } } },
+    Region: { key: 'userId', fields: { userId: { type: 'ref', to: 'Article' }, zone: { type: 'string' } } },
+    Visit: { fields: { via: { type: 'ref', to: 'Redirect', required: true } } },
+  } };
+  const pg = generateDrizzle(m, { dialect: 'postgres' });
+  assert.match(pg, /export const redirects = pgTable\('redirects', \{\n  oldSlug: varchar\('old_slug', \{ length: 80 \}\)\.primaryKey\(\),/);
+  assert.doesNotMatch(pg.split('export const articles')[0], /\bid:/, 'no id column for a keyed entity');
+  assert.match(pg, /articleId: uuid\('article_id'\)\.references\(\(\) => articles\.id, \{ onDelete: 'cascade' \}\)\.notNull\(\),/);
+  assert.match(pg, /\(t\) => \[\n  primaryKey\(\{ columns: \[t\.articleId, t\.tag\] \}\),\n\]/);
+  assert.match(pg, /userId: uuid\('user_id'\)\.references\(\(\) => articles\.id, \{ onDelete: 'restrict' \}\)\.primaryKey\(\),/);
+  assert.match(pg, /via: varchar\('via', \{ length: 80 \}\)\.notNull\(\)\.references\(\(\) => redirects\.oldSlug/);
+  assert.match(generateDrizzle(m, { dialect: 'sqlite' }), /primaryKey\(\{ columns: \[t\.articleId, t\.tag\] \}\)/);
+  assert.throws(() => generateDrizzle({ entities: { R: { key: 'k', fields: { k: { type: 'string' } } } } }, { dialect: 'mysql' }), /mysql cannot use a text with no length as a key/);
+});

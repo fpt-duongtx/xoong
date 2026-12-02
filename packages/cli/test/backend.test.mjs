@@ -264,3 +264,67 @@ test('a plain uuid field, a default of now, and a json default', async () => {
     assert.equal((await call(b, 'PATCH', `/leads/${made.json.id}`, { settings: { theme: 'dark' } })).json.settings.theme, 'dark');
   } finally { await b.close(); }
 });
+
+test('an entity with a key: records are named by it, a composite key has several path parts, and events use it', async () => {
+  const model = { entities: {
+    Redirect: { key: 'oldSlug', fields: { oldSlug: { type: 'string', maxLength: 80 }, target: { type: 'string' } } },
+    Article: { id: 'uuid', fields: { title: { type: 'string', required: true } } },
+    ArticleTag: { key: ['articleId', 'tag'], fields: { articleId: { type: 'ref', to: 'Article', onDelete: 'cascade' }, tag: { type: 'string', maxLength: 20 } } },
+    Region: { key: 'userId', fields: { userId: { type: 'ref', to: 'Article' }, zone: { type: 'string' } } },
+    Visit: { fields: { redirect: { type: 'ref', to: 'Redirect', required: true } } },
+  } };
+  const b = await startBackend(model, { port: 0, db: ':memory:' });
+  try {
+    const made = await call(b, 'POST', '/redirects', { oldSlug: 'old-post', target: '/new' });
+    assert.equal(made.status, 201);
+    assert.deepEqual(made.json, { oldSlug: 'old-post', target: '/new' }, 'no id: the key names the record');
+    assert.deepEqual((await call(b, 'GET', '/redirects/old-post')).json, made.json);
+    assert.equal((await call(b, 'POST', '/redirects', { target: 'x' })).json.error.fields.oldSlug, 'is required');
+    assert.deepEqual((await call(b, 'POST', '/redirects', { oldSlug: 'old-post' })).json.error.fields, { oldSlug: 'is already used' });
+    assert.equal((await call(b, 'PATCH', '/redirects/old-post', { oldSlug: 'other' })).json.error.fields.oldSlug, 'is the key of the record and cannot be changed');
+    assert.equal((await call(b, 'PATCH', '/redirects/old-post', { target: '/newer' })).json.target, '/newer');
+    assert.equal((await call(b, 'GET', '/redirects/missing')).status, 404);
+    assert.deepEqual((await call(b, 'GET', '/redirects?sort=-oldSlug')).json.items.map((r) => r.oldSlug), ['old-post']);
+
+    // a reference to a keyed entity holds its key
+    assert.equal((await call(b, 'POST', '/visits', { redirect: 'old-post' })).status, 201);
+    assert.equal((await call(b, 'POST', '/visits', { redirect: 'nope' })).json.error.fields.redirect, 'does not exist in Redirect');
+    assert.equal((await call(b, 'DELETE', '/redirects/old-post')).status, 409);
+
+    // a composite key: two path parts, both given on create
+    const article = (await call(b, 'POST', '/articles', { title: 'A' })).json;
+    const tag = await call(b, 'POST', '/article-tags', { articleId: article.id, tag: 'news' });
+    assert.equal(tag.status, 201);
+    assert.deepEqual(tag.json, { articleId: article.id, tag: 'news' });
+    assert.equal((await call(b, 'GET', `/article-tags/${article.id}/news`)).status, 200);
+    assert.equal((await call(b, 'GET', `/article-tags/${article.id}`)).status, 404, 'one part is not enough');
+    assert.deepEqual((await call(b, 'POST', '/article-tags', { articleId: article.id, tag: 'news' })).json.error.fields, { articleId: 'is already used', tag: 'is already used' });
+    assert.equal((await call(b, 'POST', '/article-tags', { articleId: 'nope', tag: 'x' })).json.error.fields.articleId, 'must be the uuid of a record');
+    // one-to-one: the key is a reference
+    assert.equal((await call(b, 'POST', '/regions', { userId: article.id, zone: 'north' })).status, 201);
+    assert.equal((await call(b, 'GET', `/regions/${article.id}`)).json.zone, 'north');
+    assert.equal((await call(b, 'DELETE', `/article-tags/${article.id}/news`)).status, 204);
+    assert.equal((await call(b, 'GET', '/article-tags')).json.total, 0);
+  } finally { await b.close(); }
+});
+
+test('a backend of keyed entities passes xoong check-backend', async () => {
+  const model = { entities: {
+    Redirect: { key: 'oldSlug', fields: { oldSlug: { type: 'string', maxLength: 80 }, target: { type: 'string' } } },
+    Article: { fields: { title: { type: 'string', required: true } } },
+    ArticleTag: { key: ['articleId', 'tag'], fields: { articleId: { type: 'ref', to: 'Article' }, tag: { type: 'string', maxLength: 20 } } },
+  } };
+  const dir = await mkdtemp(join(tmpdir(), 'xo-backend-'));
+  const b = await startBackend(model, { port: 0, db: ':memory:' });
+  try {
+    for (const slug of ['a', 'b', 'c']) await call(b, 'POST', '/redirects', { oldSlug: slug });
+    const article = (await call(b, 'POST', '/articles', { title: 'A' })).json;
+    for (const tag of ['x', 'y', 'z']) await call(b, 'POST', '/article-tags', { articleId: article.id, tag });
+    await writeFile(join(dir, 'openapi.json'), JSON.stringify(generateOpenApi(model)));
+    const r = await sync(join(dir, 'openapi.json'), { out: join(dir, 'out') });
+    assert.deepEqual(r.entities.ArticleTag.id, ['articleId', 'tag']);
+    assert.equal(r.entities.Redirect.id, 'oldSlug');
+    const { findings } = await checkBackend(b.url, { operations: r.operations, entities: r.entities }, { stream: STREAM_PATH });
+    assert.deepEqual(findings, []);
+  } finally { await b.close(); await rm(dir, { recursive: true, force: true }); }
+});

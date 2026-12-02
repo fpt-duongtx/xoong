@@ -232,25 +232,35 @@ export function importSql(sql) {
   }
   if (indexes) skip('indexes', `${indexes} index${indexes === 1 ? '' : 'es'} (the model has none; the database keeps its own)`);
 
-  // Which tables become entities: a single `id` primary key, and a name that is the plural of an entity name.
-  /** @type {Map<string, { entity: string, idType: 'integer' | 'uuid' }>} */ const entities = new Map();
+  // Which tables become entities: a primary key (a single `id`, or the key of the model), and a name that is the plural of an entity name.
+  /** @type {Map<string, { entity: string, idType: 'integer' | 'uuid', key?: string[] }>} */ const entities = new Map();
   for (const [name, t] of tables) {
     const id = t.columns.find((c) => c.name === 'id');
-    if (t.pk.length !== 1 || t.pk[0] !== 'id' || !id) { skip(name, t.pk.length > 1 ? `a composite primary key (${t.pk.join(', ')}): a join table, which the model cannot say yet` : 'no single primary key named id'); continue; }
-    const idT = typeOf(id.type);
-    if (!idT || (idT.type !== 'integer' && idT.type !== 'uuid' && idT.type !== 'string')) { skip(name, `the id has the type ${id.type}, and the model has integer and uuid ids`); continue; }
-    if (idT.type === 'string') skip(`${name}.id`, 'a text id is read as a uuid (the model has integer and uuid ids): check that every id is one');
+    if (!t.pk.length) { skip(name, 'no primary key'); continue; }
+    /** @type {string[] | undefined} */ let key;
+    /** @type {'integer' | 'uuid'} */ let idType = 'integer';
+    if (t.pk.length === 1 && t.pk[0] === 'id' && id) {
+      const idT = typeOf(id.type);
+      if (!idT || (idT.type !== 'integer' && idT.type !== 'uuid' && idT.type !== 'string')) { skip(name, `the id has the type ${id.type}, and the model has integer and uuid ids`); continue; }
+      if (idT.type === 'string') skip(`${name}.id`, 'a text id is read as a uuid (the model has integer and uuid ids): check that every id is one');
+      idType = idT.type === 'integer' ? 'integer' : 'uuid';
+    } else {
+      // A natural key: one column that is not `id`, or several. Each must be a text, an integer, a uuid or a reference.
+      const bad = t.pk.map((c) => t.columns.find((x) => x.name === c)).find((c) => !c || (!c.ref && !['string', 'integer', 'uuid'].includes(typeOf(c.type)?.type ?? '')));
+      if (bad || t.pk.includes('id')) { skip(name, bad ? `the key column ${bad.name} has the type ${bad.type}, and a key is a text, an integer, a uuid or a reference` : 'its key has a column named id next to others, which the model cannot say'); continue; }
+      key = t.pk;
+    }
     const entity = entityOf(name);
     if (plural(snake(entity)) !== name) { skip(name, `the model makes the table name from the entity, and "${entity}" would be the table ${plural(snake(entity))}`); continue; }
-    entities.set(name, { entity, idType: idT.type === 'integer' ? 'integer' : 'uuid' });
+    entities.set(name, { entity, idType, ...(key ? { key } : {}) });
   }
 
   /** @type {Model} */ const model = { entities: {} };
-  for (const [table, { entity }] of entities) {
+  for (const [table, { entity, key: keyColumns }] of entities) {
     const t = /** @type {NonNullable<ReturnType<typeof tables.get>>} */ (tables.get(table));
     /** @type {Record<string, Field>} */ const fields = {};
     for (const col of t.columns) {
-      if (col.name === 'id') continue;
+      if (col.name === 'id' && !keyColumns) continue;
       const where = `${table}.${col.name}`;
       const key = camel(col.name);
       if (snake(key) !== col.name) { skip(where, `the field name "${key}" would be the column ${snake(key)}, not ${col.name}`); continue; }
@@ -258,7 +268,7 @@ export function importSql(sql) {
       /** @type {Field} */ let field;
       if (col.ref) {
         const target = entities.get(col.ref.table);
-        if (!target || col.ref.column !== 'id') { skip(where, `it points at ${col.ref.table}.${col.ref.column}, which is not an entity of the model`); continue; }
+        if (!target || !(target.key ? target.key.length === 1 && target.key[0] === col.ref.column : col.ref.column === 'id')) { skip(where, `it points at ${col.ref.table}.${col.ref.column}, which is not an entity of the model`); continue; }
         const onDelete = col.ref.onDelete === 'cascade' ? 'cascade' : col.ref.onDelete === 'set null' ? 'set null' : undefined;
         if (col.ref.onDelete === 'set default') skip(where, 'ON DELETE SET DEFAULT is read as restrict');
         field = { type: 'ref', to: target.entity, ...(onDelete ? { onDelete } : {}) };
@@ -285,8 +295,10 @@ export function importSql(sql) {
         const rest = checks.filter((c) => !enumOf(c, col.name) && !new RegExp(`${col.name}["\`]?\\s+IN\\s*\\(\\s*0\\s*,\\s*1\\s*\\)|length\\(|json_valid\\(`, 'i').test(c));
         if (rest.length) skip(where, `the check ${rest[0].trim().slice(0, 60)} is not in the model`);
       }
-      if (col.notNull) field.required = true;
-      const isUnique = col.unique || t.uniques.some((u) => u.length === 1 && u[0] === col.name);
+      const isKey = !!keyColumns?.includes(col.name);
+      if (col.notNull && !isKey) field.required = true; // a key is never empty: the model says so itself
+      if (isKey) delete field.default;
+      const isUnique = !isKey && (col.unique || t.uniques.some((u) => u.length === 1 && u[0] === col.name));
       if (isUnique) {
         if (field.type === 'json') skip(where, 'unique on json is left out');
         else field.unique = true;
@@ -294,7 +306,9 @@ export function importSql(sql) {
       fields[key] = field;
     }
     for (const u of t.uniques) if (u.length > 1) skip(table, `the unique constraint on (${u.join(', ')}) spans several columns: it stays in the database, not in the model`);
-    if (Object.keys(fields).length) model.entities[entity] = { ...(entities.get(table)?.idType === 'uuid' ? { id: /** @type {'uuid'} */ ('uuid') } : {}), fields };
+    const keyNames = keyColumns?.map(camel);
+    if (keyNames && !keyNames.every((k) => fields[k])) skip(table, 'a key column cannot be imported, so the table is left out');
+    else if (Object.keys(fields).length) model.entities[entity] = { ...(entities.get(table)?.idType === 'uuid' && !keyNames ? { id: /** @type {'uuid'} */ ('uuid') } : {}), ...(keyNames ? { key: keyNames.length === 1 ? keyNames[0] : keyNames } : {}), fields };
     else skip(table, 'it has no column the model can hold');
   }
 

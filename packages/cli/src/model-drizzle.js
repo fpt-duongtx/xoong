@@ -4,7 +4,7 @@
  * The model leads the schema and Drizzle owns the migrations: the person runs `drizzle-kit generate` and `drizzle-kit migrate`, which write
  * versioned SQL that keeps the rows of a database that already has data. This file only prints text; it imports nothing from Drizzle.
  */
-import { snake, tableName, validateModel, entityOrder, idKind, ModelError } from './model.js';
+import { snake, tableName, validateModel, entityOrder, idKind, keyOf, targetField, ModelError } from './model.js';
 
 /** @typedef {import('./model.js').Model} Model @typedef {import('./model.js').Field} Field */
 
@@ -42,13 +42,6 @@ export function generateDrizzle(model, { dialect = 'postgres', ts = true } = {})
     if (dialect === 'mysql') { if (kind === 'uuid') needsSql = true; return kind === 'uuid' ? `${use('char')}('id', { length: 36 }).primaryKey().default(sql\`(UUID())\`)` : `${use('int')}('id').primaryKey().autoincrement()`; }
     return kind === 'uuid' ? `${use('text')}('id').primaryKey().$defaultFn(() => crypto.randomUUID())` : `${use('integer')}('id').primaryKey({ autoIncrement: true })`;
   };
-  /** A column that holds the id of the given kind (a reference). @param {string} col @param {'integer'|'uuid'} kind */
-  const idType = (col, kind) => {
-    if (kind === 'integer') return `${use(dialect === 'mysql' ? 'int' : 'integer')}(${str(col)})`;
-    if (dialect === 'postgres') return `${use('uuid')}(${str(col)})`;
-    if (dialect === 'mysql') return `${use('char')}(${str(col)}, { length: 36 })`;
-    return `${use('text')}(${str(col)})`;
-  };
   /** @param {string} col @param {Field} f */
   const typeOf = (col, f) => {
     const c = str(col);
@@ -74,7 +67,8 @@ export function generateDrizzle(model, { dialect = 'postgres', ts = true } = {})
     const entity = model.entities[name];
     const table = tableName(name);
     const variable = camel(table);
-    const lines = [`  id: ${idColumn(idKind(entity))},`];
+    const key = keyOf(entity);
+    const lines = key ? [] : [`  id: ${idColumn(idKind(entity))},`];
     /** @type {string[]} */ const checks = [];
     for (const [fname, f] of Object.entries(entity.fields)) {
       const col = snake(fname);
@@ -85,11 +79,13 @@ export function generateDrizzle(model, { dialect = 'postgres', ts = true } = {})
         const targetVar = camel(tableName(target));
         if (ts && self) typeImports.add(core.any);
         const anyType = ts && self ? `(): ${core.any} => ` : '() => ';
-        line = `${idType(col, idKind(model.entities[target]))}${f.required ? '.notNull()' : ''}${f.unique ? '.unique()' : ''}.references(${anyType}${targetVar}.id, { onDelete: ${str(f.onDelete ?? 'restrict')} })`;
+        const targetKey = keyOf(model.entities[target]);
+        line = `${typeOf(col, /** @type {Field} */ (targetField(model, target)))}${f.required ? '.notNull()' : ''}${f.unique && !(key?.length === 1 && key[0] === fname) ? '.unique()' : ''}.references(${anyType}${targetVar}.${targetKey ? targetKey[0] : 'id'}, { onDelete: ${str(f.onDelete ?? 'restrict')} })`;
       } else {
         line = typeOf(col, f);
         if (f.required) line += '.notNull()';
-        if (f.unique) {
+        if (key?.includes(fname) && dialect === 'mysql' && f.type === 'string' && !f.maxLength && !f.enum) throw new ModelError(`${name}.${fname}: mysql cannot use a text with no length as a key`, 'Add "maxLength" to the field (for example 255) to use mysql; the other databases do not need it.');
+        if (f.unique && !(key?.length === 1 && key[0] === fname)) {
           if (dialect === 'mysql' && f.type === 'string' && !f.maxLength && !f.enum) throw new ModelError(`${name}.${fname}: mysql cannot keep a unique constraint on a text with no length`, 'Add "maxLength" to the field (for example 255) to use mysql; the other databases do not need it.');
           line += '.unique()';
         }
@@ -97,8 +93,11 @@ export function generateDrizzle(model, { dialect = 'postgres', ts = true } = {})
         else if (f.default !== undefined) line += `.default(${lit(f.default)})`;
         if (f.enum) { needsSql = true; use('check'); checks.push(`check(${str(`${table}_${col}_check`)}, sql\`\${t.${fname}} IN (${f.enum.map((v) => str(v)).join(', ')})\`)`); }
       }
+      if (key?.length === 1 && key[0] === fname) line += '.primaryKey()';
+      else if (key?.includes(fname) && !line.includes('.notNull()')) line += '.notNull()';
       lines.push(`  ${fname}: ${line},`);
     }
+    if (key && key.length > 1) { use('primaryKey'); checks.unshift(`primaryKey({ columns: [${key.map((k) => `t.${k}`).join(', ')}] })`); }
     const extra = checks.length ? `, (t) => [\n  ${checks.join(',\n  ')},\n]` : '';
     return `export const ${variable} = ${core.table}(${str(table)}, {\n${lines.join('\n')}\n}${extra});`;
   });

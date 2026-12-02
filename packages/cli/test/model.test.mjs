@@ -251,3 +251,68 @@ test('a plain uuid, the default now, and a json default: validation, SQL and the
   assert.deepEqual(api.components.schemas.Lead.properties.data.default, { a: [1] });
   assert.throws(() => generateSql(m, { dialect: { ...DIALECTS.postgres, now: undefined } }), /no definition for the default "now"/);
 });
+
+test('an entity with a key: validation, edits, SQL and the document', () => {
+  const base = { entities: {
+    Redirect: { key: 'oldSlug', fields: { oldSlug: { type: 'string', maxLength: 80 }, target: { type: 'string' } } },
+    Article: { id: 'uuid', fields: { title: { type: 'string', required: true } } },
+    ArticleTag: { key: ['articleId', 'tag'], fields: { articleId: { type: 'ref', to: 'Article', onDelete: 'cascade' }, tag: { type: 'string', maxLength: 20 } } },
+    Region: { key: 'userId', fields: { userId: { type: 'ref', to: 'Article' }, zone: { type: 'string' } } },
+    Visit: { fields: { redirect: { type: 'ref', to: 'Redirect', required: true } } },
+  } };
+  assert.deepEqual(validateModel(base), []);
+  const bad = (m) => validateModel(m).map((p) => `${p.where}: ${p.message}`);
+  const one = (e) => ({ entities: { Thing: e } });
+  assert.match(bad(one({ key: 'nope', fields: { a: { type: 'string' } } }))[0], /key "nope" is not a field/);
+  assert.match(bad(one({ key: 'a', id: 'uuid', fields: { a: { type: 'string' } } }))[0], /cannot both be set/);
+  assert.match(bad(one({ key: 'a', fields: { a: { type: 'boolean' } } }))[0], /a key is a string, integer, uuid or reference/);
+  assert.match(bad(one({ key: 'a', fields: { a: { type: 'string', default: 'x' } } }))[0], /a key has no default/);
+  assert.match(bad(one({ key: ['a', 'a'], fields: { a: { type: 'string' } } }))[0], /list of different field names/);
+  assert.match(bad({ entities: { ...base.entities, Ptr: { fields: { t: { type: 'ref', to: 'ArticleTag' } } } } })[0], /ArticleTag has a composite key/);
+
+  // SQL: no id column, a primary key line, references name the key column of the target, the length of a text key follows
+  const pg = generateSql(base, { dialect: 'postgres' });
+  assert.match(pg, /CREATE TABLE "redirects" \(\n  "old_slug" VARCHAR\(80\) NOT NULL,\n  "target" TEXT,\n  PRIMARY KEY \("old_slug"\)\n\);/);
+  assert.match(pg, /PRIMARY KEY \("article_id", "tag"\),\n  FOREIGN KEY \("article_id"\) REFERENCES "articles" \("id"\) ON DELETE CASCADE/);
+  assert.match(pg, /"redirect" VARCHAR\(80\) NOT NULL,\n  FOREIGN KEY \("redirect"\) REFERENCES "redirects" \("old_slug"\)/);
+  assert.match(pg, /"user_id" UUID NOT NULL,[\s\S]*PRIMARY KEY \("user_id"\)/);
+  assert.throws(() => generateSql({ entities: { R: { key: 'k', fields: { k: { type: 'string' } } } } }, { dialect: 'mysql' }), (e) => /mysql cannot use a text with no length as a key/.test(e.message));
+
+  // the document: the key names the record in the path, x-xoong-id says so, a key is given on create and does not change
+  const api = generateOpenApi(base);
+  assert.ok(api.paths['/redirects/{oldSlug}'] && api.paths['/article-tags/{articleId}/{tag}'] && api.paths['/regions/{userId}']);
+  assert.deepEqual(api.paths['/article-tags/{articleId}/{tag}'].parameters.map((p) => p.name), ['articleId', 'tag']);
+  assert.deepEqual(api.components.schemas.ArticleTag['x-xoong-id'], ['articleId', 'tag']);
+  assert.equal(api.components.schemas.Redirect['x-xoong-id'], 'oldSlug');
+  assert.equal(api.components.schemas.Redirect.properties.id, undefined);
+  assert.deepEqual(api.components.schemas.NewRedirect.required, ['oldSlug']);
+  assert.deepEqual(Object.keys(api.components.schemas.UpdateRedirect.properties), ['target']);
+  assert.deepEqual(api.components.schemas.Visit.properties.redirect, { type: 'string', maxLength: 80 });
+  assert.deepEqual(api.components.schemas.Region.properties.userId, { type: 'string', format: 'uuid' });
+
+  // edits: a key field cannot be removed, a rename follows, and the file keeps its shape
+  assert.throws(() => removeField(base, 'Redirect', 'oldSlug'), /part of the key/);
+  assert.equal(renameField(base, 'Redirect', 'oldSlug', 'slug').model.entities.Redirect.key, 'slug');
+  assert.deepEqual(renameField(base, 'ArticleTag', 'tag', 'label').model.entities.ArticleTag.key, ['articleId', 'label']);
+  assert.throws(() => removeEntity(base, 'Redirect'), /pointed at by Visit\.redirect/);
+  const added = addEntity(emptyModel(), 'Setting', { name: { type: 'string', maxLength: 40 }, value: { type: 'json' } }, 'integer', 'name');
+  assert.deepEqual(parseModel(formatModel(added.model)).entities.Setting.key, 'name');
+  assert.ok(formatModel(added.model).indexOf('"key"') < formatModel(added.model).indexOf('"fields"'));
+  assert.deepEqual(parseModel(formatModel(base)), base);
+});
+
+test('the command adds an entity with a key', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'xo-key-'));
+  const file = join(dir, 'model.json');
+  await writeFile(file, JSON.stringify(model()));
+  await run('node', [cli, 'model', 'add-entity', file, 'Setting', '--field', 'name:string', '--field', 'value:json', '--key', 'name']);
+  await run('node', [cli, 'model', 'add-entity', file, 'UserTag', '--field', 'userId:ref:User', '--field', 'tag:string', '--key', 'userId,tag']);
+  const m = JSON.parse(await readFile(file, 'utf8'));
+  assert.equal(m.entities.Setting.key, 'name');
+  assert.deepEqual(m.entities.UserTag.key, ['userId', 'tag']);
+  assert.equal(m.entities.Setting.id, undefined);
+  await assert.rejects(run('node', [cli, 'model', 'add-entity', file, 'Bad', '--field', 'a:string', '--key', 'b']), (e) => /key "b" is not a field/.test(e.stderr));
+  const out = await run('node', [cli, 'model', file, '--dialect', 'sqlite', '--out', join(dir, 'g')]);
+  assert.match(out.stdout, /entities ->/);
+  assert.match(await readFile(join(dir, 'g', 'schema.sqlite.sql'), 'utf8'), /PRIMARY KEY \("user_id", "tag"\)/);
+});

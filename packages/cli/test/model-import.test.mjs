@@ -110,12 +110,12 @@ test('reads a pg_dump: what it can, and a reason for everything it leaves out', 
       reviewerId: { type: 'ref', to: 'User', onDelete: 'set null' },
       body: { type: 'string' },
     } },
+    ArticleTag: { key: ['articleId', 'tag'], fields: { articleId: { type: 'integer' }, tag: { type: 'string' } } },
   } });
   const why = skippedOf(r).join('\n');
   assert.match(why, /users\.legacy: the type bytea is not in the model/);
   assert.match(why, /users\.tags: the type text\[\] is not in the model/);
   assert.match(why, /users\.group: left out because the model refuses it: .*reserved word/);
-  assert.match(why, /article_tags: a composite primary key \(article_id, tag\): a join table/);
   assert.match(why, /site_theme: the model makes the table name from the entity, and "SiteTheme" would be the table site_themes/);
   assert.match(why, /indexes: 1 index/);
   assert.equal(r.tables, 4);
@@ -178,9 +178,9 @@ test('the command writes the model, reports what it left out, and does not repla
   await writeFile(join(dir, 'schema.sql'), PG_DUMP);
   const out = join(dir, 'model.json');
   const first = await run('node', [cli, 'model', 'import', join(dir, 'schema.sql'), '--out', out]);
-  assert.match(first.stdout, /2 of 4 tables imported; not in the model:/);
+  assert.match(first.stdout, /3 of 4 tables imported; not in the model:/);
   assert.match(first.stdout, /next: xoong model/);
-  assert.deepEqual(Object.keys(JSON.parse(await readFile(out, 'utf8')).entities), ['User', 'Article']);
+  assert.deepEqual(Object.keys(JSON.parse(await readFile(out, 'utf8')).entities), ['User', 'Article', 'ArticleTag']);
   await assert.rejects(run('node', [cli, 'model', 'import', join(dir, 'schema.sql'), '--out', out]), (e) => /already exists/.test(e.stderr));
   await run('node', [cli, 'model', 'import', join(dir, 'schema.sql'), '--out', out, '--force']);
   await writeFile(join(dir, 'empty.sql'), 'SELECT 1;');
@@ -211,13 +211,46 @@ test.skipIf(!pgUp)('reads the pg_dump of a real PostgreSQL server (docker contai
       prefs: { type: 'json' }, active: { type: 'boolean', default: true, required: true }, born: { type: 'date' }, seenAt: { type: 'datetime' },
     } });
     assert.deepEqual(r.model.entities.Post, { fields: { title: { type: 'string', required: true }, authorId: { type: 'ref', to: 'User', onDelete: 'cascade', required: true }, score: { type: 'number' } } });
-    assert.equal(r.model.entities.PostTag, undefined);
+    assert.deepEqual(r.model.entities.PostTag, { key: ['postId', 'tag'], fields: { postId: { type: 'ref', to: 'Post' }, tag: { type: 'string' } } });
     const why = skippedOf(r).join('\n');
     assert.match(why, /posts\.tags: the type text\[\]/);
-    assert.match(why, /post_tags: a composite primary key/);
     assert.match(why, /indexes: 1 index/);
     // and what was imported can be made again: the SQL of the model runs on the same server
     const again = psql(['-d', db], `DROP SCHEMA public CASCADE; CREATE SCHEMA public;\n${generateSql(r.model, { dialect: 'postgres' })}`);
     assert.equal(again.status, 0, again.stderr);
   } finally { psql([], `DROP DATABASE ${db};`); }
+});
+
+test('a table with a natural key: one column that is not id, several columns, or a reference', () => {
+  const r = importSql(`
+    CREATE TABLE articles (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text NOT NULL);
+    CREATE TABLE article_slug_redirects (old_slug text PRIMARY KEY NOT NULL, article_id uuid NOT NULL REFERENCES articles(id), created_at timestamptz DEFAULT now() NOT NULL);
+    CREATE TABLE article_tags (article_id uuid NOT NULL REFERENCES articles(id) ON DELETE CASCADE, tag varchar(20) NOT NULL, PRIMARY KEY (article_id, tag));
+    CREATE TABLE user_regions (user_id uuid PRIMARY KEY REFERENCES articles(id), zone text);
+    CREATE TABLE visits (id serial PRIMARY KEY, via text NOT NULL REFERENCES article_slug_redirects(old_slug));
+    CREATE TABLE flags (enabled boolean PRIMARY KEY, note text);
+    CREATE TABLE no_key (x integer);
+  `);
+  assert.deepEqual(r.model.entities.ArticleSlugRedirect, { key: 'oldSlug', fields: {
+    oldSlug: { type: 'string' },
+    articleId: { type: 'ref', to: 'Article', required: true },
+    createdAt: { type: 'datetime', default: 'now', required: true },
+  } });
+  assert.deepEqual(r.model.entities.ArticleTag, { key: ['articleId', 'tag'], fields: { articleId: { type: 'ref', to: 'Article', onDelete: 'cascade' }, tag: { type: 'string', maxLength: 20 } } });
+  assert.deepEqual(r.model.entities.UserRegion, { key: 'userId', fields: { userId: { type: 'ref', to: 'Article' }, zone: { type: 'string' } } });
+  assert.deepEqual(r.model.entities.Visit.fields.via, { type: 'ref', to: 'ArticleSlugRedirect', required: true });
+  assert.equal(r.model.entities.Flag, undefined);
+  assert.match(skippedOf(r).join('\n'), /flags: the key column enabled has the type boolean/);
+  assert.match(skippedOf(r).join('\n'), /no_key: no primary key/);
+  assert.deepEqual(validateModel(r.model), []);
+});
+
+test('reads back the SQL of a model with keys, for every dialect', () => {
+  const m = { entities: {
+    Article: { id: 'uuid', fields: { title: { type: 'string', required: true } } },
+    Redirect: { key: 'oldSlug', fields: { oldSlug: { type: 'string', maxLength: 80 }, articleId: { type: 'ref', to: 'Article', required: true } } },
+    ArticleTag: { key: ['articleId', 'tag'], fields: { articleId: { type: 'ref', to: 'Article', onDelete: 'cascade' }, tag: { type: 'string', maxLength: 20 } } },
+    Visit: { fields: { via: { type: 'ref', to: 'Redirect', required: true } } },
+  } };
+  for (const dialect of ['postgres', 'mysql']) assert.deepEqual(importSql(generateSql(m, { dialect })).model, m, dialect);
 });

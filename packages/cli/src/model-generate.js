@@ -4,15 +4,15 @@
  * The document follows docs/backend-contract.md, so `xoong sync` and every screen work on it without hints, and the same
  * document is written whatever the database is. The SQL is the only part that depends on the dialect.
  */
-import { snake, tableName, pluralName, validateModel, entityOrder, idKind, ModelError } from './model.js';
+import { snake, tableName, pluralName, validateModel, entityOrder, keyOf, targetField, targetColumn, ModelError } from './model.js';
 
 /** @typedef {import('./model.js').Model} Model @typedef {import('./model.js').Field} Field */
 
 /** The path of an entity: `UserGroup` is `/user-groups`. */
 export const pathOf = (/** @type {string} */ entity) => `/${tableName(entity).replace(/_/g, '-')}`;
 
-/** The schema of an id: an integer, or a uuid string. */
-const idSchema = (/** @type {Model} */ model, /** @type {string} */ entity) => (idKind(model.entities[entity]) === 'uuid' ? { type: 'string', format: 'uuid' } : { type: 'integer' });
+/** The schema of the id of an entity, or of the field a reference to it holds: an integer, a uuid string, or its key field. */
+const idSchema = (/** @type {Model} */ model, /** @type {string} */ entity) => { const t = targetField(model, entity); return t ? schemaOf(t, model) : { type: 'string' }; };
 
 /** @param {Field} f @param {Model} [model] */
 function schemaOf(f, model) {
@@ -32,7 +32,8 @@ function schemaOf(f, model) {
 
 const ref = (/** @type {string} */ name) => ({ $ref: `#/components/schemas/${name}` });
 const json = (/** @type {any} */ schema) => ({ 'application/json': { schema } });
-const idParamOf = (/** @type {Model} */ model, /** @type {string} */ entity) => ({ name: 'id', in: 'path', required: true, schema: idSchema(model, entity) });
+/** The path parameters that name one record: `id`, or one per key field. */
+const idParamsOf = (/** @type {Model} */ model, /** @type {string} */ entity) => (keyOf(model.entities[entity]) ?? []).map((k) => ({ name: k, in: 'path', required: true, schema: schemaOf(model.entities[entity].fields[k], model) })).concat(keyOf(model.entities[entity]) ? [] : [{ name: 'id', in: 'path', required: true, schema: idSchema(model, entity) }]);
 const errors = { default: { $ref: '#/components/responses/Error' } };
 
 /**
@@ -50,11 +51,13 @@ export function generateOpenApi(model) {
     const base = pathOf(name);
     const fieldsOf = Object.entries(entity.fields);
     const props = Object.fromEntries(fieldsOf.map(([k, f]) => [k, schemaOf(f, model)]));
-    const required = fieldsOf.filter(([, f]) => f.required).map(([k]) => k);
-    const mustSend = fieldsOf.filter(([, f]) => f.required && f.default === undefined).map(([k]) => k); // a field with a default may be left out of a create
-    schemas[name] = { type: 'object', required: ['id', ...required], properties: { id: idSchema(model, name), ...props } };
+    const key = keyOf(entity);
+    const required = fieldsOf.filter(([k, f]) => f.required || key?.includes(k)).map(([k]) => k);
+    const mustSend = fieldsOf.filter(([k, f]) => (f.required && f.default === undefined) || key?.includes(k)).map(([k]) => k); // a field with a default may be left out of a create; a key is always given
+    const changeable = Object.fromEntries(Object.entries(props).filter(([k]) => !key?.includes(k))); // a key does not change
+    schemas[name] = { type: 'object', required: key ? required : ['id', ...required], properties: key ? props : { id: idSchema(model, name), ...props }, ...(key ? { 'x-xoong-id': key.length === 1 ? key[0] : key } : {}) };
     schemas[`New${name}`] = { type: 'object', ...(mustSend.length ? { required: mustSend } : {}), properties: props };
-    schemas[`Update${name}`] = { type: 'object', properties: props };
+    schemas[`Update${name}`] = { type: 'object', properties: changeable };
     schemas[`${name}Page`] = { type: 'object', required: ['items', 'total'], properties: { items: { type: 'array', items: ref(name) }, total: { type: 'integer' } } };
     const filters = fieldsOf.filter(([, f]) => f.enum || f.type === 'boolean' || f.type === 'ref').map(([k, f]) => ({ name: k, in: 'query', schema: schemaOf({ type: f.type, enum: f.enum, to: f.to }, model) }));
     paths[base] = {
@@ -74,8 +77,8 @@ export function generateOpenApi(model) {
         responses: { 201: { description: 'created', content: json(ref(name)) }, ...errors },
       },
     };
-    paths[`${base}/{id}`] = {
-      parameters: [idParamOf(model, name)],
+    paths[`${base}${(key ?? ['id']).map((k) => `/{${k}}`).join('')}`] = {
+      parameters: idParamsOf(model, name),
       get: { operationId: `get${name}`, responses: { 200: { description: 'ok', content: json(ref(name)) }, ...errors } },
       patch: {
         operationId: `update${name}`,
@@ -183,24 +186,29 @@ export function generateSql(model, { dialect = 'sqlite' } = {}) {
   const out = [`-- Made by xoong model (dialect: ${d.name}). Change the model, not this file.`];
   for (const name of entityOrder(model)) {
     const entity = model.entities[name];
-    const kind = idKind(entity);
-    const idDefinition = kind === 'uuid' ? d.uuid : d.id;
-    if (!idDefinition) throw new ModelError(`${name} has a uuid id and the dialect ${d.name} has no definition for it`, 'Add a "uuid" definition to the dialect object, or use an integer id.');
-    const lines = [`  ${d.quote('id')} ${idDefinition}`];
-    /** @type {string[]} */ const keys = [];
+    const key = keyOf(entity);
+    /** @type {string[]} */ const lines = [];
+    if (!key) {
+      const idDefinition = entity.id === 'uuid' ? d.uuid : d.id;
+      if (!idDefinition) throw new ModelError(`${name} has a uuid id and the dialect ${d.name} has no definition for it`, 'Add a "uuid" definition to the dialect object, or use an integer id.');
+      lines.push(`  ${d.quote('id')} ${idDefinition}`);
+    }
+    /** @type {string[]} */ const keys = key ? [`  PRIMARY KEY (${key.map((k) => d.quote(snake(k))).join(', ')})`] : [];
     for (const [fname, f] of Object.entries(entity.fields)) {
       const col = snake(fname);
-      const target = f.type === 'ref' && f.to ? model.entities[f.to] : undefined;
-      const parts = [d.quote(col), d.type(target ? /** @type {Field} */ ({ type: idKind(target) === 'uuid' ? 'uuid' : 'integer' }) : f)];
-      if (f.required) parts.push('NOT NULL');
-      if (f.unique) {
+      const isKey = !!key?.includes(fname);
+      const target = f.type === 'ref' && f.to ? targetField(model, f.to) : undefined;
+      if (isKey && f.type === 'string' && !f.maxLength && !f.enum && d.indexUnbounded === false) throw new ModelError(`${name}.${fname}: ${d.name} cannot use a text with no length as a key`, `Add "maxLength" to the field (for example 255) to use ${d.name}; the other databases do not need it.`);
+      const parts = [d.quote(col), d.type(target ?? f)];
+      if (f.required || isKey) parts.push('NOT NULL');
+      if (f.unique && !(isKey && key?.length === 1)) {
         if (d.indexUnbounded === false && f.type === 'string' && !f.maxLength && !f.enum) throw new ModelError(`${name}.${fname}: ${d.name} cannot keep a unique constraint on a text with no length`, `Add "maxLength" to the field (for example 255) to use ${d.name}; the other databases do not need it.`);
         parts.push('UNIQUE');
       }
       if (f.default !== undefined) parts.push(`DEFAULT ${defaultSql(d, f, `${name}.${fname}`)}`);
       parts.push(...d.checks(col, f));
       lines.push(`  ${parts.join(' ')}`);
-      if (target && f.to) keys.push(`  FOREIGN KEY (${d.quote(col)}) REFERENCES ${d.quote(tableName(f.to))} (${d.quote('id')}) ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}`);
+      if (f.type === 'ref' && f.to) keys.push(`  FOREIGN KEY (${d.quote(col)}) REFERENCES ${d.quote(tableName(f.to))} (${d.quote(targetColumn(model, f.to))}) ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}`);
     }
     out.push('', `CREATE TABLE ${d.quote(tableName(name))} (\n${[...lines, ...keys].join(',\n')}\n);`);
   }
