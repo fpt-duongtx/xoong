@@ -18,14 +18,15 @@ const idSchema = (/** @type {Model} */ model, /** @type {string} */ entity) => (
 function schemaOf(f, model) {
   /** @type {Record<string, any>} */ const s = {};
   if (f.type === 'ref' && model && f.to) return idSchema(model, f.to);
-  if (f.type === 'json') return { description: 'any JSON value' };
+  if (f.type === 'json') return { description: 'any JSON value', ...(f.default !== undefined ? { default: f.default } : {}) };
+  if (f.type === 'uuid') return { type: 'string', format: 'uuid' };
   if (f.type === 'date') Object.assign(s, { type: 'string', format: 'date' });
   else if (f.type === 'datetime') Object.assign(s, { type: 'string', format: 'date-time' });
   else s.type = f.type;
   if (f.format) s.format = f.format;
   if (f.maxLength !== undefined) s.maxLength = f.maxLength;
   if (f.enum) s.enum = [...f.enum];
-  if (f.default !== undefined) s.default = f.default;
+  if (f.default !== undefined && f.default !== 'now') s.default = f.default;
   return s;
 }
 
@@ -50,8 +51,9 @@ export function generateOpenApi(model) {
     const fieldsOf = Object.entries(entity.fields);
     const props = Object.fromEntries(fieldsOf.map(([k, f]) => [k, schemaOf(f, model)]));
     const required = fieldsOf.filter(([, f]) => f.required).map(([k]) => k);
+    const mustSend = fieldsOf.filter(([, f]) => f.required && f.default === undefined).map(([k]) => k); // a field with a default may be left out of a create
     schemas[name] = { type: 'object', required: ['id', ...required], properties: { id: idSchema(model, name), ...props } };
-    schemas[`New${name}`] = { type: 'object', ...(required.length ? { required } : {}), properties: props };
+    schemas[`New${name}`] = { type: 'object', ...(mustSend.length ? { required: mustSend } : {}), properties: props };
     schemas[`Update${name}`] = { type: 'object', properties: props };
     schemas[`${name}Page`] = { type: 'object', required: ['items', 'total'], properties: { items: { type: 'array', items: ref(name) }, total: { type: 'integer' } } };
     const filters = fieldsOf.filter(([, f]) => f.enum || f.type === 'boolean' || f.type === 'ref').map(([k, f]) => ({ name: k, in: 'query', schema: schemaOf({ type: f.type, enum: f.enum, to: f.to }, model) }));
@@ -106,6 +108,9 @@ export function generateOpenApi(model) {
  * @property {(f: Field) => string} type                the column type of a field
  * @property {(column: string, f: Field) => string[]} checks  extra CHECK constraints for the column (the enum, the length, a boolean)
  * @property {(value: string|number|boolean) => string} literal  a default value
+ * @property {(type: 'date'|'datetime') => string} [now]   the default "now" of a date or a datetime; a dialect without it refuses that default
+ * @property {(jsonText: string) => string} [json]       a default of a json field, from the text of the JSON value
+ * @property {boolean} [indexUnbounded]                   false when a unique constraint on a text with no length is refused by the database (MySQL)
  */
 
 const sqlString = (/** @type {string} */ s) => `'${s.replace(/'/g, "''")}'`;
@@ -124,6 +129,8 @@ export const DIALECTS = {
       return [...enumCheck(this, col, f), ...(f.maxLength ? [`CHECK (length(${q}) <= ${f.maxLength})`] : []), ...(f.type === 'boolean' ? [`CHECK (${q} IN (0, 1))`] : []), ...(f.type === 'json' ? [`CHECK (json_valid(${q}))`] : [])];
     },
     literal: (v) => (typeof v === 'string' ? sqlString(v) : typeof v === 'boolean' ? (v ? '1' : '0') : String(v)),
+    now: (t) => (t === 'date' ? "(date('now'))" : "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"),
+    json: (text) => sqlString(text),
   },
   postgres: {
     name: 'postgres',
@@ -133,6 +140,8 @@ export const DIALECTS = {
     type: (f) => ({ string: f.maxLength ? `VARCHAR(${f.maxLength})` : 'TEXT', integer: 'INTEGER', number: 'DOUBLE PRECISION', boolean: 'BOOLEAN', date: 'DATE', datetime: 'TIMESTAMPTZ', json: 'JSONB', uuid: 'UUID' })[f.type],
     checks(col, f) { return enumCheck(this, col, f); },
     literal: (v) => (typeof v === 'string' ? sqlString(v) : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v)),
+    now: (t) => (t === 'date' ? 'CURRENT_DATE' : 'now()'),
+    json: (text) => `${sqlString(text)}::jsonb`,
   },
   mysql: {
     name: 'mysql',
@@ -142,8 +151,24 @@ export const DIALECTS = {
     type: (f) => ({ string: f.maxLength ? `VARCHAR(${f.maxLength})` : f.enum ? `VARCHAR(${Math.max(...f.enum.map((v) => v.length), 1)})` : 'TEXT', integer: 'INT', number: 'DOUBLE', boolean: 'BOOLEAN', date: 'DATE', datetime: 'DATETIME', json: 'JSON', uuid: 'CHAR(36)' })[f.type],
     checks(col, f) { return enumCheck(this, col, f); }, // MySQL enforces CHECK from 8.0.16
     literal: (v) => (typeof v === 'string' ? sqlString(v) : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v)),
+    now: (t) => (t === 'date' ? '(CURDATE())' : 'CURRENT_TIMESTAMP'),
+    json: (text) => `(${sqlString(text)})`,
+    indexUnbounded: false,
   },
 };
+
+/** The SQL of a default: a plain value, "now" for a date or datetime, or a JSON value. */
+export function defaultSql(/** @type {Dialect} */ d, /** @type {Field} */ f, /** @type {string} */ where) {
+  if (f.type === 'date' || f.type === 'datetime') {
+    if (!d.now) throw new ModelError(`${where}: the dialect ${d.name} has no definition for the default "now"`, 'Add a "now" function to the dialect object, or remove the default.');
+    return d.now(f.type);
+  }
+  if (f.type === 'json') {
+    if (!d.json) throw new ModelError(`${where}: the dialect ${d.name} has no definition for the default of a json field`, 'Add a "json" function to the dialect object, or remove the default.');
+    return d.json(JSON.stringify(f.default));
+  }
+  return d.literal(f.default);
+}
 
 /**
  * The `CREATE TABLE` statements of a model for one database.
@@ -168,8 +193,11 @@ export function generateSql(model, { dialect = 'sqlite' } = {}) {
       const target = f.type === 'ref' && f.to ? model.entities[f.to] : undefined;
       const parts = [d.quote(col), d.type(target ? /** @type {Field} */ ({ type: idKind(target) === 'uuid' ? 'uuid' : 'integer' }) : f)];
       if (f.required) parts.push('NOT NULL');
-      if (f.unique) parts.push('UNIQUE');
-      if (f.default !== undefined) parts.push(`DEFAULT ${d.literal(f.default)}`);
+      if (f.unique) {
+        if (d.indexUnbounded === false && f.type === 'string' && !f.maxLength && !f.enum) throw new ModelError(`${name}.${fname}: ${d.name} cannot keep a unique constraint on a text with no length`, `Add "maxLength" to the field (for example 255) to use ${d.name}; the other databases do not need it.`);
+        parts.push('UNIQUE');
+      }
+      if (f.default !== undefined) parts.push(`DEFAULT ${defaultSql(d, f, `${name}.${fname}`)}`);
       parts.push(...d.checks(col, f));
       lines.push(`  ${parts.join(' ')}`);
       if (target && f.to) keys.push(`  FOREIGN KEY (${d.quote(col)}) REFERENCES ${d.quote(tableName(f.to))} (${d.quote('id')}) ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}`);

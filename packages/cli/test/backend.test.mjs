@@ -242,3 +242,25 @@ test('a new reference column is added to an existing database; a required one is
     await b.close();
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('a plain uuid field, a default of now, and a json default', async () => {
+  const model = { entities: { Lead: { fields: {
+    note: { type: 'string' },
+    externalId: { type: 'uuid' },
+    createdAt: { type: 'datetime', required: true, default: 'now' },
+    day: { type: 'date', default: 'now' },
+    settings: { type: 'json', required: true, default: { theme: 'light' } },
+  } } } };
+  const b = await startBackend(model, { port: 0, db: ':memory:' });
+  try {
+    const made = await call(b, 'POST', '/leads', { note: 'a' });
+    assert.equal(made.status, 201);
+    assert.match(made.json.createdAt, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z$/);
+    assert.match(made.json.day, /^\d{4}-\d\d-\d\d$/);
+    assert.deepEqual(made.json.settings, { theme: 'light' });
+    assert.equal(made.json.externalId, null);
+    assert.equal((await call(b, 'POST', '/leads', { externalId: '11111111-1111-4111-8111-111111111111' })).status, 201);
+    assert.equal((await call(b, 'POST', '/leads', { externalId: 'nope' })).json.error.fields.externalId, 'must be a uuid');
+    assert.equal((await call(b, 'PATCH', `/leads/${made.json.id}`, { settings: { theme: 'dark' } })).json.settings.theme, 'dark');
+  } finally { await b.close(); }
+});

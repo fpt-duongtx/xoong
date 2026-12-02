@@ -49,6 +49,7 @@ function problemWith(/** @type {Field} */ f, /** @type {any} */ v, /** @type {'i
       if (f.format === 'uri') { try { new URL(v); } catch { return 'must be a URL'; } }
       return '';
     case 'json': return '';
+    case 'uuid': return typeof v === 'string' && UUID.test(v) ? '' : 'must be a uuid';
     case 'ref': return refKind === 'uuid' ? (typeof v === 'string' && UUID.test(v) ? '' : 'must be the uuid of a record') : (Number.isInteger(v) && v > 0 ? '' : 'must be the id of a record (a whole number)');
     case 'integer': return Number.isInteger(v) ? '' : 'must be a whole number';
     case 'number': return typeof v === 'number' && Number.isFinite(v) ? '' : 'must be a number';
@@ -289,7 +290,7 @@ export async function openDatabase(model, file) {
       // SQLite adds a column in place unless it is unique, or required with no default.
       const f = entity.fields[key];
       const definition = new RegExp(`^  ("${column}" .*?),?$`, 'm').exec(sql.slice(sql.indexOf(`CREATE TABLE "${table}"`)))?.[1];
-      if (!definition || f.unique || (f.required && f.default === undefined)) { stuck.push(column); continue; }
+      if (!definition || f.unique || f.default === 'now' || (f.required && f.default === undefined)) { stuck.push(column); continue; }
       const target = f.type === 'ref' && f.to ? ` REFERENCES "${tableName(f.to)}" ("id") ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}` : '';
       db.exec(`ALTER TABLE "${table}" ADD COLUMN ${definition}${target}`);
     }
@@ -298,7 +299,7 @@ export async function openDatabase(model, file) {
     const blocking = columns.filter((/** @type {any} */ c) => !known.has(c.name) && c.notnull && c.dflt_value === null).map((/** @type {any} */ c) => c.name);
     if (stuck.length || blocking.length) {
       db.close();
-      const what = stuck.length ? `has no column ${stuck.join(', ')} and SQLite cannot add it to a table (it is unique, or required with no default)` : `still has the required column ${blocking.join(', ')} that the model no longer has`;
+      const what = stuck.length ? `has no column ${stuck.join(', ')} and SQLite cannot add it to a table (it is unique, defaults to "now", or is required with no default)` : `still has the required column ${blocking.join(', ')} that the model no longer has`;
       throw new ModelError(`${file}: table ${table} ${what}`, 'The development backend adds simple new columns by itself and does not migrate the rest. Start with --reset to make the database again (its data is lost).');
     }
   }

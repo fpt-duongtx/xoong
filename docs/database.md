@@ -56,7 +56,7 @@ npx xoong model model.json --dialect postgres                    # the OpenAPI d
 npx xoong sync generated/openapi.json                            # the screens can use it now
 ```
 
-`model import` never connects to the database. Read its list of what the model cannot say: **indexes, join tables with a composite key, arrays and other types, expression defaults (`now()`), other checks, and tables whose name is not the plural of an entity**. They stay in your database as they are; they are not in the model. If you also want Drizzle for the migrations, run `npx drizzle-kit pull` first: it writes the schema of the live database, and `drizzle-kit` takes over from there. Then `xoong add drizzle` for the files, **but keep your own `schema.ts` as the schema of drizzle-kit** (edit `drizzle.config.ts`) when it holds what the model cannot say; the generated one would drop it.
+`model import` never connects to the database. Read its list of what the model cannot say: **indexes, tables whose primary key is not a single `id` column (a join table, a table keyed by a slug), unique constraints on several columns, arrays and other types, expression defaults other than `now()`, other checks, and tables whose name is not the plural of an entity**. On the schema of a real project on Neon (23 tables, uuid keys, jsonb, 13 foreign keys) it imported 16 tables and 141 fields, and the OpenAPI document and SQL made from that model passed `xoong doctor` (80 operations, 0 errors) and created the 16 tables on PostgreSQL 17. They stay in your database as they are; they are not in the model. If you also want Drizzle for the migrations, run `npx drizzle-kit pull` first: it writes the schema of the live database, and `drizzle-kit` takes over from there. Then `xoong add drizzle` for the files, **but keep your own `schema.ts` as the schema of drizzle-kit** (edit `drizzle.config.ts`) when it holds what the model cannot say; the generated one would drop it.
 
 You can also leave xoong out of the database entirely: your backend and your migrations stay as they are, `xoong check-backend` tests the API, and the model is only a description of the part the screens use.
 
@@ -76,6 +76,7 @@ Another database or client is an object of the shape of `DRIZZLE` in `@xoong/cli
 ## What was run, and what was not
 
 * The schema Drizzle reads from the model was run with `drizzle-kit generate` for the three dialects, and **applied** on PostgreSQL 17 (with `drizzle-kit migrate`, and a later field added to a table that had rows), and on MySQL 8.4 and SQLite (the SQL it wrote). The files `xoong add drizzle` writes were run for PostgreSQL with `pg` and the compose file, end to end, on a machine with docker.
+* A model imported from the SQL of a real Neon project (see above) was turned into SQL and run on PostgreSQL 17; the SQL was not run on Neon itself.
 * **Not run:** the `neon`, `postgres-js`, `mysql2`, `better-sqlite3` and `libsql` clients and a real Neon project, and a database with the data of a real project. They are written from the documentation of each driver. Check them in your project and tell us.
 * The tests of the repository that need docker (containers `xoong-pg` and `xoong-mysql`) run on the maintainer's machine, not in CI.
 
