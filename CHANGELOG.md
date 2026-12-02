@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows semantic versioning; it stays `0.x` until at least three real
 projects run xoong in production. The `@xoong/*` packages are published to npm under the tag `next`; the repository is public and each version is also a GitHub prerelease.
 
-## Unreleased
+## 0.0.64 (a data model, a development backend, and Drizzle: the start of a backend for xoong)
 
 * Added (cli, docs): **`xoong check-backend <url>`** asks a running backend whether it follows the new **backend contract** (`docs/backend-contract.md`): the list shape (`items`, `total`), the id of every row, `limit` and `sort`, a JSON `404`, and with `--stream` the content type and first event of the live endpoint. It sends only GET requests and never writes. Codes `XB01`-`XB34`.
 
