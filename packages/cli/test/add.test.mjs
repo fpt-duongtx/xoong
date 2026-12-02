@@ -180,3 +180,16 @@ test('the Drizzle schema of entities with a key', () => {
   assert.match(generateDrizzle(m, { dialect: 'sqlite' }), /primaryKey\(\{ columns: \[t\.articleId, t\.tag\] \}\)/);
   assert.throws(() => generateDrizzle({ entities: { R: { key: 'k', fields: { k: { type: 'string' } } } } }, { dialect: 'mysql' }), /mysql cannot use a text with no length as a key/);
 });
+
+test('the Drizzle schema with a table name, a unique constraint on several fields and an integer enum', () => {
+  const m = { entities: {
+    SiteTheme: { table: 'site_theme', fields: { palette: { type: 'json', required: true, default: {} } } },
+    Redirect: { unique: [['fromPath', 'host']], fields: { fromPath: { type: 'string', maxLength: 200 }, host: { type: 'string', maxLength: 80 }, statusCode: { type: 'integer', required: true, enum: [301, 302, 308], default: 301 }, themeId: { type: 'ref', to: 'SiteTheme' } } },
+  } };
+  const pg = generateDrizzle(m, { dialect: 'postgres' });
+  assert.match(pg, /export const siteTheme = pgTable\('site_theme', \{/);
+  assert.match(pg, /themeId: integer\('theme_id'\)\.references\(\(\) => siteTheme\.id/);
+  assert.match(pg, /unique\('redirects_from_path_host_unique'\)\.on\(t\.fromPath, t\.host\)/);
+  assert.match(pg, /check\('redirects_status_code_check', sql`\$\{t\.statusCode\} IN \(301, 302, 308\)`\)/);
+  assert.match(pg, /import \{ .*\bunique\b.* \} from 'drizzle-orm\/pg-core'/);
+});

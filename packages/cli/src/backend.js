@@ -13,7 +13,7 @@ import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { snake, tableName, validateModel, idKind, keyOf, targetField, targetColumn, ModelError } from './model.js';
+import { snake, tableOf, validateModel, idKind, keyOf, targetField, targetColumn, ModelError } from './model.js';
 import { generateSql, pathOf } from './model-generate.js';
 
 /** @typedef {import('./model.js').Model} Model @typedef {import('./model.js').Field} Field */
@@ -51,7 +51,9 @@ function problemWith(/** @type {Field} */ f, /** @type {any} */ v, /** @type {Fi
     case 'json': return '';
     case 'uuid': return typeof v === 'string' && UUID.test(v) ? '' : 'must be a uuid';
     case 'ref': return target.type === 'uuid' ? (typeof v === 'string' && UUID.test(v) ? '' : 'must be the uuid of a record') : target.type === 'integer' ? (Number.isInteger(v) && v > 0 ? '' : 'must be the id of a record (a whole number)') : problemWith(target, v);
-    case 'integer': return Number.isInteger(v) ? '' : 'must be a whole number';
+    case 'integer':
+      if (!Number.isInteger(v)) return 'must be a whole number';
+      return f.enum && !f.enum.includes(v) ? `must be one of ${f.enum.join(', ')}` : '';
     case 'number': return typeof v === 'number' && Number.isFinite(v) ? '' : 'must be a number';
     case 'boolean': return typeof v === 'boolean' ? '' : 'must be true or false';
     case 'date': return typeof v === 'string' && DATE.test(v) && !Number.isNaN(Date.parse(v)) ? '' : 'must be a date as YYYY-MM-DD';
@@ -75,7 +77,7 @@ export function createBackendHandler(model, db) {
   const problems = validateModel(model);
   if (problems.length) throw new ModelError(`${problems[0].where}: ${problems[0].message}`, problems[0].fix);
   const entities = Object.entries(model.entities).map(([name, entity]) => ({
-    name, path: pathOf(name), table: tableName(name), kind: idKind(entity), keyed: keyOf(entity),
+    name, path: pathOf(name, model), table: tableOf(model, name), kind: idKind(entity), keyed: keyOf(entity),
     fields: Object.entries(entity.fields).map(([key, field]) => ({ key, column: snake(key), field })),
   })).map((e) => ({
     ...e,
@@ -175,8 +177,9 @@ export function createBackendHandler(model, db) {
         if (value === undefined) throw new HttpError(400, 'bad_request', `${key} must be the id of a ${field.to}.`);
         args.push(value);
       } else {
-        if (!field.enum?.includes(raw)) throw new HttpError(400, 'bad_request', `${key} must be one of ${field.enum?.join(', ')}.`);
-        args.push(raw);
+        const value = field.type === 'integer' ? Number(raw) : raw;
+        if (!field.enum?.includes(/** @type {never} */ (value))) throw new HttpError(400, 'bad_request', `${key} must be one of ${field.enum?.join(', ')}.`);
+        args.push(value);
       }
       where.push(`${q(column)} = ?`);
     }
@@ -302,7 +305,7 @@ export async function openDatabase(model, file) {
   db.exec(generateSql(model, { dialect: 'sqlite' }).replace(/CREATE TABLE /g, 'CREATE TABLE IF NOT EXISTS '));
   const sql = generateSql(model, { dialect: 'sqlite' });
   for (const [name, entity] of Object.entries(model.entities)) {
-    const table = tableName(name);
+    const table = tableOf(model, name);
     const columns = db.prepare(`PRAGMA table_info("${table}")`).all();
     const have = new Set(columns.map((/** @type {any} */ c) => c.name));
     /** @type {string[]} */ const stuck = [];
@@ -313,7 +316,7 @@ export async function openDatabase(model, file) {
       const f = entity.fields[key];
       const definition = new RegExp(`^  ("${column}" .*?),?$`, 'm').exec(sql.slice(sql.indexOf(`CREATE TABLE "${table}"`)))?.[1];
       if (!definition || f.unique || f.default === 'now' || (f.required && f.default === undefined)) { stuck.push(column); continue; }
-      const target = f.type === 'ref' && f.to ? ` REFERENCES "${tableName(f.to)}" ("id") ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}` : '';
+      const target = f.type === 'ref' && f.to ? ` REFERENCES "${tableOf(model, f.to)}" ("id") ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}` : '';
       db.exec(`ALTER TABLE "${table}" ADD COLUMN ${definition}${target}`);
     }
     // A column the model no longer has is left alone, unless it would now refuse every insert.

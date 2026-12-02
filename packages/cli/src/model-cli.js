@@ -37,7 +37,7 @@ export function editFromArgs(sub, args, a) {
         return [n, t === 'ref' ? { type: 'ref', ...(to ? { to } : {}) } : t];
       }));
       if (!Object.keys(fields).length) throw new ModelError('add-entity needs at least one --field', 'Write --field name:string.');
-      return { action: 'add_entity', input: { entity: args[0], fields, ...(a.value('--id') ? { id: a.value('--id') } : {}), ...(a.value('--key') ? { key: (() => { const parts = /** @type {string} */ (a.value('--key')).split(',').map((k) => k.trim()); return parts.length === 1 ? parts[0] : parts; })() } : {}) } };
+      return { action: 'add_entity', input: { entity: args[0], fields, ...(a.value('--id') ? { id: a.value('--id') } : {}), ...(a.value('--table') ? { table: a.value('--table') } : {}), ...(a.all('--unique').length ? { unique: a.all('--unique').map((l) => l.split(',').map((k) => k.trim())) } : {}), ...(a.value('--key') ? { key: (() => { const parts = /** @type {string} */ (a.value('--key')).split(',').map((k) => k.trim()); return parts.length === 1 ? parts[0] : parts; })() } : {}) } };
     }
     case 'rename-entity': return { action: 'rename_entity', input: { entity: args[0], to: args[1] } };
     case 'remove-entity': return { action: 'remove_entity', input: { entity: args[0] } };

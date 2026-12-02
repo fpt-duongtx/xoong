@@ -316,3 +316,58 @@ test('the command adds an entity with a key', async () => {
   assert.match(out.stdout, /entities ->/);
   assert.match(await readFile(join(dir, 'g', 'schema.sqlite.sql'), 'utf8'), /PRIMARY KEY \("user_id", "tag"\)/);
 });
+
+test('an integer enum, a unique constraint on several fields, and a table name of its own', () => {
+  const m = { entities: {
+    Redirect: { unique: [['fromPath', 'host']], fields: { fromPath: { type: 'string', maxLength: 200 }, host: { type: 'string', maxLength: 80 }, statusCode: { type: 'integer', required: true, enum: [301, 302, 308], default: 301 } } },
+    SiteTheme: { table: 'site_theme', fields: { palette: { type: 'json', required: true, default: {} } } },
+    Visit: { fields: { themeId: { type: 'ref', to: 'SiteTheme' } } },
+  } };
+  assert.deepEqual(validateModel(m), []);
+  const bad = (e) => validateModel({ entities: { Thing: { fields: { a: { type: 'string' }, b: { type: 'string' }, j: { type: 'json' }, n: { type: 'integer' } }, ...e } } }).map((p) => p.message);
+  assert.match(bad({ unique: [['a']] })[0], /lists of two or more different field names/);
+  assert.match(bad({ unique: [['a', 'nope']] })[0], /"nope", which is not a field/);
+  assert.match(bad({ unique: [['a', 'j']] })[0], /json field cannot be part of a unique/);
+  assert.match(bad({ unique: [['a', 'b'], ['b', 'a']] })[0], /twice/);
+  assert.match(bad({ table: 'Site-Theme' })[0], /"table" is a name in lower case/);
+  assert.match(validateModel({ entities: { A: { table: 'bs', fields: { x: { type: 'string' } } }, B: { fields: { x: { type: 'string' } } } } })[0].message, /both the table "bs"/);
+  assert.match(bad({ key: ['a', 'b'], unique: [['b', 'a']] })[0], /is the key already/);
+  assert.match(validateModel({ entities: { T: { fields: { n: { type: 'integer', enum: [1, 'x'] } } } } })[0].message, /"enum" is for strings or integers/);
+  assert.match(validateModel({ entities: { T: { fields: { n: { type: 'integer', enum: [1, 2], default: 3 } } } } })[0].message, /not one of the enum values/);
+
+  const pg = generateSql(m, { dialect: 'postgres' });
+  assert.match(pg, /"status_code" INTEGER NOT NULL DEFAULT 301 CHECK \("status_code" IN \(301, 302, 308\)\)/);
+  assert.match(pg, /UNIQUE \("from_path", "host"\)/);
+  assert.match(pg, /CREATE TABLE "site_theme" \(/);
+  assert.match(pg, /REFERENCES "site_theme" \("id"\)/);
+  assert.throws(() => generateSql({ entities: { T: { unique: [['a', 'b']], fields: { a: { type: 'string' }, b: { type: 'string', maxLength: 5 } } } } }, { dialect: 'mysql' }), /mysql cannot keep a unique constraint/);
+  const api = generateOpenApi(m);
+  assert.deepEqual(api.components.schemas.Redirect.properties.statusCode, { type: 'integer', enum: [301, 302, 308], default: 301 });
+  assert.ok(api.paths['/site-theme'] && api.paths['/site-theme/{id}'], 'the path follows the table name');
+  assert.equal(api.paths['/site-theme'].get.operationId, 'listSiteThemes');
+
+  // edits: a field of a constraint stays, a rename follows, a table name stays when the entity is renamed
+  assert.throws(() => removeField(m, 'Redirect', 'host'), /part of a unique constraint/);
+  assert.deepEqual(renameField(m, 'Redirect', 'host', 'site').model.entities.Redirect.unique, [['fromPath', 'site']]);
+  const renamed = renameEntity(m, 'SiteTheme', 'Theme');
+  assert.equal(renamed.model.entities.Theme.table, 'site_theme');
+  assert.match(renamed.touches.join('\n'), /table site_theme keeps its name/);
+  assert.deepEqual(parseModel(formatModel(m)), m);
+  const out = JSON.parse(formatModel(m));
+  assert.deepEqual(Object.keys(out.entities.Redirect), ['unique', 'fields']);
+  assert.deepEqual(Object.keys(out.entities.SiteTheme), ['table', 'fields']);
+});
+
+test('the command adds an entity with a unique constraint and a table name', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'xo-uniq-'));
+  const file = join(dir, 'model.json');
+  await writeFile(file, JSON.stringify(model()));
+  await run('node', [cli, 'model', 'add-entity', file, 'Redirect', '--field', 'fromPath:string', '--field', 'host:string', '--unique', 'fromPath,host', '--table', 'link_redirect']);
+  const m = JSON.parse(await readFile(file, 'utf8'));
+  assert.deepEqual(m.entities.Redirect.unique, [['fromPath', 'host']]);
+  assert.equal(m.entities.Redirect.table, 'link_redirect');
+  await run('node', [cli, 'model', 'change-field', file, 'User.age', '--set', 'enum=[1,2]']).catch(() => {});
+  const out = await run('node', [cli, 'model', file, '--dialect', 'postgres', '--out', join(dir, 'g')]);
+  assert.match(await readFile(join(dir, 'g', 'schema.postgres.sql'), 'utf8'), /CREATE TABLE "link_redirect"[\s\S]*UNIQUE \("from_path", "host"\)/);
+  assert.ok(out.stdout);
+});

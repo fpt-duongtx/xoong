@@ -111,12 +111,12 @@ test('reads a pg_dump: what it can, and a reason for everything it leaves out', 
       body: { type: 'string' },
     } },
     ArticleTag: { key: ['articleId', 'tag'], fields: { articleId: { type: 'integer' }, tag: { type: 'string' } } },
+    SiteTheme: { table: 'site_theme', fields: { color: { type: 'string' } } },
   } });
   const why = skippedOf(r).join('\n');
   assert.match(why, /users\.legacy: the type bytea is not in the model/);
   assert.match(why, /users\.tags: the type text\[\] is not in the model/);
   assert.match(why, /users\.group: left out because the model refuses it: .*reserved word/);
-  assert.match(why, /site_theme: the model makes the table name from the entity, and "SiteTheme" would be the table site_themes/);
   assert.match(why, /indexes: 1 index/);
   assert.equal(r.tables, 4);
 });
@@ -178,9 +178,9 @@ test('the command writes the model, reports what it left out, and does not repla
   await writeFile(join(dir, 'schema.sql'), PG_DUMP);
   const out = join(dir, 'model.json');
   const first = await run('node', [cli, 'model', 'import', join(dir, 'schema.sql'), '--out', out]);
-  assert.match(first.stdout, /3 of 4 tables imported; not in the model:/);
+  assert.match(first.stdout, /4 of 4 tables imported; not in the model:/);
   assert.match(first.stdout, /next: xoong model/);
-  assert.deepEqual(Object.keys(JSON.parse(await readFile(out, 'utf8')).entities), ['User', 'Article', 'ArticleTag']);
+  assert.deepEqual(Object.keys(JSON.parse(await readFile(out, 'utf8')).entities), ['User', 'Article', 'ArticleTag', 'SiteTheme']);
   await assert.rejects(run('node', [cli, 'model', 'import', join(dir, 'schema.sql'), '--out', out]), (e) => /already exists/.test(e.stderr));
   await run('node', [cli, 'model', 'import', join(dir, 'schema.sql'), '--out', out, '--force']);
   await writeFile(join(dir, 'empty.sql'), 'SELECT 1;');
@@ -251,6 +251,29 @@ test('reads back the SQL of a model with keys, for every dialect', () => {
     Redirect: { key: 'oldSlug', fields: { oldSlug: { type: 'string', maxLength: 80 }, articleId: { type: 'ref', to: 'Article', required: true } } },
     ArticleTag: { key: ['articleId', 'tag'], fields: { articleId: { type: 'ref', to: 'Article', onDelete: 'cascade' }, tag: { type: 'string', maxLength: 20 } } },
     Visit: { fields: { via: { type: 'ref', to: 'Redirect', required: true } } },
+  } };
+  for (const dialect of ['postgres', 'mysql']) assert.deepEqual(importSql(generateSql(m, { dialect })).model, m, dialect);
+});
+
+test('a unique constraint on several columns, an integer enum, and a table that is not the plural of an entity', () => {
+  const r = importSql(`
+    CREATE TABLE site_theme (id integer PRIMARY KEY DEFAULT 1 NOT NULL, palette jsonb DEFAULT '{}'::jsonb NOT NULL);
+    CREATE TABLE module_records (id uuid PRIMARY KEY, module text NOT NULL, slug text NOT NULL, status_code integer DEFAULT 301 NOT NULL,
+      CONSTRAINT module_records_status_check CHECK (status_code IN (301, 302, 308)), CONSTRAINT module_records_mod_slug UNIQUE (module, slug));
+    CREATE TABLE "Mixed_Case" (id integer PRIMARY KEY, x text);
+    CREATE UNIQUE INDEX other_idx ON module_records USING btree (slug, module);
+  `);
+  assert.deepEqual(r.model.entities.SiteTheme, { table: 'site_theme', fields: { palette: { type: 'json', default: {}, required: true } } });
+  assert.deepEqual(r.model.entities.ModuleRecord, { id: 'uuid', unique: [['module', 'slug']], fields: {
+    module: { type: 'string', required: true }, slug: { type: 'string', required: true }, statusCode: { type: 'integer', enum: [301, 302, 308], default: 301, required: true },
+  } });
+  assert.match(skippedOf(r).join('\n'), /Mixed_Case: the table name has capitals/);
+});
+
+test('a model with a table name, a unique constraint and an integer enum reads back, for every dialect', () => {
+  const m = { entities: {
+    SiteTheme: { table: 'site_theme', fields: { palette: { type: 'json', required: true, default: {} } } },
+    Redirect: { unique: [['fromPath', 'host']], fields: { fromPath: { type: 'string', maxLength: 200 }, host: { type: 'string', maxLength: 80 }, statusCode: { type: 'integer', required: true, enum: [301, 302, 308], default: 301 } } },
   } };
   for (const dialect of ['postgres', 'mysql']) assert.deepEqual(importSql(generateSql(m, { dialect })).model, m, dialect);
 });

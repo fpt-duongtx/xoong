@@ -25,6 +25,8 @@ const model = {
       day: { type: 'date', default: 'now' },
       externalId: { type: 'uuid' },
     } },
+    SiteTheme: { table: 'site_theme', fields: { palette: { type: 'json', required: true, default: {} } } },
+    Link: { unique: [['fromPath', 'host']], fields: { fromPath: { type: 'string', maxLength: 200 }, host: { type: 'string', maxLength: 80 }, statusCode: { type: 'integer', required: true, enum: [301, 302, 308], default: 301 } } },
     Redirect: { key: 'oldSlug', fields: { oldSlug: { type: 'string', maxLength: 80 }, target: { type: 'string' } } },
     MemberTag: { key: ['memberId', 'tag'], fields: { memberId: { type: 'ref', to: 'Member', onDelete: 'cascade' }, tag: { type: 'string', maxLength: 20 } } },
     Post: { fields: {
@@ -71,6 +73,10 @@ for (const [dialect, server] of Object.entries(servers)) {
         bad(server.run(db, `INSERT INTO members (name, email) VALUES ('Ada 2', 'ada@example.com');`), 'a duplicate email');
         bad(server.run(db, `INSERT INTO members (name, email, role) VALUES ('X', 'x@example.com', 'root');`), 'a role outside the enum');
         bad(server.run(db, `INSERT INTO members (name, email, prefs) VALUES ('X', 'x2@example.com', '{not json');`), 'invalid json');
+        ok(server.run(db, `INSERT INTO site_theme (palette) VALUES ('{}');`), 'a table with a name of its own');
+        ok(server.run(db, `INSERT INTO links (from_path, host) VALUES ('/a', 'x.io'), ('/a', 'y.io');`), 'the same path on two hosts');
+        bad(server.run(db, `INSERT INTO links (from_path, host) VALUES ('/a', 'x.io');`), 'the same path and host twice');
+        bad(server.run(db, `INSERT INTO links (from_path, host, status_code) VALUES ('/b', 'x.io', 200);`), 'a status code outside the enum');
         // keys: a natural key, a composite key whose parts reference another table
         ok(server.run(db, `INSERT INTO redirects (old_slug, target) VALUES ('old', '/new');`), 'a natural key');
         bad(server.run(db, `INSERT INTO redirects (old_slug) VALUES ('old');`), 'the same key twice');

@@ -10,7 +10,7 @@
  * What is not: indexes, composite keys (join tables), arrays and other types, defaults that are expressions, checks of other shapes, and tables
  * whose name is not the plural of an entity name (the model makes the table name from the entity).
  */
-import { snake, plural, tableName, validateModel, formatModel } from './model.js';
+import { snake, plural, tableOf, validateModel, formatModel } from './model.js';
 
 /** @typedef {import('./model.js').Model} Model @typedef {import('./model.js').Field} Field */
 /** @typedef {{ where: string, why: string }} Skipped */
@@ -138,13 +138,15 @@ function defaultOf(/** @type {string} */ raw, /** @type {string} */ type) {
   return undefined;
 }
 
-/** The values of `col IN ('a', 'b')` or `col = ANY (ARRAY['a'::text, 'b'::text])`, or null. */
+/** The values of `col IN ('a', 'b')` or `col = ANY (ARRAY['a'::text, 'b'::text])` (or the same with whole numbers), or null. */
 function enumOf(/** @type {string} */ check, /** @type {string} */ col) {
   const c = `(?:"${col}"|\`${col}\`|${col})`;
   const list = new RegExp(`\\(*\\s*${c}(?:::\\w+)?\\s+IN\\s*\\(([^)]*)\\)`, 'i').exec(check) ?? new RegExp(`${c}(?:::\\w+)?\\s*=\\s*ANY\\s*\\(\\s*\\(?ARRAY\\[([^\\]]*)\\]`, 'i').exec(check);
   if (!list) return null;
   const values = [...list[1].matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1].replace(/''/g, "'"));
-  return values.length ? values : null;
+  if (values.length) return values;
+  const numbers = list[1].split(',').map((x) => x.trim().replace(/::\w+$/, '')).filter((x) => /^-?\d+$/.test(x)).map(Number);
+  return numbers.length ? numbers : null;
 }
 
 /**
@@ -233,7 +235,7 @@ export function importSql(sql) {
   if (indexes) skip('indexes', `${indexes} index${indexes === 1 ? '' : 'es'} (the model has none; the database keeps its own)`);
 
   // Which tables become entities: a primary key (a single `id`, or the key of the model), and a name that is the plural of an entity name.
-  /** @type {Map<string, { entity: string, idType: 'integer' | 'uuid', key?: string[] }>} */ const entities = new Map();
+  /** @type {Map<string, { entity: string, idType: 'integer' | 'uuid', key?: string[], table?: string }>} */ const entities = new Map();
   for (const [name, t] of tables) {
     const id = t.columns.find((c) => c.name === 'id');
     if (!t.pk.length) { skip(name, 'no primary key'); continue; }
@@ -251,12 +253,12 @@ export function importSql(sql) {
       key = t.pk;
     }
     const entity = entityOf(name);
-    if (plural(snake(entity)) !== name) { skip(name, `the model makes the table name from the entity, and "${entity}" would be the table ${plural(snake(entity))}`); continue; }
-    entities.set(name, { entity, idType, ...(key ? { key } : {}) });
+    if (!/^[a-z][a-z0-9_]*$/.test(name)) { skip(name, 'the table name has capitals or other characters, which the model cannot say yet'); continue; }
+    entities.set(name, { entity, idType, ...(key ? { key } : {}), ...(plural(snake(entity)) !== name ? { table: name } : {}) });
   }
 
   /** @type {Model} */ const model = { entities: {} };
-  for (const [table, { entity, key: keyColumns }] of entities) {
+  for (const [table, { entity, key: keyColumns, table: ownTable }] of entities) {
     const t = /** @type {NonNullable<ReturnType<typeof tables.get>>} */ (tables.get(table));
     /** @type {Record<string, Field>} */ const fields = {};
     for (const col of t.columns) {
@@ -282,10 +284,14 @@ export function importSql(sql) {
         if (ty.type === 'integer' && checks.some((c) => new RegExp(`${col.name}["\`]?\\s+IN\\s*\\(\\s*0\\s*,\\s*1\\s*\\)`, 'i').test(c))) field.type = 'boolean';
         if (field.type === 'string') {
           const values = checks.map((c) => enumOf(c, col.name)).find(Boolean);
-          if (values) field.enum = values;
+          if (values && values.every((v) => typeof v === 'string')) field.enum = /** @type {string[]} */ (values);
           const len = checks.map((c) => new RegExp(`length\\(["\`]?${col.name}["\`]?\\)\\s*<=\\s*(\\d+)`, 'i').exec(c)?.[1]).find(Boolean);
           if (len && !field.maxLength) field.maxLength = Number(len);
           if (checks.some((c) => new RegExp(`json_valid\\(["\`]?${col.name}["\`]?\\)`, 'i').test(c))) field = { type: 'json' };
+        }
+        if (field.type === 'integer') {
+          const values = checks.map((c) => enumOf(c, col.name)).find(Boolean);
+          if (values && values.every((v) => Number.isInteger(v))) field.enum = /** @type {number[]} */ (values);
         }
         if (col.def !== undefined && field.type !== 'uuid') {
           const value = defaultOf(col.def, field.type);
@@ -305,10 +311,17 @@ export function importSql(sql) {
       }
       fields[key] = field;
     }
-    for (const u of t.uniques) if (u.length > 1) skip(table, `the unique constraint on (${u.join(', ')}) spans several columns: it stays in the database, not in the model`);
+    /** @type {string[][]} */ const together = [];
+    for (const u of t.uniques) {
+      if (u.length < 2) continue;
+      const names = u.map(camel);
+      const sameAsKey = keyColumns && [...u].sort().join() === [...keyColumns].sort().join();
+      if (sameAsKey) continue; // the key is unique already
+      if (names.every((n, k) => fields[n] && snake(n) === u[k])) { if (!together.some((x) => [...x].sort().join() === [...names].sort().join())) together.push(names); } else skip(table, `the unique constraint on (${u.join(', ')}) names a column the model does not have: it stays in the database, not in the model`);
+    }
     const keyNames = keyColumns?.map(camel);
     if (keyNames && !keyNames.every((k) => fields[k])) skip(table, 'a key column cannot be imported, so the table is left out');
-    else if (Object.keys(fields).length) model.entities[entity] = { ...(entities.get(table)?.idType === 'uuid' && !keyNames ? { id: /** @type {'uuid'} */ ('uuid') } : {}), ...(keyNames ? { key: keyNames.length === 1 ? keyNames[0] : keyNames } : {}), fields };
+    else if (Object.keys(fields).length) model.entities[entity] = { ...(entities.get(table)?.idType === 'uuid' && !keyNames ? { id: /** @type {'uuid'} */ ('uuid') } : {}), ...(keyNames ? { key: keyNames.length === 1 ? keyNames[0] : keyNames } : {}), ...(ownTable ? { table: ownTable } : {}), ...(together.length ? { unique: together } : {}), fields };
     else skip(table, 'it has no column the model can hold');
   }
 
@@ -319,7 +332,7 @@ export function importSql(sql) {
     mark.set(n, 1);
     for (const [k, f] of Object.entries(model.entities[n]?.fields ?? {})) {
       if (f.type !== 'ref' || f.to === n || !f.to) continue;
-      if (mark.get(f.to) === 1) { delete model.entities[n].fields[k]; skip(`${tableName(n)}.${snake(k)}`, `it closes a reference cycle through ${f.to}, which the model cannot create in one order`); } else if (!mark.get(f.to)) walk(f.to);
+      if (mark.get(f.to) === 1) { delete model.entities[n].fields[k]; skip(`${tableOf(model, n)}.${snake(k)}`, `it closes a reference cycle through ${f.to}, which the model cannot create in one order`); } else if (!mark.get(f.to)) walk(f.to);
     }
     mark.set(n, 2);
   };
@@ -328,7 +341,7 @@ export function importSql(sql) {
     const [p] = validateModel(model);
     if (!p) break;
     const [entity, field] = p.where.split('.');
-    if (field && model.entities[entity]?.fields[field]) { delete model.entities[entity].fields[field]; skip(`${tableName(entity)}.${snake(field)}`, `left out because the model refuses it: ${p.message}`); } else if (model.entities[entity]) { delete model.entities[entity]; skip(tableName(entity), `left out because the model refuses it: ${p.message}`); } else break;
+    if (field && model.entities[entity]?.fields[field]) { delete model.entities[entity].fields[field]; skip(`${tableOf(model, entity)}.${snake(field)}`, `left out because the model refuses it: ${p.message}`); } else if (model.entities[entity]) { delete model.entities[entity]; skip(tableOf(model, entity), `left out because the model refuses it: ${p.message}`); } else break;
     if (!Object.keys(model.entities).length) break;
   }
   return { model, skipped, tables: tables.size };
