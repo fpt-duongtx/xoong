@@ -112,6 +112,7 @@ export const USAGE = [
     options: [
       { flag: '--field', value: 'name:string', repeatable: true, doc: 'A field of the entity as name:type (string, integer, number, boolean, date, datetime, json), or authorId:ref:User for a reference to another entity. Give it once for each field; refine one afterwards with add-field.' },
       { flag: '--id', value: 'uuid', choices: ['integer', 'uuid'], default: 'integer', doc: 'The kind of id of the entity: integer (made by the database) or uuid.' },
+      { flag: '--key', value: 'slug', doc: 'Instead of an id: the field, or the fields separated by commas (articleId,tag), that are the primary key. The entity then has no id column; the API names the record by the key and the document says so with x-xoong-id.' },
       { flag: '--dry-run', doc: 'Print what the change does and touches, and do not write the file.' },
     ],
   },

@@ -99,6 +99,7 @@ export const TOOLS = [
     fields: { type: 'object', description: 'For add_entity: field names with a type or a definition, { "name": "string", "age": { "type": "integer" } }.' },
     definition: { description: 'For add_field: a type name (string, integer, number, boolean, date, datetime, json), or { type, required, unique, maxLength, enum, default, format }. A reference to another entity is { type: "ref", to: "User", onDelete: "restrict" | "cascade" | "set null" }.' },
     id: { type: 'string', enum: ['integer', 'uuid'], description: 'For add_entity: the kind of id of the entity (default integer).' },
+    key: { description: 'For add_entity: a field name, or a list of field names, that are the primary key instead of an id (a slug, or a join table: ["articleId", "tag"]).' },
     set: { type: 'object', description: 'For change_field: properties to set, { "maxLength": 80 }.' },
     unset: { type: 'array', items: { type: 'string' }, description: 'For change_field: property names to remove.' },
     apply: { type: 'boolean', description: 'true writes the model file. The default previews only.' },
