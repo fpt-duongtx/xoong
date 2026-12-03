@@ -4,7 +4,7 @@
  * The document follows docs/backend-contract.md, so `xoong sync` and every screen work on it without hints, and the same
  * document is written whatever the database is. The SQL is the only part that depends on the dialect.
  */
-import { snake, tableName, tableOf, pluralName, validateModel, entityOrder, keyOf, targetField, targetColumn, ModelError } from './model.js';
+import { snake, tableName, tableOf, pluralName, validateModel, entityOrder, keyOf, targetField, targetColumn, ModelError, PLACEHOLDER } from './model.js';
 
 /** @typedef {import('./model.js').Model} Model @typedef {import('./model.js').Field} Field */
 
@@ -31,6 +31,7 @@ function schemaOf(f, model) {
         type: 'object',
         ...(req.length ? { required: req } : {}),
         properties: Object.fromEntries(Object.entries(f.fields).map(([k, sf]) => [k, schemaOf(sf, model)])),
+        additionalProperties: false,
         ...(f.default !== undefined ? { default: f.default } : {}),
       };
     }
@@ -54,41 +55,17 @@ function schemaOf(f, model) {
   return s;
 }
 
-/** Extracts `{body.<prop>}` placeholders from an action definition into OpenAPI requestBody properties. */
-function collectActionBody(/** @type {any} */ action, /** @type {import('./model.js').Entity} */ entity, /** @type {Model} */ model) {
-  /** @type {Record<string, any>} */ const props = {};
-  /** @type {Set<string>} */ const required = new Set();
-  /** @param {any} value @param {Field | undefined} target @param {boolean} must */
-  const scan = (value, target, must) => {
-    if (typeof value === 'string') {
-      const exact = /^\{body\.([a-zA-Z0-9_]+)\}$/.exec(value);
-      if (exact) {
-        const key = exact[1];
-        if (!props[key]) props[key] = target ? schemaOf(target, model) : { type: 'string' };
-        if (must || target?.required) required.add(key);
-        return;
-      }
-      for (const m of value.matchAll(/\{body\.([a-zA-Z0-9_]+)\}/g)) {
-        const key = m[1];
-        if (!props[key]) props[key] = { type: 'string' };
-        required.add(key);
-      }
-      return;
+/** The request body of a named write: one property per `{body.<name>}` placeholder, typed like the field it is written to, and always required. */
+function writeBody(/** @type {Record<string, any> | undefined} */ values, /** @type {import('./model.js').Entity} */ entity, /** @type {Model} */ model) {
+  /** @type {Record<string, any>} */ const properties = {};
+  for (const [k, v] of Object.entries(values ?? {})) {
+    for (const [text, path] of JSON.stringify(v).matchAll(PLACEHOLDER)) {
+      if (!path.startsWith('body.')) continue;
+      const name = path.slice(5).split('.')[0];
+      properties[name] ??= text === JSON.stringify(v).slice(1, -1) && entity.fields[k] ? schemaOf(entity.fields[k], model) : { type: 'string' };
     }
-    if (Array.isArray(value)) { for (const item of value) scan(item, undefined, false); return; }
-    if (value && typeof value === 'object') { for (const v of Object.values(value)) scan(v, undefined, false); }
-  };
-  for (const map of [action.set, action.copy]) {
-    if (map && typeof map === 'object') for (const [k, v] of Object.entries(map)) scan(v, entity.fields[k], false);
   }
-  if (action.also) {
-    for (const v of Object.values(action.also.match ?? {})) scan(v, undefined, true);
-    for (const v of Object.values(action.also.set ?? {})) scan(v, undefined, false);
-  }
-  for (const map of [action.match, action.except]) {
-    if (map && typeof map === 'object') for (const v of Object.values(map)) scan(v, undefined, true);
-  }
-  return { properties: props, required: [...required] };
+  return Object.keys(properties).length ? { type: 'object', required: Object.keys(properties), properties } : null;
 }
 
 const ref = (/** @type {string} */ name) => ({ $ref: `#/components/schemas/${name}` });
@@ -120,25 +97,11 @@ export function generateOpenApi(model) {
 
     /** @param {string} aname @param {import('./model.js').ActionDef} action */
     const actionOperation = (aname, action) => {
-      const bodySpec = collectActionBody(action, entity, model);
-      const hasBody = Object.keys(bodySpec.properties).length > 0;
-      const requestBody = hasBody ? {
-        required: true,
-        content: json({ type: 'object', ...(bodySpec.required.length ? { required: bodySpec.required } : {}), properties: bodySpec.properties }),
-      } : undefined;
-      /** @type {Record<string, any>} */
-      const responses = action.copy !== undefined
-        ? { 201: { description: 'created', content: json(ref(name)) }, ...errors }
-        : action.delete === true
-          ? action.match
-            ? { 200: { description: 'ok', content: json({ type: 'object', required: ['deleted'], properties: { deleted: { type: 'integer' } } }) }, ...errors }
-            : { 204: { description: 'deleted' }, ...errors }
-          : { 200: { description: 'ok', content: json(ref(name)) }, ...errors };
-      return {
-        operationId: `${aname}${name}`,
-        ...(requestBody ? { requestBody } : {}),
-        responses,
-      };
+      const body = writeBody(action.set ?? action.copy, entity, model);
+      const done = action.copy !== undefined ? { 201: { description: 'created', content: json(ref(name)) } }
+        : action.delete ? { 204: { description: 'deleted' } }
+          : { 200: { description: 'ok', content: json(ref(name)) } };
+      return { operationId: `${aname}${name}`, ...(body ? { requestBody: { required: true, content: json(body) } } : {}), responses: { ...done, ...errors } };
     };
 
     if (entity.singleton) {
@@ -215,23 +178,13 @@ export function generateOpenApi(model) {
       };
     }
     for (const [bname, bulkAction] of Object.entries(entity.bulk ?? {})) {
-      const bodySpec = collectActionBody(bulkAction, entity, model);
-      const itemIdSchema = key && key.length > 1 ? { type: 'string' } : idSchema(model, name);
-      const bulkResponses = bulkAction.delete === true
-        ? { 200: { description: 'ok', content: json({ type: 'object', required: ['deleted'], properties: { deleted: { type: 'integer' } } }) }, ...errors }
-        : { 200: { description: 'ok', content: json({ type: 'object', required: ['items', 'count'], properties: { items: { type: 'array', items: ref(name) }, count: { type: 'integer' } } }) }, ...errors };
+      const body = writeBody(bulkAction.set, entity, model);
+      const ids = { type: 'array', minItems: 1, items: key && key.length > 1 ? { type: 'string', description: 'the key parts joined with /' } : idSchema(model, name) };
       paths[`${base}/bulk/${kebab(bname)}`] = {
         post: {
           operationId: `bulk${pascal(bname)}${name}`,
-          requestBody: {
-            required: true,
-            content: json({
-              type: 'object',
-              required: ['ids', ...bodySpec.required],
-              properties: { ids: { type: 'array', items: itemIdSchema }, ...bodySpec.properties },
-            }),
-          },
-          responses: bulkResponses,
+          requestBody: { required: true, content: json({ type: 'object', required: ['ids', ...(body?.required ?? [])], properties: { ids, ...body?.properties } }) },
+          responses: bulkAction.delete ? { 204: { description: 'deleted' }, ...errors } : { 200: { description: 'ok', content: json({ type: 'object', required: ['items', 'total'], properties: { items: { type: 'array', items: ref(name) }, total: { type: 'integer' } } }) }, ...errors },
         },
       };
     }
@@ -247,13 +200,7 @@ export function generateOpenApi(model) {
       },
       delete: { operationId: `delete${name}`, responses: { 204: { description: 'deleted' }, ...errors } },
     };
-    for (const [aname, action] of Object.entries(entity.actions ?? {})) {
-      if (action.delete === true && action.match) {
-        paths[`${base}/${kebab(aname)}`] = { post: actionOperation(aname, action) };
-      } else {
-        paths[`${itemPath}/${kebab(aname)}`] = { parameters: itemParams, post: actionOperation(aname, action) };
-      }
-    }
+    for (const [aname, action] of Object.entries(entity.actions ?? {})) paths[`${itemPath}/${kebab(aname)}`] = { parameters: itemParams, post: actionOperation(aname, action) };
   }
   schemas.ProblemDetails = {
     type: 'object',

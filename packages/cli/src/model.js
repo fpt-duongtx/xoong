@@ -14,15 +14,22 @@
  * Every entity also has an `id`, made by the database: an integer, or with "id": "uuid" a uuid. An entity with a natural key has none: "key": "slug"
  * (or a list of fields, "key": ["articleId", "categoryId"]) names the field or fields that are its primary key, and the API names them with x-xoong-id. A field of type "ref" holds the id of a
  * record of the entity named by "to" ("onDelete": restrict, cascade or set null). Draft: it may change in any 0.0.x release.
+ *
+ * An entity may also name its writes (ADR-0017): "actions" and "bulk" are writes of one record with fixed values, "now", the record's own
+ * fields ("{slug}-copy") and the request body ("{body.status}"). Nothing else: a condition, another record or who is asking is the app's
+ * code, in the hooks of the backend rules.
  */
+import { fieldProblems, isPlainObject } from './model-values.js';
 
 /** The types a field may have. `uuid` is a uuid value that is not an id (a reference that is not a foreign key); `json` is any JSON value; `object` is a structured JSON object; `list` is a JSON array; `ref` is the id of a record of another entity (`to`). */
 export const FIELD_TYPES = ['string', 'integer', 'number', 'boolean', 'date', 'datetime', 'uuid', 'json', 'object', 'list', 'ref'];
 const FIELD_KEYS = ['type', 'to', 'onDelete', 'required', 'unique', 'maxLength', 'enum', 'default', 'format', 'fields', 'items'];
 const ENTITY_KEYS = ['id', 'key', 'singleton', 'softDelete', 'unique', 'table', 'search', 'counts', 'upload', 'fields', 'actions', 'bulk'];
-const ACTION_KEYS = ['set', 'copy', 'delete', 'also', 'entity', 'match', 'except'];
-const ALSO_KEYS = ['entity', 'match', 'set'];
-const BULK_KEYS = ['set', 'delete'];
+const WRITE_KINDS = ['set', 'copy', 'delete'];
+const BULK_KINDS = ['set', 'delete'];
+/** A placeholder in the value of a named write: a field of the record (`{slug}`, `{title.en}`) or of the request body (`{body.status}`). */
+export const PLACEHOLDER = /\{([^{}]*)\}/g;
+const PLACEHOLDER_PATH = /^(body\.)?[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_-]+)*$/;
 /** What happens to a record that points at a deleted one. */
 export const ON_DELETE = ['restrict', 'cascade', 'set null'];
 /** The types a key field may have. */
@@ -36,7 +43,6 @@ const FIELD_NAME = /^[a-z][A-Za-z0-9]*$/;
 const OBJECT_KEY = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
 const SYSTEM_FIELDS = new Set(['id', 'createdAt', 'updatedAt']);
 const NON_INDEXABLE_TYPES = new Set(['json', 'object', 'list']);
-const isPlainObject = (/** @type {any} */ v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 /** PostgreSQL has the shortest identifier limit of the supported databases. */
 export const MAX_IDENTIFIER = 63;
 /** Words that are reserved in at least one of the supported databases, as a table or column name (lower case, checked after snake_case). */
@@ -69,18 +75,6 @@ export const tableName = (/** @type {string} */ entity) => plural(snake(entity))
 
 /** The table of an entity of the model: its own `table`, or the name made from the entity (singular for a singleton). */
 export const tableOf = (/** @type {Model} */ model, /** @type {string} */ entity) => model.entities?.[entity]?.table ?? (model.entities?.[entity]?.singleton ? snake(entity) : tableName(entity));
-
-/** Resolves an entity name from exact name, lower-case singular/plural, snake_case or kebab-case (used by action `also.entity`). */
-export function resolveEntityName(/** @type {Model} */ model, /** @type {string} */ raw) {
-  const entities = model.entities ?? {};
-  if (entities[raw]) return raw;
-  const norm = raw.toLowerCase().replace(/-/g, '_');
-  for (const name of Object.keys(entities)) {
-    const s = snake(name);
-    if (name.toLowerCase() === norm || s === norm || plural(s) === norm || tableOf(model, name) === norm) return name;
-  }
-  return null;
-}
 
 /** The key fields of an entity (its `key` as a list), or null when it has the `id` that the database makes. */
 export const keyOf = (/** @type {{ key?: string | string[] } | undefined} */ entity) => (entity?.key === undefined ? null : [].concat(/** @type {any} */ (entity.key)));
@@ -140,9 +134,8 @@ const referencedBy = (/** @type {Model} */ m, /** @type {string} */ target) => O
  * @property {Record<string, Field>} [fields]  object only: the fields inside the object
  * @property {Field} [items]  list only: the shape of each item in the list
  *
- * @typedef {{ entity: string, match: Record<string, any>, set: Record<string, any> }} AlsoAction
- * @typedef {{ set?: Record<string, any>, copy?: Record<string, any>, delete?: boolean, also?: AlsoAction, entity?: string, match?: Record<string, any>, except?: Record<string, any> }} ActionDef
- * @typedef {{ set?: Record<string, any>, delete?: boolean }} BulkActionDef
+ * @typedef {{ set?: Record<string, any>, copy?: Record<string, any>, delete?: boolean }} ActionDef  a named write of one record: exactly one of the three
+ * @typedef {{ set?: Record<string, any>, delete?: boolean }} BulkActionDef  the same write, on every record named in `ids`
  * @typedef {{ id?: 'integer'|'uuid', key?: string | string[], singleton?: boolean, softDelete?: boolean, unique?: string[][], table?: string, search?: string[], counts?: string, upload?: boolean, fields: Record<string, Field>, actions?: Record<string, ActionDef>, bulk?: Record<string, BulkActionDef> }} Entity
  * @typedef {{ title?: string, entities: Record<string, Entity> }} Model
  * @typedef {{ where: string, message: string, fix: string }} ModelProblem
@@ -208,6 +201,28 @@ function validateFieldDef(/** @type {string} */ at, /** @type {any} */ f, /** @t
       const okType = { string: 'string', integer: 'number', number: 'number', boolean: 'boolean' }[/** @type {string} */ (f.type)];
       if (!okType || typeof f.default !== okType || (f.type === 'integer' && !Number.isInteger(f.default))) add(at, `the default does not fit the type ${f.type}`, 'Give a default of the field\'s own type, or remove it.');
       else if (f.enum && !f.enum.includes(f.default)) add(at, 'the default is not one of the enum values', 'Use one of the values of "enum".');
+    }
+    if ((f.type === 'string' && typeof f.default === 'string' && !f.enum) || (f.type === 'object' && f.fields && isPlainObject(f.default)) || (f.type === 'list' && f.items && Array.isArray(f.default))) {
+      for (const p of fieldProblems(f, f.default, '', [])) add(`${at}${p.pointer.replaceAll('/', '.')}`, `the default ${p.detail}`, 'Give a default that the field itself accepts, or remove it.');
+    }
+  }
+}
+
+/** The problems of the values of a named write (`set` or `copy`): every field exists and may be written, every placeholder names a field or `body.<name>`. */
+function writeValueProblems(/** @type {string} */ at, /** @type {string} */ kind, /** @type {any} */ values, /** @type {any} */ entity, /** @type {string} */ name, /** @type {(where: string, message: string, fix: string) => void} */ add) {
+  const fields = entity.fields ?? {};
+  const keys = keyOf(entity) ?? [];
+  const writable = (/** @type {string} */ k) => Boolean(fields[k]) || (Boolean(entity.softDelete) && k === 'deletedAt');
+  for (const [k, value] of Object.entries(values)) {
+    if (SYSTEM_FIELDS.has(k)) { add(at, `"${k}" is managed by the backend and cannot be written by a named write`, `Remove "${k}" from "${kind}".`); continue; }
+    if (kind === 'set' && keys.includes(k)) { add(at, `"${k}" is part of the key and does not change`, `Remove "${k}" from "${kind}".`); continue; }
+    if (!writable(k)) { add(at, `"${kind}" names "${k}", which is not a field of ${name}`, `Fields: ${Object.keys(fields).join(', ')}.`); continue; }
+    for (const text of JSON.stringify(value)?.match(PLACEHOLDER) ?? []) {
+      const path = text.slice(1, -1);
+      const head = path.startsWith('body.') ? null : path.split('.')[0];
+      if (!PLACEHOLDER_PATH.test(path) || (head !== null && !fields[head])) {
+        add(at, `"${text}" is not a placeholder of a named write`, `Use a field of ${name} ("{${Object.keys(fields)[0]}}") or of the request body ("{body.${k}}"). Who is asking, another record or a computed value belongs in hooks.beforeWrite or hooks.afterWrite (ADR-0017).`);
+      }
     }
   }
 }
@@ -302,101 +317,32 @@ export function validateModel(/** @type {any} */ model) {
         }
       }
     }
-    const keyList = keyOf(entity) ?? [];
-    const hasField = (/** @type {Entity} */ ent, /** @type {string} */ k) => Boolean(ent.fields?.[k]) || (Boolean(ent.softDelete) && k === 'deletedAt');
-    if (entity.actions !== undefined) {
-      if (!isPlainObject(entity.actions)) add(where, '"actions" must be an object mapping action names to definitions', 'Write "actions": { "publish": { "set": { "status": "published" } } }.');
-      else {
-        for (const [aname, action] of Object.entries(entity.actions)) {
-          const at = `${name}.actions.${aname}`;
-          if (!FIELD_NAME.test(aname)) add(at, `"${aname}" is not a valid action name`, 'Use camelCase letters and digits, starting with a small letter: publish, requestChanges.');
-          if (!isPlainObject(action)) { add(at, 'the action is not an object', 'Write { "set": { ... } }, { "copy": { ... } }, or { "delete": true }.'); continue; }
-          for (const k of Object.keys(action)) if (!ACTION_KEYS.includes(k)) add(at, `"${k}" is not an action property`, `Known: ${ACTION_KEYS.join(', ')}.`);
-          const kinds = [action.set !== undefined && 'set', action.copy !== undefined && 'copy', action.delete !== undefined && 'delete'].filter(Boolean);
-          if (kinds.length !== 1) { add(at, 'an action must have exactly one of "set", "copy", or "delete"', 'Keep one of "set", "copy", or "delete".'); continue; }
-          if (action.set !== undefined) {
-            if (!isPlainObject(action.set) || !Object.keys(action.set).length) add(at, '"set" must be a non-empty object of field values', 'Write "set": { "status": "published" }.');
-            else {
-              for (const k of Object.keys(action.set)) {
-                if (SYSTEM_FIELDS.has(k)) add(at, `"${k}" is managed automatically and cannot be set by an action`, `Remove "${k}" from "set".`);
-                else if (keyList.includes(k)) add(at, `"${k}" is part of the key and cannot be changed by "set"`, `Remove "${k}" from "set".`);
-                else if (!hasField(entity, k)) add(at, `"set" names "${k}", which is not a field of ${name}`, `Fields: ${Object.keys(fields).join(', ')}.`);
-              }
-            }
-          }
-          if (action.copy !== undefined) {
-            if (entity.singleton) add(at, 'a singleton entity cannot have a "copy" action', 'Use "set" on a singleton.');
-            if (!isPlainObject(action.copy)) add(at, '"copy" must be an object of field overrides', 'Write "copy": { "slug": "{slug}-copy" }.');
-            else {
-              for (const k of Object.keys(action.copy)) {
-                if (SYSTEM_FIELDS.has(k)) add(at, `"${k}" is managed automatically and cannot be set in "copy"`, `Remove "${k}" from "copy".`);
-                else if (!hasField(entity, k)) add(at, `"copy" names "${k}", which is not a field of ${name}`, `Fields: ${Object.keys(fields).join(', ')}.`);
-              }
-            }
-          }
-          if (action.delete !== undefined) {
-            if (action.delete !== true) add(at, '"delete" must be true', 'Write "delete": true.');
-            if (entity.singleton && (!action.entity || !action.match)) add(at, 'a "delete" action on a singleton must name another "entity" and "match"', 'Write { "delete": true, "entity": "Session", "match": { ... } }.');
-          }
-          if (action.also !== undefined) {
-            if (action.set === undefined) add(at, '"also" can only be used with a "set" action', 'Remove "also", or use "set".');
-            else if (!isPlainObject(action.also)) add(at, '"also" must be an object with "entity", "match", and "set"', 'Write "also": { "entity": "Article", "match": { "slug": "{pathSlug}" }, "set": { "status": "published" } }.');
-            else {
-              for (const k of Object.keys(action.also)) if (!ALSO_KEYS.includes(k)) add(`${at}.also`, `"${k}" is not a property of "also"`, `Known: ${ALSO_KEYS.join(', ')}.`);
-              if (typeof action.also.entity !== 'string' || !action.also.entity) add(`${at}.also`, '"entity" must be a non-empty string', 'Write "entity": "Article" or "entity": "{kind}".');
-              if (!isPlainObject(action.also.match) || !Object.keys(action.also.match).length) add(`${at}.also`, '"match" must be a non-empty object', 'Write "match": { "slug": "{pathSlug}" }.');
-              if (!isPlainObject(action.also.set) || !Object.keys(action.also.set).length) add(`${at}.also`, '"set" must be a non-empty object', 'Write "set": { "status": "published" }.');
-              if (typeof action.also.entity === 'string' && action.also.entity && !action.also.entity.includes('{')) {
-                const resolved = resolveEntityName(model, action.also.entity);
-                if (!resolved) add(`${at}.also`, `"${action.also.entity}" is not an entity of the model`, `Entities: ${Object.keys(entities).join(', ')}.`);
-                else if (isPlainObject(action.also.set)) {
-                  const targetEntity = entities[resolved];
-                  for (const k of Object.keys(action.also.set)) {
-                    if (!hasField(targetEntity, k)) add(`${at}.also`, `"set" names "${k}", which is not a field of ${resolved}`, `Fields: ${Object.keys(targetEntity.fields ?? {}).join(', ')}.`);
-                  }
-                }
-              }
-            }
-          }
-          for (const prop of ['entity', 'match', 'except']) {
-            if (action[prop] !== undefined && action.delete !== true) add(at, `"${prop}" is only for "delete": true actions`, `Remove "${prop}".`);
-          }
-          if (action.delete === true) {
-            if (action.match !== undefined && (!isPlainObject(action.match) || !Object.keys(action.match).length)) add(at, '"match" must be a non-empty object', 'Write "match": { "userId": "{context.userId}" }.');
-            if (action.except !== undefined) {
-              if (!action.match) add(at, '"except" requires "match"', 'Add "match" to filter which rows to delete.');
-              if (!isPlainObject(action.except) || !Object.keys(action.except).length) add(at, '"except" must be a non-empty object', 'Write "except": { "id": "{context.sessionId}" }.');
-            }
-            if (action.entity !== undefined) {
-              if (!action.match) add(at, '"entity" on a delete action requires "match"', 'Add "match" to filter which rows of that entity to delete.');
-              if (typeof action.entity !== 'string' || !resolveEntityName(model, action.entity)) add(at, `"${action.entity}" is not an entity of the model`, `Entities: ${Object.keys(entities).join(', ')}.`);
-            }
-          }
-        }
+    if (entity.singleton) {
+      for (const [fname, f] of Object.entries(fields)) {
+        if (f?.required && f.default === undefined) add(`${name}.${fname}`, 'a required field of a singleton needs a default (the record exists before the first write)', `Give ${fname} a "default", or remove "required".`);
       }
     }
-    if (entity.bulk !== undefined) {
-      if (!isPlainObject(entity.bulk)) add(where, '"bulk" must be an object mapping action names to definitions', 'Write "bulk": { "status": { "set": { "status": "{body.status}" } } }.');
-      else {
-        for (const [bname, bulkAction] of Object.entries(entity.bulk)) {
-          const at = `${name}.bulk.${bname}`;
-          if (!FIELD_NAME.test(bname)) add(at, `"${bname}" is not a valid bulk action name`, 'Use camelCase letters and digits, starting with a small letter: status, archive.');
-          if (!isPlainObject(bulkAction)) { add(at, 'the bulk action is not an object', 'Write { "set": { "status": "{body.status}" } }.'); continue; }
-          for (const k of Object.keys(bulkAction)) if (!BULK_KEYS.includes(k)) add(at, `"${k}" is not a bulk action property`, `Known: ${BULK_KEYS.join(', ')}.`);
-          const kinds = [bulkAction.set !== undefined && 'set', bulkAction.delete !== undefined && 'delete'].filter(Boolean);
-          if (kinds.length !== 1) { add(at, 'a bulk action must have either "set" or "delete": true', 'Write { "set": { ... } } or { "delete": true }.'); continue; }
-          if (bulkAction.set !== undefined) {
-            if (!isPlainObject(bulkAction.set) || !Object.keys(bulkAction.set).length) add(at, '"set" must be a non-empty object', 'Write "set": { "status": "{body.status}" }.');
-            else {
-              for (const k of Object.keys(bulkAction.set)) {
-                if (SYSTEM_FIELDS.has(k)) add(at, `"${k}" is managed automatically and cannot be set by a bulk action`, `Remove "${k}" from "set".`);
-                else if (keyList.includes(k)) add(at, `"${k}" is part of the key and cannot be changed by a bulk action`, `Remove "${k}" from "set".`);
-                else if (!hasField(entity, k)) add(at, `"set" names "${k}", which is not a field of ${name}`, `Fields: ${Object.keys(fields).join(', ')}.`);
-              }
-            }
-          }
-          if (bulkAction.delete !== undefined && bulkAction.delete !== true) add(at, '"delete" must be true', 'Write "delete": true.');
+    for (const [group, kinds] of /** @type {[string, string[]][]} */ ([['actions', WRITE_KINDS], ['bulk', BULK_KINDS]])) {
+      const writes = entity[group];
+      if (writes === undefined) continue;
+      if (!isPlainObject(writes)) { add(where, `"${group}" maps names to named writes`, `Write "${group}": { "publish": { "set": { "status": "published" } } }.`); continue; }
+      for (const [wname, write] of Object.entries(writes)) {
+        const at = `${name}.${group}.${wname}`;
+        if (!FIELD_NAME.test(wname)) add(at, `"${wname}" is not a valid name`, 'Use camelCase letters and digits, starting with a small letter: publish, requestChanges.');
+        if (!isPlainObject(write)) { add(at, 'a named write is an object', `Write one of ${kinds.map((k) => (k === 'delete' ? '{ "delete": true }' : `{ "${k}": { ... } }`)).join(', ')}.`); continue; }
+        const unknown = Object.keys(write).filter((k) => !kinds.includes(k));
+        for (const k of unknown) add(at, `"${k}" is not part of a named write`, `Known: ${kinds.join(', ')}. A write to another record or one that depends on who is asking belongs in hooks.afterWrite (ADR-0017).`);
+        const present = kinds.filter((k) => write[k] !== undefined);
+        if (present.length !== 1) { if (!unknown.length) add(at, `a named write has exactly one of ${kinds.join(', ')}`, `Keep one of ${kinds.join(', ')}.`); continue; }
+        const [kind] = present;
+        if (kind === 'delete') {
+          if (write.delete !== true) add(at, '"delete" must be true', 'Write "delete": true.');
+          if (entity.singleton) add(at, 'the record of a singleton cannot be deleted', 'Use "set" to put its fields back.');
+          continue;
         }
+        if (kind === 'copy' && entity.singleton) { add(at, 'a singleton has one record and cannot be copied', 'Use "set" on a singleton.'); continue; }
+        if (!isPlainObject(write[kind]) || (kind === 'set' && !Object.keys(write[kind]).length)) { add(at, `"${kind}" is an object of field values`, `Write "${kind}": { "status": "published" }.`); continue; }
+        writeValueProblems(at, kind, write[kind], entity, name, add);
       }
     }
   }
