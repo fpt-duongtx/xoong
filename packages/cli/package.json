@@ -13,7 +13,7 @@
     "./build": "./src/build.js",
     "./html-data": "./src/html-data.js",
     "./model": "./src/model.js",
-    "./backend": "./src/backend.js"
+    "./backend": "./src/backend-handler.js"
   },
   "license": "MIT",
   "dependencies": {
