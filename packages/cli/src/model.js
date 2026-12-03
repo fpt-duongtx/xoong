@@ -16,9 +16,13 @@
  * record of the entity named by "to" ("onDelete": restrict, cascade or set null). Draft: it may change in any 0.0.x release.
  */
 
-/** The types a field may have. `uuid` is a uuid value that is not an id (a reference that is not a foreign key); `json` is any JSON value; `ref` is the id of a record of another entity (`to`). */
-export const FIELD_TYPES = ['string', 'integer', 'number', 'boolean', 'date', 'datetime', 'uuid', 'json', 'ref'];
-const FIELD_KEYS = ['type', 'to', 'onDelete', 'required', 'unique', 'maxLength', 'enum', 'default', 'format'];
+/** The types a field may have. `uuid` is a uuid value that is not an id (a reference that is not a foreign key); `json` is any JSON value; `object` is a structured JSON object; `list` is a JSON array; `ref` is the id of a record of another entity (`to`). */
+export const FIELD_TYPES = ['string', 'integer', 'number', 'boolean', 'date', 'datetime', 'uuid', 'json', 'object', 'list', 'ref'];
+const FIELD_KEYS = ['type', 'to', 'onDelete', 'required', 'unique', 'maxLength', 'enum', 'default', 'format', 'fields', 'items'];
+const ENTITY_KEYS = ['id', 'key', 'singleton', 'softDelete', 'unique', 'table', 'search', 'counts', 'upload', 'fields', 'actions', 'bulk'];
+const ACTION_KEYS = ['set', 'copy', 'delete', 'also', 'entity', 'match', 'except'];
+const ALSO_KEYS = ['entity', 'match', 'set'];
+const BULK_KEYS = ['set', 'delete'];
 /** What happens to a record that points at a deleted one. */
 export const ON_DELETE = ['restrict', 'cascade', 'set null'];
 /** The types a key field may have. */
@@ -29,6 +33,10 @@ const FORMATS = ['email', 'uri'];
 const ENTITY_NAME = /^[A-Z][A-Za-z0-9]*$/;
 const TABLE_NAME = /^[a-z][a-z0-9_]*$/;
 const FIELD_NAME = /^[a-z][A-Za-z0-9]*$/;
+const OBJECT_KEY = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
+const SYSTEM_FIELDS = new Set(['id', 'createdAt', 'updatedAt']);
+const NON_INDEXABLE_TYPES = new Set(['json', 'object', 'list']);
+const isPlainObject = (/** @type {any} */ v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 /** PostgreSQL has the shortest identifier limit of the supported databases. */
 export const MAX_IDENTIFIER = 63;
 /** Words that are reserved in at least one of the supported databases, as a table or column name (lower case, checked after snake_case). */
@@ -59,8 +67,20 @@ export const pluralName = (/** @type {string} */ name) => (/[^aeiou]y$/i.test(na
 /** The table name an entity gets when the model does not say: `UserGroup` is `user_groups`. */
 export const tableName = (/** @type {string} */ entity) => plural(snake(entity));
 
-/** The table of an entity of the model: its own `table`, or the name made from the entity. */
-export const tableOf = (/** @type {Model} */ model, /** @type {string} */ entity) => model.entities?.[entity]?.table ?? tableName(entity);
+/** The table of an entity of the model: its own `table`, or the name made from the entity (singular for a singleton). */
+export const tableOf = (/** @type {Model} */ model, /** @type {string} */ entity) => model.entities?.[entity]?.table ?? (model.entities?.[entity]?.singleton ? snake(entity) : tableName(entity));
+
+/** Resolves an entity name from exact name, lower-case singular/plural, snake_case or kebab-case (used by action `also.entity`). */
+export function resolveEntityName(/** @type {Model} */ model, /** @type {string} */ raw) {
+  const entities = model.entities ?? {};
+  if (entities[raw]) return raw;
+  const norm = raw.toLowerCase().replace(/-/g, '_');
+  for (const name of Object.keys(entities)) {
+    const s = snake(name);
+    if (name.toLowerCase() === norm || s === norm || plural(s) === norm || tableOf(model, name) === norm) return name;
+  }
+  return null;
+}
 
 /** The key fields of an entity (its `key` as a list), or null when it has the `id` that the database makes. */
 export const keyOf = (/** @type {{ key?: string | string[] } | undefined} */ entity) => (entity?.key === undefined ? null : [].concat(/** @type {any} */ (entity.key)));
@@ -108,21 +128,89 @@ const referencedBy = (/** @type {Model} */ m, /** @type {string} */ target) => O
 
 /**
  * @typedef {object} Field
- * @property {'string'|'integer'|'number'|'boolean'|'date'|'datetime'|'uuid'|'json'|'ref'} type
+ * @property {'string'|'integer'|'number'|'boolean'|'date'|'datetime'|'uuid'|'json'|'object'|'list'|'ref'} type
  * @property {string} [to]            ref only: the entity it points at
  * @property {'restrict'|'cascade'|'set null'} [onDelete]  ref only (default restrict)
  * @property {boolean} [required]
  * @property {boolean} [unique]
  * @property {number} [maxLength]   string only
  * @property {string[]|number[]} [enum]  string or integer only (the only values the field takes)
- * @property {any} [default]   a text, number or true/false; "now" for a date or datetime (the database fills it); any JSON value for json
+ * @property {any} [default]   a text, number or true/false; "now" for a date or datetime (the database fills it); any JSON value for json, object or list
  * @property {'email'|'uri'} [format]  string only
+ * @property {Record<string, Field>} [fields]  object only: the fields inside the object
+ * @property {Field} [items]  list only: the shape of each item in the list
  *
- * @typedef {{ id?: 'integer'|'uuid', key?: string | string[], unique?: string[][], table?: string, fields: Record<string, Field> }} Entity
+ * @typedef {{ entity: string, match: Record<string, any>, set: Record<string, any> }} AlsoAction
+ * @typedef {{ set?: Record<string, any>, copy?: Record<string, any>, delete?: boolean, also?: AlsoAction, entity?: string, match?: Record<string, any>, except?: Record<string, any> }} ActionDef
+ * @typedef {{ set?: Record<string, any>, delete?: boolean }} BulkActionDef
+ * @typedef {{ id?: 'integer'|'uuid', key?: string | string[], singleton?: boolean, softDelete?: boolean, unique?: string[][], table?: string, search?: string[], counts?: string, upload?: boolean, fields: Record<string, Field>, actions?: Record<string, ActionDef>, bulk?: Record<string, BulkActionDef> }} Entity
  * @typedef {{ title?: string, entities: Record<string, Entity> }} Model
  * @typedef {{ where: string, message: string, fix: string }} ModelProblem
  * @typedef {{ model: Model, touches: string[] }} Change  the new model, and what the change reaches (tables, operations, screens)
  */
+
+/** Validates one field definition (top-level entity field or nested inside object/list). */
+function validateFieldDef(/** @type {string} */ at, /** @type {any} */ f, /** @type {Record<string, any>} */ entities, /** @type {boolean} */ nested, /** @type {(where: string, message: string, fix: string) => void} */ add) {
+  if (!isPlainObject(f)) { add(at, 'the field is not an object', 'Write { "type": "string" }.'); return; }
+  for (const key of Object.keys(f)) if (!FIELD_KEYS.includes(key)) add(at, `"${key}" is not a field property`, `Known: ${FIELD_KEYS.join(', ')}.`);
+  if (!FIELD_TYPES.includes(f.type)) { add(at, `"${f.type}" is not a field type`, `Use one of ${FIELD_TYPES.join(', ')}.`); return; }
+  if (f.type === 'ref') {
+    if (nested) { add(at, 'a nested field cannot be a reference (type "ref")', 'Use "string", "integer", or "uuid" inside an object or list.'); return; }
+    if (typeof f.to !== 'string' || !entities[f.to]) add(at, `"to" must name an entity of the model (${f.to === undefined ? 'it is missing' : `"${f.to}" is not one`})`, `Write "to": one of ${Object.keys(entities).join(', ')}.`);
+    else if (entities[f.to]?.singleton) add(at, `${f.to} is a singleton and cannot be referenced`, 'Point "to" at an entity with records.');
+    if (f.onDelete !== undefined && !ON_DELETE.includes(f.onDelete)) add(at, `"onDelete" is one of ${ON_DELETE.join(', ')}`, 'Write "onDelete": "cascade", or leave it out for restrict.');
+    if (f.onDelete === 'set null' && f.required) add(at, 'a required reference cannot be set to null when the record it points at is deleted', 'Remove "required", or use "cascade" or "restrict".');
+    if (typeof f.to === 'string' && Array.isArray(entities[f.to]?.key) && entities[f.to].key.length > 1) add(at, `${f.to} has a composite key, and a reference to it is not supported yet`, 'Store its key parts in separate fields, or give it a single key.');
+    for (const key of ['maxLength', 'enum', 'format', 'default', 'fields', 'items']) if (f[key] !== undefined) add(at, `"${key}" does not apply to a reference`, `Remove "${key}".`);
+    if (f.unique !== undefined && typeof f.unique !== 'boolean') add(at, '"unique" must be true or false', 'Write "unique": true.');
+    if (f.required !== undefined && typeof f.required !== 'boolean') add(at, '"required" must be true or false', 'Write "required": true.');
+    return;
+  }
+  for (const key of ['to', 'onDelete']) if (f[key] !== undefined) add(at, `"${key}" is for references (type "ref")`, `Remove "${key}", or make the type "ref".`);
+  if (f.fields !== undefined && f.type !== 'object') add(at, '"fields" is only for type "object"', 'Remove "fields", or change the type to "object".');
+  if (f.items !== undefined && f.type !== 'list') add(at, '"items" is only for type "list"', 'Remove "items", or change the type to "list".');
+  if (nested && f.unique !== undefined) add(at, '"unique" only applies to top-level entity fields', 'Remove "unique" from nested fields.');
+  if (NON_INDEXABLE_TYPES.has(f.type)) {
+    for (const key of ['unique', 'maxLength', 'enum', 'format']) if (f[key] !== undefined) add(at, `"${key}" does not apply to ${f.type}`, `Remove "${key}".`);
+  }
+  if (f.type === 'uuid') for (const key of ['maxLength', 'enum', 'format', 'default']) if (f[key] !== undefined) add(at, `"${key}" does not apply to a uuid`, `Remove "${key}".`);
+  for (const flag of ['required', 'unique']) if (f[flag] !== undefined && typeof f[flag] !== 'boolean') add(at, `"${flag}" must be true or false`, `Write "${flag}": true.`);
+  const isString = f.type === 'string';
+  if (f.maxLength !== undefined && (!isString || !Number.isInteger(f.maxLength) || f.maxLength < 1 || f.maxLength > 65535)) add(at, '"maxLength" is for strings and is a whole number from 1 to 65535', 'Remove it, or use it on a string field.');
+  if (f.format !== undefined && (!isString || !FORMATS.includes(f.format))) add(at, `"format" is for strings and is one of ${FORMATS.join(', ')}`, 'Remove it, or use it on a string field.');
+  if (f.enum !== undefined) {
+    const list = Array.isArray(f.enum) ? f.enum : [];
+    const fits = f.type === 'integer' ? list.every((v) => Number.isInteger(v)) : f.type === 'string' ? list.every((v) => typeof v === 'string' && v) : false;
+    if (!Array.isArray(f.enum) || !list.length || !fits || new Set(list).size !== list.length) add(at, '"enum" is for strings or integers: a list of different, non-empty values of the type of the field', 'Write "enum": ["admin", "member"], or "enum": [301, 302] on an integer field.');
+  }
+  if (f.type === 'object' && f.fields !== undefined) {
+    if (!isPlainObject(f.fields) || !Object.keys(f.fields).length) add(at, '"fields" of an object must be a non-empty object of field definitions', 'Write "fields": { "en": { "type": "string" } }, or leave "fields" out for any object.');
+    else {
+      for (const [subName, subField] of Object.entries(f.fields)) {
+        if (!OBJECT_KEY.test(subName)) add(`${at}.${subName}`, `"${subName}" is not a valid object field name`, 'Use letters, digits, underscores or hyphens, starting with a letter.');
+        validateFieldDef(`${at}.${subName}`, subField, entities, true, add);
+      }
+    }
+  }
+  if (f.type === 'list' && f.items !== undefined) {
+    validateFieldDef(`${at}[]`, f.items, entities, true, add);
+  }
+  if (f.default !== undefined && f.type !== 'uuid') {
+    if (f.type === 'json') { try { if (JSON.stringify(f.default) === undefined) throw new Error('x'); } catch { add(at, 'the default is not a JSON value', 'Give a value JSON can hold, or remove it.'); } }
+    else if (f.type === 'object') {
+      if (!isPlainObject(f.default)) add(at, 'the default of an object field must be a plain object', 'Write "default": { ... }, or remove it.');
+      else { try { if (JSON.stringify(f.default) === undefined) throw new Error('x'); } catch { add(at, 'the default is not a JSON value', 'Give a value JSON can hold, or remove it.'); } }
+    } else if (f.type === 'list') {
+      if (!Array.isArray(f.default)) add(at, 'the default of a list field must be an array', 'Write "default": [], or remove it.');
+      else { try { if (JSON.stringify(f.default) === undefined) throw new Error('x'); } catch { add(at, 'the default is not a JSON value', 'Give a value JSON can hold, or remove it.'); } }
+    } else if (f.type === 'date' || f.type === 'datetime') { if (f.default !== 'now') add(at, `the default of a ${f.type} is "now" (the database fills it), or none`, 'Write "default": "now", or remove it.'); }
+    else {
+      const okType = { string: 'string', integer: 'number', number: 'number', boolean: 'boolean' }[/** @type {string} */ (f.type)];
+      if (!okType || typeof f.default !== okType || (f.type === 'integer' && !Number.isInteger(f.default))) add(at, `the default does not fit the type ${f.type}`, 'Give a default of the field\'s own type, or remove it.');
+      else if (f.enum && !f.enum.includes(f.default)) add(at, 'the default is not one of the enum values', 'Use one of the values of "enum".');
+    }
+  }
+}
 
 /** Every problem of a model, with where it is and the fix. An empty list is a valid model. @returns {ModelProblem[]} */
 export function validateModel(/** @type {any} */ model) {
@@ -137,7 +225,8 @@ export function validateModel(/** @type {any} */ model) {
     if (!ENTITY_NAME.test(name)) add(where, `"${name}" is not a valid entity name`, 'Use PascalCase letters and digits, starting with a capital: User, OrderLine.');
     const own = entity && typeof entity === 'object' ? entity.table : undefined;
     if (own !== undefined && (typeof own !== 'string' || !TABLE_NAME.test(own))) add(where, '"table" is a name in lower case letters, digits and underscores, starting with a letter', 'Write "table": "site_theme". A table with capitals or other characters in its name cannot be described yet.');
-    const table = ENTITY_NAME.test(name) ? (typeof own === 'string' && TABLE_NAME.test(own) ? own : own === undefined ? tableName(name) : '') : '';
+    const isSingleton = entity && typeof entity === 'object' && entity.singleton === true;
+    const table = ENTITY_NAME.test(name) ? (typeof own === 'string' && TABLE_NAME.test(own) ? own : own === undefined ? (isSingleton ? snake(name) : tableName(name)) : '') : '';
     if (table) {
       if (table.length > MAX_IDENTIFIER) add(where, `the table name "${table}" is longer than ${MAX_IDENTIFIER} characters`, 'PostgreSQL cuts longer names; use a shorter name.');
       if (RESERVED.has(table) && own === undefined) add(where, `the table name "${table}" is a reserved word in some databases`, 'Rename the entity (for example Account instead of Group).');
@@ -145,8 +234,14 @@ export function validateModel(/** @type {any} */ model) {
       tables.set(table, name);
     }
     if (entity && typeof entity === 'object') {
-      for (const key of Object.keys(entity)) if (key !== 'fields' && key !== 'id' && key !== 'key' && key !== 'unique' && key !== 'table') add(where, `"${key}" is not an entity property`, 'Known: id, key, unique, table, fields.');
+      for (const key of Object.keys(entity)) if (!ENTITY_KEYS.includes(key)) add(where, `"${key}" is not an entity property`, `Known: ${ENTITY_KEYS.join(', ')}.`);
       if (entity.id !== undefined && !ID_KINDS.includes(entity.id)) add(where, `"id" is one of ${ID_KINDS.join(', ')}`, 'Write "id": "uuid", or leave it out for an integer id.');
+      for (const flag of ['singleton', 'softDelete', 'upload']) if (entity[flag] !== undefined && typeof entity[flag] !== 'boolean') add(where, `"${flag}" must be true or false`, `Write "${flag}": true.`);
+      if (entity.singleton) {
+        for (const prop of ['id', 'key', 'unique', 'softDelete', 'search', 'counts', 'bulk']) {
+          if (entity[prop] !== undefined && entity[prop] !== false) add(where, `a singleton entity cannot have "${prop}"`, `Remove "${prop}" from ${name}, or set "singleton": false.`);
+        }
+      }
     }
     const fields = entity?.fields;
     if (!fields || typeof fields !== 'object' || Array.isArray(fields) || !Object.keys(fields).length) { add(where, 'the entity has no fields', 'Give it at least one: "fields": { "name": { "type": "string" } }.'); continue; }
@@ -160,40 +255,22 @@ export function validateModel(/** @type {any} */ model) {
       columns.add(col);
       if (col.length > MAX_IDENTIFIER) add(at, `the column name "${col}" is longer than ${MAX_IDENTIFIER} characters`, 'Use a shorter field name.');
       if (RESERVED.has(col)) add(at, `the column name "${col}" is a reserved word in some databases`, `Rename the field (for example ${fname}Value or a more exact word).`);
-      if (!f || typeof f !== 'object' || Array.isArray(f)) { add(at, 'the field is not an object', 'Write { "type": "string" }.'); continue; }
-      for (const key of Object.keys(f)) if (!FIELD_KEYS.includes(key)) add(at, `"${key}" is not a field property`, `Known: ${FIELD_KEYS.join(', ')}.`);
-      if (!FIELD_TYPES.includes(f.type)) { add(at, `"${f.type}" is not a field type`, `Use one of ${FIELD_TYPES.join(', ')}.`); continue; }
-      if (f.type === 'ref') {
-        if (typeof f.to !== 'string' || !entities[f.to]) add(at, `"to" must name an entity of the model (${f.to === undefined ? 'it is missing' : `"${f.to}" is not one`})`, `Write "to": one of ${Object.keys(entities).join(', ')}.`);
-        if (f.onDelete !== undefined && !ON_DELETE.includes(f.onDelete)) add(at, `"onDelete" is one of ${ON_DELETE.join(', ')}`, 'Write "onDelete": "cascade", or leave it out for restrict.');
-        if (f.onDelete === 'set null' && f.required) add(at, 'a required reference cannot be set to null when the record it points at is deleted', 'Remove "required", or use "cascade" or "restrict".');
-        if (typeof f.to === 'string' && Array.isArray(entities[f.to]?.key) && entities[f.to].key.length > 1) add(at, `${f.to} has a composite key, and a reference to it is not supported yet`, 'Store its key parts in separate fields, or give it a single key.');
-        for (const key of ['maxLength', 'enum', 'format', 'default']) if (f[key] !== undefined) add(at, `"${key}" does not apply to a reference`, `Remove "${key}".`);
-        if (f.unique !== undefined && typeof f.unique !== 'boolean') add(at, '"unique" must be true or false', 'Write "unique": true.');
-        if (f.required !== undefined && typeof f.required !== 'boolean') add(at, '"required" must be true or false', 'Write "required": true.');
-        continue;
+      validateFieldDef(at, f, entities, false, add);
+    }
+    if (entity.softDelete && fields.deletedAt) {
+      if (fields.deletedAt.type !== 'datetime') add(`${name}.deletedAt`, '"deletedAt" on a softDelete entity must have type "datetime"', 'Change "deletedAt" to { "type": "datetime" }, or remove it (softDelete adds it automatically).');
+      if (fields.deletedAt.required) add(`${name}.deletedAt`, '"deletedAt" on a softDelete entity cannot be required', 'Remove "required" from "deletedAt".');
+    }
+    if (entity.search !== undefined) {
+      if (!Array.isArray(entity.search) || !entity.search.length || entity.search.some((s) => typeof s !== 'string' || !s) || new Set(entity.search).size !== entity.search.length) {
+        add(where, '"search" must be a non-empty list of different field names', 'Write "search": ["title", "slug"].');
+      } else {
+        for (const s of entity.search) if (!fields[s]) add(where, `"search" names "${s}", which is not a field of ${name}`, `Fields: ${Object.keys(fields).join(', ')}.`);
       }
-      for (const key of ['to', 'onDelete']) if (f[key] !== undefined) add(at, `"${key}" is for references (type "ref")`, `Remove "${key}", or make the type "ref".`);
-      if (f.type === 'json') for (const key of ['unique', 'maxLength', 'enum', 'format']) if (f[key] !== undefined) add(at, `"${key}" does not apply to json`, `Remove "${key}".`);
-      if (f.type === 'uuid') for (const key of ['maxLength', 'enum', 'format', 'default']) if (f[key] !== undefined) add(at, `"${key}" does not apply to a uuid`, `Remove "${key}".`);
-      for (const flag of ['required', 'unique']) if (f[flag] !== undefined && typeof f[flag] !== 'boolean') add(at, `"${flag}" must be true or false`, `Write "${flag}": true.`);
-      const isString = f.type === 'string';
-      if (f.maxLength !== undefined && (!isString || !Number.isInteger(f.maxLength) || f.maxLength < 1 || f.maxLength > 65535)) add(at, '"maxLength" is for strings and is a whole number from 1 to 65535', 'Remove it, or use it on a string field.');
-      if (f.format !== undefined && (!isString || !FORMATS.includes(f.format))) add(at, `"format" is for strings and is one of ${FORMATS.join(', ')}`, 'Remove it, or use it on a string field.');
-      if (f.enum !== undefined) {
-        const list = Array.isArray(f.enum) ? f.enum : [];
-        const fits = f.type === 'integer' ? list.every((v) => Number.isInteger(v)) : f.type === 'string' ? list.every((v) => typeof v === 'string' && v) : false;
-        if (!Array.isArray(f.enum) || !list.length || !fits || new Set(list).size !== list.length) add(at, '"enum" is for strings or integers: a list of different, non-empty values of the type of the field', 'Write "enum": ["admin", "member"], or "enum": [301, 302] on an integer field.');
-      }
-      if (f.default !== undefined && f.type !== 'uuid') {
-        if (f.type === 'json') { try { if (JSON.stringify(f.default) === undefined) throw new Error('x'); } catch { add(at, 'the default is not a JSON value', 'Give a value JSON can hold, or remove it.'); } }
-        else if (f.type === 'date' || f.type === 'datetime') { if (f.default !== 'now') add(at, `the default of a ${f.type} is "now" (the database fills it), or none`, 'Write "default": "now", or remove it.'); }
-        else {
-          const okType = { string: 'string', integer: 'number', number: 'number', boolean: 'boolean' }[/** @type {string} */ (f.type)];
-          if (!okType || typeof f.default !== okType || (f.type === 'integer' && !Number.isInteger(f.default))) add(at, `the default does not fit the type ${f.type}`, 'Give a default of the field\'s own type, or remove it.');
-          else if (f.enum && !f.enum.includes(f.default)) add(at, 'the default is not one of the enum values', 'Use one of the values of "enum".');
-        }
-      }
+    }
+    if (entity.counts !== undefined) {
+      if (typeof entity.counts !== 'string' || !fields[entity.counts]) add(where, `"counts" must name a field of ${name}`, `Fields: ${Object.keys(fields).join(', ')}.`);
+      else if (!fields[entity.counts].enum) add(where, `"counts" names "${entity.counts}", which does not have an "enum"`, 'Give that field an "enum", or point "counts" at an enum field.');
     }
     if (entity.unique !== undefined) {
       const lists = entity.unique;
@@ -202,9 +279,9 @@ export function validateModel(/** @type {any} */ model) {
         const seen = new Set();
         for (const l of lists) {
           const absent = l.find((n) => !fields[n]);
-          const json = l.find((n) => fields[n]?.type === 'json');
+          const nonIndexable = l.find((n) => NON_INDEXABLE_TYPES.has(fields[n]?.type));
           if (absent) add(where, `"unique" names "${absent}", which is not a field of ${name}`, `Fields: ${Object.keys(fields).join(', ')}.`);
-          else if (json) add(`${name}.${json}`, 'a json field cannot be part of a unique constraint', 'Remove it from "unique".');
+          else if (nonIndexable) add(`${name}.${nonIndexable}`, `a ${fields[nonIndexable].type} field cannot be part of a unique constraint`, 'Remove it from "unique".');
           else if (seen.has([...l].sort().join())) add(where, `"unique" lists ${l.join(' + ')} twice`, 'Remove the duplicate.');
           else if (entity.key !== undefined && [...l].sort().join() === [].concat(entity.key).sort().join()) add(where, `${l.join(' + ')} is the key already: it is unique`, 'Remove it from "unique".');
           seen.add([...l].sort().join());
@@ -222,6 +299,103 @@ export function validateModel(/** @type {any} */ model) {
           if (!kf) add(where, `the key "${k}" is not a field of ${name}`, `Fields: ${Object.keys(fields).join(', ')}.`);
           else if (!KEY_TYPES.includes(kf.type)) add(`${name}.${k}`, `a key is a string, integer, uuid or reference, not ${kf.type}`, 'Use another field as the key.');
           else if (kf.default !== undefined) add(`${name}.${k}`, 'a key has no default', 'Remove "default": the client gives the key.');
+        }
+      }
+    }
+    const keyList = keyOf(entity) ?? [];
+    const hasField = (/** @type {Entity} */ ent, /** @type {string} */ k) => Boolean(ent.fields?.[k]) || (Boolean(ent.softDelete) && k === 'deletedAt');
+    if (entity.actions !== undefined) {
+      if (!isPlainObject(entity.actions)) add(where, '"actions" must be an object mapping action names to definitions', 'Write "actions": { "publish": { "set": { "status": "published" } } }.');
+      else {
+        for (const [aname, action] of Object.entries(entity.actions)) {
+          const at = `${name}.actions.${aname}`;
+          if (!FIELD_NAME.test(aname)) add(at, `"${aname}" is not a valid action name`, 'Use camelCase letters and digits, starting with a small letter: publish, requestChanges.');
+          if (!isPlainObject(action)) { add(at, 'the action is not an object', 'Write { "set": { ... } }, { "copy": { ... } }, or { "delete": true }.'); continue; }
+          for (const k of Object.keys(action)) if (!ACTION_KEYS.includes(k)) add(at, `"${k}" is not an action property`, `Known: ${ACTION_KEYS.join(', ')}.`);
+          const kinds = [action.set !== undefined && 'set', action.copy !== undefined && 'copy', action.delete !== undefined && 'delete'].filter(Boolean);
+          if (kinds.length !== 1) { add(at, 'an action must have exactly one of "set", "copy", or "delete"', 'Keep one of "set", "copy", or "delete".'); continue; }
+          if (action.set !== undefined) {
+            if (!isPlainObject(action.set) || !Object.keys(action.set).length) add(at, '"set" must be a non-empty object of field values', 'Write "set": { "status": "published" }.');
+            else {
+              for (const k of Object.keys(action.set)) {
+                if (SYSTEM_FIELDS.has(k)) add(at, `"${k}" is managed automatically and cannot be set by an action`, `Remove "${k}" from "set".`);
+                else if (keyList.includes(k)) add(at, `"${k}" is part of the key and cannot be changed by "set"`, `Remove "${k}" from "set".`);
+                else if (!hasField(entity, k)) add(at, `"set" names "${k}", which is not a field of ${name}`, `Fields: ${Object.keys(fields).join(', ')}.`);
+              }
+            }
+          }
+          if (action.copy !== undefined) {
+            if (entity.singleton) add(at, 'a singleton entity cannot have a "copy" action', 'Use "set" on a singleton.');
+            if (!isPlainObject(action.copy)) add(at, '"copy" must be an object of field overrides', 'Write "copy": { "slug": "{slug}-copy" }.');
+            else {
+              for (const k of Object.keys(action.copy)) {
+                if (SYSTEM_FIELDS.has(k)) add(at, `"${k}" is managed automatically and cannot be set in "copy"`, `Remove "${k}" from "copy".`);
+                else if (!hasField(entity, k)) add(at, `"copy" names "${k}", which is not a field of ${name}`, `Fields: ${Object.keys(fields).join(', ')}.`);
+              }
+            }
+          }
+          if (action.delete !== undefined) {
+            if (action.delete !== true) add(at, '"delete" must be true', 'Write "delete": true.');
+            if (entity.singleton && (!action.entity || !action.match)) add(at, 'a "delete" action on a singleton must name another "entity" and "match"', 'Write { "delete": true, "entity": "Session", "match": { ... } }.');
+          }
+          if (action.also !== undefined) {
+            if (action.set === undefined) add(at, '"also" can only be used with a "set" action', 'Remove "also", or use "set".');
+            else if (!isPlainObject(action.also)) add(at, '"also" must be an object with "entity", "match", and "set"', 'Write "also": { "entity": "Article", "match": { "slug": "{pathSlug}" }, "set": { "status": "published" } }.');
+            else {
+              for (const k of Object.keys(action.also)) if (!ALSO_KEYS.includes(k)) add(`${at}.also`, `"${k}" is not a property of "also"`, `Known: ${ALSO_KEYS.join(', ')}.`);
+              if (typeof action.also.entity !== 'string' || !action.also.entity) add(`${at}.also`, '"entity" must be a non-empty string', 'Write "entity": "Article" or "entity": "{kind}".');
+              if (!isPlainObject(action.also.match) || !Object.keys(action.also.match).length) add(`${at}.also`, '"match" must be a non-empty object', 'Write "match": { "slug": "{pathSlug}" }.');
+              if (!isPlainObject(action.also.set) || !Object.keys(action.also.set).length) add(`${at}.also`, '"set" must be a non-empty object', 'Write "set": { "status": "published" }.');
+              if (typeof action.also.entity === 'string' && action.also.entity && !action.also.entity.includes('{')) {
+                const resolved = resolveEntityName(model, action.also.entity);
+                if (!resolved) add(`${at}.also`, `"${action.also.entity}" is not an entity of the model`, `Entities: ${Object.keys(entities).join(', ')}.`);
+                else if (isPlainObject(action.also.set)) {
+                  const targetEntity = entities[resolved];
+                  for (const k of Object.keys(action.also.set)) {
+                    if (!hasField(targetEntity, k)) add(`${at}.also`, `"set" names "${k}", which is not a field of ${resolved}`, `Fields: ${Object.keys(targetEntity.fields ?? {}).join(', ')}.`);
+                  }
+                }
+              }
+            }
+          }
+          for (const prop of ['entity', 'match', 'except']) {
+            if (action[prop] !== undefined && action.delete !== true) add(at, `"${prop}" is only for "delete": true actions`, `Remove "${prop}".`);
+          }
+          if (action.delete === true) {
+            if (action.match !== undefined && (!isPlainObject(action.match) || !Object.keys(action.match).length)) add(at, '"match" must be a non-empty object', 'Write "match": { "userId": "{context.userId}" }.');
+            if (action.except !== undefined) {
+              if (!action.match) add(at, '"except" requires "match"', 'Add "match" to filter which rows to delete.');
+              if (!isPlainObject(action.except) || !Object.keys(action.except).length) add(at, '"except" must be a non-empty object', 'Write "except": { "id": "{context.sessionId}" }.');
+            }
+            if (action.entity !== undefined) {
+              if (!action.match) add(at, '"entity" on a delete action requires "match"', 'Add "match" to filter which rows of that entity to delete.');
+              if (typeof action.entity !== 'string' || !resolveEntityName(model, action.entity)) add(at, `"${action.entity}" is not an entity of the model`, `Entities: ${Object.keys(entities).join(', ')}.`);
+            }
+          }
+        }
+      }
+    }
+    if (entity.bulk !== undefined) {
+      if (!isPlainObject(entity.bulk)) add(where, '"bulk" must be an object mapping action names to definitions', 'Write "bulk": { "status": { "set": { "status": "{body.status}" } } }.');
+      else {
+        for (const [bname, bulkAction] of Object.entries(entity.bulk)) {
+          const at = `${name}.bulk.${bname}`;
+          if (!FIELD_NAME.test(bname)) add(at, `"${bname}" is not a valid bulk action name`, 'Use camelCase letters and digits, starting with a small letter: status, archive.');
+          if (!isPlainObject(bulkAction)) { add(at, 'the bulk action is not an object', 'Write { "set": { "status": "{body.status}" } }.'); continue; }
+          for (const k of Object.keys(bulkAction)) if (!BULK_KEYS.includes(k)) add(at, `"${k}" is not a bulk action property`, `Known: ${BULK_KEYS.join(', ')}.`);
+          const kinds = [bulkAction.set !== undefined && 'set', bulkAction.delete !== undefined && 'delete'].filter(Boolean);
+          if (kinds.length !== 1) { add(at, 'a bulk action must have either "set" or "delete": true', 'Write { "set": { ... } } or { "delete": true }.'); continue; }
+          if (bulkAction.set !== undefined) {
+            if (!isPlainObject(bulkAction.set) || !Object.keys(bulkAction.set).length) add(at, '"set" must be a non-empty object', 'Write "set": { "status": "{body.status}" }.');
+            else {
+              for (const k of Object.keys(bulkAction.set)) {
+                if (SYSTEM_FIELDS.has(k)) add(at, `"${k}" is managed automatically and cannot be set by a bulk action`, `Remove "${k}" from "set".`);
+                else if (keyList.includes(k)) add(at, `"${k}" is part of the key and cannot be changed by a bulk action`, `Remove "${k}" from "set".`);
+                else if (!hasField(entity, k)) add(at, `"set" names "${k}", which is not a field of ${name}`, `Fields: ${Object.keys(fields).join(', ')}.`);
+              }
+            }
+          }
+          if (bulkAction.delete !== undefined && bulkAction.delete !== true) add(at, '"delete" must be true', 'Write "delete": true.');
         }
       }
     }
@@ -333,6 +507,8 @@ export function renameField(/** @type {Model} */ model, /** @type {string} */ en
   m.entities[entity].fields = Object.fromEntries(Object.entries(m.entities[entity].fields).map(([k, v]) => [k === from ? to : k, v]));
   if (m.entities[entity].unique) m.entities[entity].unique = m.entities[entity].unique.map((l) => l.map((k) => (k === from ? to : k)));
   if (m.entities[entity].key !== undefined) m.entities[entity].key = Array.isArray(m.entities[entity].key) ? m.entities[entity].key.map((k) => (k === from ? to : k)) : (m.entities[entity].key === from ? to : m.entities[entity].key);
+  if (m.entities[entity].search) m.entities[entity].search = m.entities[entity].search.map((k) => (k === from ? to : k));
+  if (m.entities[entity].counts === from) m.entities[entity].counts = to;
   assertValid(m);
   return { model: m, touches: [`table ${tableOf(m, entity)}: column ${snake(from)} becomes ${snake(to)}`, `schemas of ${entity}: property ${from} becomes ${to}`, `screens that name ${from} must change: run xoong sync, then xoong check`] };
 }
@@ -343,6 +519,8 @@ export function removeField(/** @type {Model} */ model, /** @type {string} */ en
   if (!e.fields[name]) throw new ModelError(`there is no field ${entity}.${name}`, `Fields: ${Object.keys(e.fields).join(', ')}.`);
   if (e.unique?.some((l) => l.includes(name))) throw new ModelError(`${entity}.${name} is part of a unique constraint of ${entity} (${e.unique.find((l) => l.includes(name))?.join(' + ')})`, 'Remove the constraint first: change the entity, or remove it and add it again without it.');
   if (keyOf(e)?.includes(name)) throw new ModelError(`${entity}.${name} is part of the key of ${entity}`, 'The key of an entity cannot change here: remove the entity and add it again with another key.');
+  if (e.counts === name) throw new ModelError(`${entity}.${name} is used by "counts" of ${entity}`, 'Change or remove "counts" first.');
+  if (e.search?.includes(name)) throw new ModelError(`${entity}.${name} is listed in "search" of ${entity}`, 'Remove it from "search" first.');
   if (Object.keys(e.fields).length === 1) throw new ModelError(`${name} is the only field of ${entity}`, 'Remove the entity with removeEntity, or add another field first.');
   const m = clone(model);
   delete m.entities[entity].fields[name];
@@ -352,8 +530,30 @@ export function removeField(/** @type {Model} */ model, /** @type {string} */ en
 
 /** The model as the text of the file: a fixed order of keys, two spaces, a final newline, so a change is a small diff. */
 export function formatModel(/** @type {Model} */ model) {
-  const field = (/** @type {Field} */ f) => Object.fromEntries(FIELD_KEYS.filter((k) => /** @type {any} */ (f)[k] !== undefined).map((k) => [k, /** @type {any} */ (f)[k]]));
-  const out = { ...(model.title !== undefined ? { title: model.title } : {}), entities: Object.fromEntries(Object.entries(model.entities).map(([n, e]) => [n, { ...(e.id !== undefined ? { id: e.id } : {}), ...(e.key !== undefined ? { key: e.key } : {}), ...(e.unique?.length ? { unique: e.unique } : {}), ...(e.table !== undefined ? { table: e.table } : {}), fields: Object.fromEntries(Object.entries(e.fields).map(([k, f]) => [k, field(f)])) }])) };
+  /** @param {Field} f @returns {Record<string, any>} */
+  const field = (f) => Object.fromEntries(FIELD_KEYS.filter((k) => /** @type {any} */ (f)[k] !== undefined).map((k) => {
+    const val = /** @type {any} */ (f)[k];
+    if (k === 'fields' && isPlainObject(val)) return [k, Object.fromEntries(Object.entries(val).map(([sk, sf]) => [sk, field(sf)]))];
+    if (k === 'items' && isPlainObject(val)) return [k, field(val)];
+    return [k, val];
+  }));
+  const out = {
+    ...(model.title !== undefined ? { title: model.title } : {}),
+    entities: Object.fromEntries(Object.entries(model.entities).map(([n, e]) => [n, {
+      ...(e.id !== undefined ? { id: e.id } : {}),
+      ...(e.key !== undefined ? { key: e.key } : {}),
+      ...(e.singleton !== undefined ? { singleton: e.singleton } : {}),
+      ...(e.softDelete !== undefined ? { softDelete: e.softDelete } : {}),
+      ...(e.unique?.length ? { unique: e.unique } : {}),
+      ...(e.table !== undefined ? { table: e.table } : {}),
+      ...(e.search?.length ? { search: e.search } : {}),
+      ...(e.counts !== undefined ? { counts: e.counts } : {}),
+      ...(e.upload !== undefined ? { upload: e.upload } : {}),
+      fields: Object.fromEntries(Object.entries(e.fields).map(([k, f]) => [k, field(f)])),
+      ...(e.actions && Object.keys(e.actions).length ? { actions: e.actions } : {}),
+      ...(e.bulk && Object.keys(e.bulk).length ? { bulk: e.bulk } : {}),
+    }])),
+  };
   return JSON.stringify(out, null, 2) + '\n';
 }
 

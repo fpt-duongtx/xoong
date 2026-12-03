@@ -14,11 +14,35 @@ export const pathOf = (/** @type {string} */ entity, /** @type {Model | undefine
 /** The schema of the id of an entity, or of the field a reference to it holds: an integer, a uuid string, or its key field. */
 const idSchema = (/** @type {Model} */ model, /** @type {string} */ entity) => { const t = targetField(model, entity); return t ? schemaOf(t, model) : { type: 'string' }; };
 
+const AUTO_FIELDS = new Set(['createdAt', 'updatedAt', 'deletedAt']);
+const isJsonField = (/** @type {Field} */ f) => f.type === 'json' || f.type === 'object' || f.type === 'list';
+const kebab = (/** @type {string} */ s) => snake(s).replace(/_/g, '-');
+const pascal = (/** @type {string} */ s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
+
 /** @param {Field} f @param {Model} [model] */
 function schemaOf(f, model) {
   /** @type {Record<string, any>} */ const s = {};
   if (f.type === 'ref' && model && f.to) return idSchema(model, f.to);
   if (f.type === 'json') return { description: 'any JSON value', ...(f.default !== undefined ? { default: f.default } : {}) };
+  if (f.type === 'object') {
+    if (f.fields) {
+      const req = Object.entries(f.fields).filter(([, sf]) => sf.required).map(([k]) => k);
+      return {
+        type: 'object',
+        ...(req.length ? { required: req } : {}),
+        properties: Object.fromEntries(Object.entries(f.fields).map(([k, sf]) => [k, schemaOf(sf, model)])),
+        ...(f.default !== undefined ? { default: f.default } : {}),
+      };
+    }
+    return { type: 'object', additionalProperties: true, ...(f.default !== undefined ? { default: f.default } : {}) };
+  }
+  if (f.type === 'list') {
+    return {
+      type: 'array',
+      items: f.items ? schemaOf(f.items, model) : {},
+      ...(f.default !== undefined ? { default: f.default } : {}),
+    };
+  }
   if (f.type === 'uuid') return { type: 'string', format: 'uuid' };
   if (f.type === 'date') Object.assign(s, { type: 'string', format: 'date' });
   else if (f.type === 'datetime') Object.assign(s, { type: 'string', format: 'date-time' });
@@ -28,6 +52,43 @@ function schemaOf(f, model) {
   if (f.enum) s.enum = [...f.enum];
   if (f.default !== undefined && f.default !== 'now') s.default = f.default;
   return s;
+}
+
+/** Extracts `{body.<prop>}` placeholders from an action definition into OpenAPI requestBody properties. */
+function collectActionBody(/** @type {any} */ action, /** @type {import('./model.js').Entity} */ entity, /** @type {Model} */ model) {
+  /** @type {Record<string, any>} */ const props = {};
+  /** @type {Set<string>} */ const required = new Set();
+  /** @param {any} value @param {Field | undefined} target @param {boolean} must */
+  const scan = (value, target, must) => {
+    if (typeof value === 'string') {
+      const exact = /^\{body\.([a-zA-Z0-9_]+)\}$/.exec(value);
+      if (exact) {
+        const key = exact[1];
+        if (!props[key]) props[key] = target ? schemaOf(target, model) : { type: 'string' };
+        if (must || target?.required) required.add(key);
+        return;
+      }
+      for (const m of value.matchAll(/\{body\.([a-zA-Z0-9_]+)\}/g)) {
+        const key = m[1];
+        if (!props[key]) props[key] = { type: 'string' };
+        required.add(key);
+      }
+      return;
+    }
+    if (Array.isArray(value)) { for (const item of value) scan(item, undefined, false); return; }
+    if (value && typeof value === 'object') { for (const v of Object.values(value)) scan(v, undefined, false); }
+  };
+  for (const map of [action.set, action.copy]) {
+    if (map && typeof map === 'object') for (const [k, v] of Object.entries(map)) scan(v, entity.fields[k], false);
+  }
+  if (action.also) {
+    for (const v of Object.values(action.also.match ?? {})) scan(v, undefined, true);
+    for (const v of Object.values(action.also.set ?? {})) scan(v, undefined, false);
+  }
+  for (const map of [action.match, action.except]) {
+    if (map && typeof map === 'object') for (const v of Object.values(map)) scan(v, undefined, true);
+  }
+  return { properties: props, required: [...required] };
 }
 
 const ref = (/** @type {string} */ name) => ({ $ref: `#/components/schemas/${name}` });
@@ -47,24 +108,91 @@ export function generateOpenApi(model) {
   /** @type {Record<string, any>} */ const paths = {};
   /** @type {Record<string, any>} */ const schemas = {};
   for (const [name, entity] of Object.entries(model.entities)) {
-    const plural = pluralName(name);
     const base = pathOf(name, model);
     const fieldsOf = Object.entries(entity.fields);
     const props = Object.fromEntries(fieldsOf.map(([k, f]) => [k, schemaOf(f, model)]));
+    if (entity.softDelete && !props.deletedAt) props.deletedAt = { type: 'string', format: 'date-time', nullable: true };
+    const writableProps = Object.fromEntries(Object.entries(props).filter(([k]) => !AUTO_FIELDS.has(k)));
     const key = keyOf(entity);
     const required = fieldsOf.filter(([k, f]) => f.required || key?.includes(k)).map(([k]) => k);
-    const mustSend = fieldsOf.filter(([k, f]) => (f.required && f.default === undefined) || key?.includes(k)).map(([k]) => k); // a field with a default may be left out of a create; a key is always given
-    const changeable = Object.fromEntries(Object.entries(props).filter(([k]) => !key?.includes(k))); // a key does not change
+    const mustSend = fieldsOf.filter(([k, f]) => !AUTO_FIELDS.has(k) && ((f.required && f.default === undefined) || key?.includes(k))).map(([k]) => k);
+    const changeable = Object.fromEntries(Object.entries(writableProps).filter(([k]) => !key?.includes(k)));
+
+    /** @param {string} aname @param {import('./model.js').ActionDef} action */
+    const actionOperation = (aname, action) => {
+      const bodySpec = collectActionBody(action, entity, model);
+      const hasBody = Object.keys(bodySpec.properties).length > 0;
+      const requestBody = hasBody ? {
+        required: true,
+        content: json({ type: 'object', ...(bodySpec.required.length ? { required: bodySpec.required } : {}), properties: bodySpec.properties }),
+      } : undefined;
+      /** @type {Record<string, any>} */
+      const responses = action.copy !== undefined
+        ? { 201: { description: 'created', content: json(ref(name)) }, ...errors }
+        : action.delete === true
+          ? action.match
+            ? { 200: { description: 'ok', content: json({ type: 'object', required: ['deleted'], properties: { deleted: { type: 'integer' } } }) }, ...errors }
+            : { 204: { description: 'deleted' }, ...errors }
+          : { 200: { description: 'ok', content: json(ref(name)) }, ...errors };
+      return {
+        operationId: `${aname}${name}`,
+        ...(requestBody ? { requestBody } : {}),
+        responses,
+      };
+    };
+
+    if (entity.singleton) {
+      schemas[name] = { type: 'object', ...(required.length ? { required } : {}), properties: props };
+      schemas[`Update${name}`] = { type: 'object', properties: writableProps };
+      paths[base] = {
+        get: { operationId: `get${name}`, responses: { 200: { description: 'ok', content: json(ref(name)) }, ...errors } },
+        put: {
+          operationId: `update${name}`,
+          requestBody: { required: true, content: json(ref(`Update${name}`)) },
+          responses: { 200: { description: 'ok', content: json(ref(name)) }, ...errors },
+        },
+      };
+      if (entity.upload) {
+        paths[`${base}/upload`] = {
+          post: {
+            operationId: `upload${name}`,
+            requestBody: { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } } } },
+            responses: { 200: { description: 'ok', content: json(ref(name)) }, ...errors },
+          },
+        };
+      }
+      for (const [aname, action] of Object.entries(entity.actions ?? {})) {
+        paths[`${base}/${kebab(aname)}`] = { post: actionOperation(aname, action) };
+      }
+      continue;
+    }
+
+    const plural = pluralName(name);
     schemas[name] = { type: 'object', required: key ? required : ['id', ...required], properties: key ? props : { id: idSchema(model, name), ...props }, ...(key ? { 'x-xoong-id': key.length === 1 ? key[0] : key } : {}) };
-    schemas[`New${name}`] = { type: 'object', ...(mustSend.length ? { required: mustSend } : {}), properties: props };
+    schemas[`New${name}`] = { type: 'object', ...(mustSend.length ? { required: mustSend } : {}), properties: writableProps };
     schemas[`Update${name}`] = { type: 'object', properties: changeable };
-    schemas[`${name}Page`] = { type: 'object', required: ['items', 'total'], properties: { items: { type: 'array', items: ref(name) }, total: { type: 'integer' } } };
+    const countsProp = entity.counts && entity.fields[entity.counts]?.enum
+      ? {
+          counts: {
+            type: 'object',
+            required: ['all', ...entity.fields[entity.counts].enum.map(String)],
+            properties: Object.fromEntries([['all', { type: 'integer' }], ...entity.fields[entity.counts].enum.map((v) => [String(v), { type: 'integer' }])]),
+          },
+        }
+      : {};
+    schemas[`${name}Page`] = {
+      type: 'object',
+      required: ['items', 'total', ...(entity.counts ? ['counts'] : [])],
+      properties: { items: { type: 'array', items: ref(name) }, total: { type: 'integer' }, ...countsProp },
+    };
     const filters = fieldsOf.filter(([, f]) => f.enum || f.type === 'boolean' || f.type === 'ref').map(([k, f]) => ({ name: k, in: 'query', schema: schemaOf({ type: f.type, enum: f.enum, to: f.to }, model) }));
+    const searchParam = entity.search?.length ? [{ name: 'q', in: 'query', schema: { type: 'string' }, description: `Search in ${entity.search.join(', ')}` }] : [];
     paths[base] = {
       get: {
         operationId: `list${plural}`,
         parameters: [
           ...filters,
+          ...searchParam,
           { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 200 } },
           { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0 } },
           { name: 'sort', in: 'query', schema: { type: 'string' }, description: 'Field name; prefix with - for descending' },
@@ -77,8 +205,40 @@ export function generateOpenApi(model) {
         responses: { 201: { description: 'created', content: json(ref(name)) }, ...errors },
       },
     };
-    paths[`${base}${(key ?? ['id']).map((k) => `/{${k}}`).join('')}`] = {
-      parameters: idParamsOf(model, name),
+    if (entity.upload) {
+      paths[`${base}/upload`] = {
+        post: {
+          operationId: `upload${name}`,
+          requestBody: { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } } } },
+          responses: { 201: { description: 'created', content: json(ref(name)) }, ...errors },
+        },
+      };
+    }
+    for (const [bname, bulkAction] of Object.entries(entity.bulk ?? {})) {
+      const bodySpec = collectActionBody(bulkAction, entity, model);
+      const itemIdSchema = key && key.length > 1 ? { type: 'string' } : idSchema(model, name);
+      const bulkResponses = bulkAction.delete === true
+        ? { 200: { description: 'ok', content: json({ type: 'object', required: ['deleted'], properties: { deleted: { type: 'integer' } } }) }, ...errors }
+        : { 200: { description: 'ok', content: json({ type: 'object', required: ['items', 'count'], properties: { items: { type: 'array', items: ref(name) }, count: { type: 'integer' } } }) }, ...errors };
+      paths[`${base}/bulk/${kebab(bname)}`] = {
+        post: {
+          operationId: `bulk${pascal(bname)}${name}`,
+          requestBody: {
+            required: true,
+            content: json({
+              type: 'object',
+              required: ['ids', ...bodySpec.required],
+              properties: { ids: { type: 'array', items: itemIdSchema }, ...bodySpec.properties },
+            }),
+          },
+          responses: bulkResponses,
+        },
+      };
+    }
+    const itemPath = `${base}${(key ?? ['id']).map((k) => `/{${k}}`).join('')}`;
+    const itemParams = idParamsOf(model, name);
+    paths[itemPath] = {
+      parameters: itemParams,
       get: { operationId: `get${name}`, responses: { 200: { description: 'ok', content: json(ref(name)) }, ...errors } },
       patch: {
         operationId: `update${name}`,
@@ -87,16 +247,42 @@ export function generateOpenApi(model) {
       },
       delete: { operationId: `delete${name}`, responses: { 204: { description: 'deleted' }, ...errors } },
     };
+    for (const [aname, action] of Object.entries(entity.actions ?? {})) {
+      if (action.delete === true && action.match) {
+        paths[`${base}/${kebab(aname)}`] = { post: actionOperation(aname, action) };
+      } else {
+        paths[`${itemPath}/${kebab(aname)}`] = { parameters: itemParams, post: actionOperation(aname, action) };
+      }
+    }
   }
-  schemas.ErrorResponse = {
-    type: 'object', required: ['error'],
-    properties: { error: { type: 'object', required: ['code', 'message'], properties: { code: { type: 'string' }, message: { type: 'string' }, fields: { type: 'object', additionalProperties: { type: 'string' } } } } },
+  schemas.ProblemDetails = {
+    type: 'object',
+    required: ['type', 'title', 'status'],
+    properties: {
+      type: { type: 'string' },
+      title: { type: 'string' },
+      status: { type: 'integer' },
+      detail: { type: 'string' },
+      errors: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['pointer', 'detail'],
+          properties: { pointer: { type: 'string' }, detail: { type: 'string' } },
+        },
+      },
+    },
   };
   return {
     openapi: '3.0.3',
     info: { title: model.title ?? 'My app', version: '1.0.0', description: 'Made by xoong model from the model file. Change the model, not this file.' },
     paths,
-    components: { responses: { Error: { description: 'error', content: json(ref('ErrorResponse')) } }, schemas },
+    components: {
+      responses: {
+        Error: { description: 'error', content: { 'application/problem+json': { schema: ref('ProblemDetails') } } },
+      },
+      schemas,
+    },
   };
 }
 
@@ -126,10 +312,10 @@ export const DIALECTS = {
     quote: (s) => `"${s}"`,
     id: 'INTEGER PRIMARY KEY AUTOINCREMENT',
     uuid: 'TEXT PRIMARY KEY', // the development backend makes the uuid
-    type: (f) => ({ string: 'TEXT', integer: 'INTEGER', number: 'REAL', boolean: 'INTEGER', date: 'TEXT', datetime: 'TEXT', json: 'TEXT', uuid: 'TEXT' })[f.type],
+    type: (f) => ({ string: 'TEXT', integer: 'INTEGER', number: 'REAL', boolean: 'INTEGER', date: 'TEXT', datetime: 'TEXT', json: 'TEXT', object: 'TEXT', list: 'TEXT', uuid: 'TEXT' })[f.type],
     checks(col, f) {
       const q = this.quote(col);
-      return [...enumCheck(this, col, f), ...(f.maxLength ? [`CHECK (length(${q}) <= ${f.maxLength})`] : []), ...(f.type === 'boolean' ? [`CHECK (${q} IN (0, 1))`] : []), ...(f.type === 'json' ? [`CHECK (json_valid(${q}))`] : [])];
+      return [...enumCheck(this, col, f), ...(f.maxLength ? [`CHECK (length(${q}) <= ${f.maxLength})`] : []), ...(f.type === 'boolean' ? [`CHECK (${q} IN (0, 1))`] : []), ...(isJsonField(f) ? [`CHECK (json_valid(${q}))`] : [])];
     },
     literal: (v) => (typeof v === 'string' ? sqlString(v) : typeof v === 'boolean' ? (v ? '1' : '0') : String(v)),
     now: (t) => (t === 'date' ? "(date('now'))" : "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"),
@@ -140,7 +326,7 @@ export const DIALECTS = {
     quote: (s) => `"${s}"`,
     id: 'INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY',
     uuid: 'UUID PRIMARY KEY DEFAULT gen_random_uuid()',
-    type: (f) => ({ string: f.maxLength ? `VARCHAR(${f.maxLength})` : 'TEXT', integer: 'INTEGER', number: 'DOUBLE PRECISION', boolean: 'BOOLEAN', date: 'DATE', datetime: 'TIMESTAMPTZ', json: 'JSONB', uuid: 'UUID' })[f.type],
+    type: (f) => ({ string: f.maxLength ? `VARCHAR(${f.maxLength})` : 'TEXT', integer: 'INTEGER', number: 'DOUBLE PRECISION', boolean: 'BOOLEAN', date: 'DATE', datetime: 'TIMESTAMPTZ', json: 'JSONB', object: 'JSONB', list: 'JSONB', uuid: 'UUID' })[f.type],
     checks(col, f) { return enumCheck(this, col, f); },
     literal: (v) => (typeof v === 'string' ? sqlString(v) : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v)),
     now: (t) => (t === 'date' ? 'CURRENT_DATE' : 'now()'),
@@ -151,7 +337,7 @@ export const DIALECTS = {
     quote: (s) => `\`${s}\``,
     id: 'INT AUTO_INCREMENT PRIMARY KEY',
     uuid: 'CHAR(36) PRIMARY KEY DEFAULT (UUID())',
-    type: (f) => ({ string: f.maxLength ? `VARCHAR(${f.maxLength})` : f.enum ? `VARCHAR(${Math.max(...f.enum.map((v) => String(v).length), 1)})` : 'TEXT', integer: 'INT', number: 'DOUBLE', boolean: 'BOOLEAN', date: 'DATE', datetime: 'DATETIME', json: 'JSON', uuid: 'CHAR(36)' })[f.type],
+    type: (f) => ({ string: f.maxLength ? `VARCHAR(${f.maxLength})` : f.enum ? `VARCHAR(${Math.max(...f.enum.map((v) => String(v).length), 1)})` : 'TEXT', integer: 'INT', number: 'DOUBLE', boolean: 'BOOLEAN', date: 'DATE', datetime: 'DATETIME', json: 'JSON', object: 'JSON', list: 'JSON', uuid: 'CHAR(36)' })[f.type],
     checks(col, f) { return enumCheck(this, col, f); }, // MySQL enforces CHECK from 8.0.16
     literal: (v) => (typeof v === 'string' ? sqlString(v) : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v)),
     now: (t) => (t === 'date' ? '(CURDATE())' : 'CURRENT_TIMESTAMP'),
@@ -166,8 +352,8 @@ export function defaultSql(/** @type {Dialect} */ d, /** @type {Field} */ f, /**
     if (!d.now) throw new ModelError(`${where}: the dialect ${d.name} has no definition for the default "now"`, 'Add a "now" function to the dialect object, or remove the default.');
     return d.now(f.type);
   }
-  if (f.type === 'json') {
-    if (!d.json) throw new ModelError(`${where}: the dialect ${d.name} has no definition for the default of a json field`, 'Add a "json" function to the dialect object, or remove the default.');
+  if (isJsonField(f)) {
+    if (!d.json) throw new ModelError(`${where}: the dialect ${d.name} has no definition for the default of a ${f.type} field`, 'Add a "json" function to the dialect object, or remove the default.');
     return d.json(JSON.stringify(f.default));
   }
   return d.literal(f.default);
@@ -214,6 +400,9 @@ export function generateSql(model, { dialect = 'sqlite' } = {}) {
       parts.push(...d.checks(col, f));
       lines.push(`  ${parts.join(' ')}`);
       if (f.type === 'ref' && f.to) keys.push(`  FOREIGN KEY (${d.quote(col)}) REFERENCES ${d.quote(tableOf(model, f.to))} (${d.quote(targetColumn(model, f.to))}) ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}`);
+    }
+    if (entity.softDelete && !entity.fields.deletedAt) {
+      lines.push(`  ${d.quote('deleted_at')} ${d.type({ type: 'datetime' })}`);
     }
     out.push('', `CREATE TABLE ${d.quote(tableOf(model, name))} (\n${[...lines, ...keys].join(',\n')}\n);`);
   }
