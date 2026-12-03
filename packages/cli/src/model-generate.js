@@ -55,17 +55,26 @@ function schemaOf(f, model) {
   return s;
 }
 
-/** The request body of a named write: one property per `{body.<name>}` placeholder, typed like the field it is written to, and always required. */
+/** The request body of a named write: one property per `{body.<name>}` placeholder (nested ones as objects), typed like the field it is written to, and always required. */
 function writeBody(/** @type {Record<string, any> | undefined} */ values, /** @type {import('./model.js').Entity} */ entity, /** @type {Model} */ model) {
-  /** @type {Record<string, any>} */ const properties = {};
+  /** @type {Record<string, any>} */ const root = { type: 'object', properties: {} };
+  /** @param {Record<string, any>} node @param {string[]} parts @param {any} leaf */
+  const add = (node, [head, ...rest], leaf) => {
+    node.required = [...new Set([...(node.required ?? []), head])];
+    if (!rest.length) { node.properties[head] ??= leaf; return; }
+    node.properties[head] ??= { type: 'object', properties: {} };
+    add(node.properties[head], rest, leaf);
+  };
   for (const [k, v] of Object.entries(values ?? {})) {
+    const whole = JSON.stringify(v).slice(1, -1);
     for (const [text, path] of JSON.stringify(v).matchAll(PLACEHOLDER)) {
       if (!path.startsWith('body.')) continue;
-      const name = path.slice(5).split('.')[0];
-      properties[name] ??= text === JSON.stringify(v).slice(1, -1) && entity.fields[k] ? schemaOf(entity.fields[k], model) : { type: 'string' };
+      const parts = path.slice(5).split('.');
+      const leaf = text === whole && entity.fields[k] && parts.length === 1 ? schemaOf(entity.fields[k], model) : { type: 'string' };
+      add(root, parts, leaf);
     }
   }
-  return Object.keys(properties).length ? { type: 'object', required: Object.keys(properties), properties } : null;
+  return Object.keys(root.properties).length ? root : null;
 }
 
 const ref = (/** @type {string} */ name) => ({ $ref: `#/components/schemas/${name}` });
