@@ -7,9 +7,9 @@
 import http from 'node:http';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { snake, tableOf, ModelError } from './model.js';
+import { snake, tableOf, targetColumn, ModelError } from './model.js';
 import { generateSql } from './model-generate.js';
-import { createBackendHandler as createHandler, createMemoryStore, createSqliteStore, BackendError } from './backend-handler.js';
+import { createBackendHandler as createHandler, createMemoryStore, createSqliteStore, BackendError, problemTitle } from './backend-handler.js';
 
 export { createMemoryStore, createSqliteStore, BackendError };
 
@@ -55,7 +55,7 @@ export async function openDatabase(model, file) {
       const f = entity.fields[key];
       const definition = new RegExp(`^  ("${column}" .*?),?$`, 'm').exec(sql.slice(sql.indexOf(`CREATE TABLE "${table}"`)))?.[1];
       if (!definition || f.unique || f.default === 'now' || (f.required && f.default === undefined)) { stuck.push(column); continue; }
-      const target = f.type === 'ref' && f.to ? ` REFERENCES "${tableOf(model, f.to)}" ("id") ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}` : '';
+      const target = f.type === 'ref' && f.to ? ` REFERENCES "${tableOf(model, f.to)}" ("${targetColumn(model, f.to)}") ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}` : '';
       db.exec(`ALTER TABLE "${table}" ADD COLUMN ${definition}${target}`);
     }
     if (entity.softDelete && !have.has('deleted_at')) {
@@ -80,15 +80,23 @@ const DEV_HEADERS = {
   'cache-control': 'no-store',
 };
 
+/** A body past this is read to the end (so the client gets its 413, not a reset); past this many bytes the connection is cut. */
+const MAX_DRAIN = 16 * MAX_BODY;
 const readNodeBody = (/** @type {import('node:http').IncomingMessage} */ req) => new Promise((resolve, reject) => {
   let size = 0;
+  let tooLarge = false;
   /** @type {Buffer[]} */ const chunks = [];
   req.on('data', (c) => {
     size += c.length;
-    if (size > MAX_BODY) { reject(new BackendError(413, 'The body is larger than 1 MB.')); req.destroy(); } else chunks.push(c);
+    if (size > MAX_DRAIN) { req.destroy(); return; }
+    if (size > MAX_BODY) {
+      if (!tooLarge) { tooLarge = true; chunks.length = 0; reject(new BackendError(413, 'The body is larger than 1 MB.')); }
+      return;
+    }
+    chunks.push(c);
   });
-  req.on('end', () => resolve(Buffer.concat(chunks)));
-  req.on('error', reject);
+  req.on('end', () => { if (!tooLarge) resolve(Buffer.concat(chunks)); });
+  req.on('error', (e) => { if (!tooLarge) reject(e); });
 });
 
 /** The handler of a model as a `node:http` listener, with the development CORS headers and the live stream. */
@@ -98,13 +106,14 @@ function devListener(/** @type {Model} */ model, /** @type {BackendStore} */ sto
   /** @type {http.RequestListener} */
   const handler = async (req, res) => {
     const method = (req.method ?? 'GET').toUpperCase();
-    const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
     /** @type {(response: Response) => Promise<void>} */
     const reply = async (response) => {
-      res.writeHead(response.status, { ...DEV_HEADERS, ...Object.fromEntries(response.headers) });
+      res.writeHead(response.status, { ...DEV_HEADERS, ...Object.fromEntries(response.headers), ...(response.status === 413 ? { connection: 'close' } : {}) });
       res.end(response.status === 204 ? undefined : Buffer.from(await response.arrayBuffer()));
     };
     const problem = (/** @type {number} */ status, /** @type {string} */ title, /** @type {string} */ detail) => new Response(JSON.stringify({ type: 'about:blank', title, status, detail }), { status, headers: { 'content-type': 'application/problem+json; charset=utf-8' } });
+    let url;
+    try { url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`); } catch { await reply(problem(400, problemTitle(400), 'The Host header or the request target is not a valid URL.')); return; }
     if (method === 'OPTIONS') { res.writeHead(204, DEV_HEADERS); res.end(); return; }
     if (url.pathname === STREAM_PATH && method === 'GET') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'access-control-allow-origin': '*' });
@@ -123,7 +132,7 @@ function devListener(/** @type {Model} */ model, /** @type {BackendStore} */ sto
       await reply(response ?? problem(404, 'Not Found', `No operation for ${method} ${url.pathname}.`));
     } catch (err) {
       if (!(err instanceof BackendError)) console.error('xoong backend:', err);
-      await reply(err instanceof BackendError ? problem(err.status, 'Content Too Large', err.detail) : problem(500, 'Internal Server Error', 'Something went wrong in the development backend; see its console.'));
+      await reply(err instanceof BackendError ? problem(err.status, problemTitle(err.status), err.detail) : problem(500, problemTitle(500), 'Something went wrong in the development backend; see its console.'));
     }
   };
   return { handler, close() { for (const res of listeners) res.end(); listeners.clear(); } };

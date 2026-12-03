@@ -353,3 +353,14 @@ test('an integer enum, a unique constraint on several fields, and a table name o
     assert.equal((await call(b, 'GET', '/site-themes')).status, 404, 'the path is the table name');
   } finally { await b.close(); }
 });
+
+test('a body over 1 MB is a 413 problem with its own title, on the development server', async () => {
+  const b = await startBackend(model, { port: 0, db: ':memory:' });
+  try {
+    const res = await fetch(`${b.url}/users`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x'.repeat(1024 * 1024 + 10) }) });
+    assert.equal(res.status, 413);
+    assert.equal(res.headers.get('content-type'), 'application/problem+json; charset=utf-8');
+    assert.equal((await res.json()).title, 'Content Too Large');
+    assert.equal((await call(b, 'GET', '/users')).status, 200, 'the server still answers after a 413');
+  } finally { await b.close(); }
+});

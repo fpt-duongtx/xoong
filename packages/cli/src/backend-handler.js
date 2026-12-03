@@ -30,10 +30,12 @@ export { createMemoryStore, createSqliteStore } from './backend-store.js';
 const MAX_BODY = 1024 * 1024;
 /** @type {Record<number, string>} */
 const TITLES = { 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 409: 'Conflict', 413: 'Content Too Large', 422: 'Unprocessable Content', 500: 'Internal Server Error' };
+/** The RFC 9457 `title` of a status. */
+export const problemTitle = (/** @type {number} */ status) => TITLES[status] ?? 'Error';
 
 /** An RFC 9457 problem: `errors` holds one `{ pointer, detail }` per field (`#/slug`). */
 const problem = (/** @type {number} */ status, /** @type {string} */ detail, /** @type {{ pointer: string, detail: string }[]} */ errors = []) => new Response(
-  JSON.stringify({ type: 'about:blank', title: TITLES[status] ?? 'Error', status, detail, ...(errors.length ? { errors } : {}) }),
+  JSON.stringify({ type: 'about:blank', title: problemTitle(status), status, detail, ...(errors.length ? { errors } : {}) }),
   { status, headers: { 'content-type': 'application/problem+json; charset=utf-8' } },
 );
 const send = (/** @type {number} */ status, /** @type {any} */ body) => (status === 204 || body === undefined
@@ -46,15 +48,35 @@ function asBackendError(/** @type {any} */ err) {
   if (!err || typeof err !== 'object') return null;
   const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : null;
   const detail = String(err.detail ?? err.message ?? 'Some fields are not valid.');
-  if (Array.isArray(err.errors) && err.errors.length) return new BackendError(status ?? 422, detail, err.errors);
+  const listed = Array.isArray(err.errors) && err.errors.length && err.errors.every((e) => e && typeof e === 'object' && typeof e.pointer === 'string');
+  if (listed) return new BackendError(status ?? 422, detail, err.errors);
   if (isPlainObject(err.fields) && Object.keys(err.fields).length) return new BackendError(status ?? 422, detail, err.fields);
   if (typeof err.pointer === 'string' || typeof err.field === 'string') return new BackendError(status ?? 422, 'Some fields are not valid.', [{ pointer: toPointer(err.pointer ?? err.field), detail }]);
   return status ? new BackendError(status, detail) : null;
 }
 
+/** The text of a request body, read up to 1 MB: a larger one is refused as it arrives, not after it is all in memory. */
+async function readText(/** @type {Request} */ request) {
+  if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) throw new BackendError(413, 'The body is larger than 1 MB.');
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  /** @type {Uint8Array[]} */ const parts = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY) { await reader.cancel(); throw new BackendError(413, 'The body is larger than 1 MB.'); }
+    parts.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) { bytes.set(part, at); at += part.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
+
 async function readJson(/** @type {Request} */ request, /** @type {boolean} */ emptyIsObject) {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).length > MAX_BODY) throw new BackendError(413, 'The body is larger than 1 MB.');
+  const raw = await readText(request);
   if (!raw.trim() && emptyIsObject) return {};
   try { return JSON.parse(raw); } catch { throw new BackendError(400, 'The body is not valid JSON.'); }
 }
