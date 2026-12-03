@@ -81,4 +81,6 @@ Errors state the fix. Docs are short and example-first. A machine-readable spec
 - A third-party component marketplace (the built-in set is deliberately small).
 - Supporting browsers that lack custom elements, ES modules or CSS custom
   properties.
-- Owning your backend. xoong never contains business logic.
+- Owning your backend. xoong never contains business logic. It can run the rules that follow from a data model and the backend contract
+  (validation, unique, references, lists, timestamps), as a library the app mounts and extends with its own hooks
+  ([ADR-0017](decisions/0017-backend-rules-library.md)). A rule about another record, a condition or the person asking is the app's.
