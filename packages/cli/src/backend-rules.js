@@ -63,10 +63,24 @@ export class BackendError extends Error {
   }
 }
 /** `slug`, `/slug`, `title.en` and `#/title/en` all name the same field. */
-export const toPointer = (/** @type {string} */ key) => (key.startsWith('#/') ? key : `#/${key.replace(/^\/+/, '').replaceAll('.', '/')}`);
+export const toPointer = (/** @type {any} */ key) => { const s = String(key ?? ''); return s.startsWith('#/') ? s : `#/${s.replace(/^\/+/, '').replaceAll('.', '/')}`; };
+/** The store key of a composite record: each part encoded, so a part that holds a "/" cannot be taken for two. */
+export const keyString = (/** @type {any[]} */ parts) => parts.map((p) => encodeURIComponent(String(p))).join('/');
+export const keyParts = (/** @type {string} */ key) => String(key).split('/').map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
+
+/** The defaults of an object's fields, filled in wherever the object is given (recursively): what the model says is there when it is not sent. */
+const withDefaults = (/** @type {Field} */ f, /** @type {any} */ v) => {
+  if (f.type !== 'object' || !f.fields || !isPlainObject(v)) return v;
+  const out = { ...v };
+  for (const [k, sub] of Object.entries(f.fields)) {
+    if (out[k] === undefined && sub.default !== undefined) out[k] = sub.default === 'now' ? undefined : structuredClone(sub.default);
+    if (out[k] !== undefined) out[k] = withDefaults(sub, out[k]);
+  }
+  return out;
+};
 const invalid = (/** @type {ProblemError[]} */ errors) => new BackendError(422, errors.length === 1 ? `${errors[0].pointer.slice(2)} ${errors[0].detail}` : 'Some fields are not valid.', errors);
 
-const readPath = (/** @type {any} */ obj, /** @type {string} */ path) => path.split('.').reduce((cur, part) => (cur !== null && typeof cur === 'object' ? cur[part] : undefined), obj);
+const readPath = (/** @type {any} */ obj, /** @type {string} */ path) => path.split('.').reduce((cur, part) => (cur !== null && typeof cur === 'object' && Object.hasOwn(cur, part) ? cur[part] : undefined), obj);
 
 function matchesSearch(/** @type {any} */ value, /** @type {string} */ needle) {
   if (value === null || value === undefined) return false;
@@ -117,7 +131,7 @@ export function createRules(model, store, { hooks = {}, onEvent = () => {} } = {
     .map(({ key, field }) => ({ child, key, onDelete: field.onDelete ?? 'restrict' })));
 
   /** How the store names a row: its id, its key (parts joined with /) or "singleton". */
-  const storeKey = (/** @type {Meta} */ e, /** @type {Row} */ row) => (e.singleton ? SINGLETON_ID : e.ids.length === 1 ? row[e.ids[0].name] : e.ids.map((c) => String(row[c.name])).join('/'));
+  const storeKey = (/** @type {Meta} */ e, /** @type {Row} */ row) => (e.singleton ? SINGLETON_ID : e.ids.length === 1 ? row[e.ids[0].name] : keyString(e.ids.map((c) => row[c.name])));
   const eventId = (/** @type {Meta} */ e, /** @type {Row} */ row) => String(storeKey(e, row));
   const live = (/** @type {Meta} */ e, /** @type {Row | null | undefined} */ row) => Boolean(row) && !(e.softDelete && row?.deletedAt != null);
   const pub = (/** @type {Meta} */ e, /** @type {Row} */ row) => {
@@ -132,10 +146,10 @@ export function createRules(model, store, { hooks = {}, onEvent = () => {} } = {
   const parse = (/** @type {Field} */ f, /** @type {string} */ raw) => (f.type === 'integer' ? (/^\d+$/.test(raw) ? Number(raw) : undefined) : f.type === 'uuid' ? (UUID.test(raw) ? raw : undefined) : raw);
   /** The store key named by the parts of a path or by one id value (composite keys: parts joined with /). */
   const keyFrom = (/** @type {Meta} */ e, /** @type {any} */ id) => {
-    const parts = Array.isArray(id) ? id.map(String) : e.ids.length > 1 ? String(id).split('/') : [String(id)];
+    const parts = Array.isArray(id) ? id.map(String) : e.ids.length > 1 ? keyParts(id) : [String(id)];
     const values = parts.length === e.ids.length ? parts.map((p, i) => parse(e.ids[i].field, p)) : [undefined];
     if (values.includes(undefined)) throw new BackendError(404, `${e.name} ${parts.join('/')} does not exist.`);
-    return values.length === 1 ? values[0] : values.map(String).join('/');
+    return values.length === 1 ? values[0] : keyString(values);
   };
 
   // ---- writes: one at a time, in a transaction (or undone by hand), events sent after the commit ----
@@ -205,9 +219,12 @@ export function createRules(model, store, { hooks = {}, onEvent = () => {} } = {
   /** Every field that is new or changed (all of them for a new record): its type and constraints, and that a reference points at a live record. */
   const checkRow = async (/** @type {Meta} */ e, /** @type {Row} */ row, /** @type {Row | null} */ previous, /** @type {ProblemError[]} */ errors = []) => {
     for (const { key, field } of e.fields) {
+      if (field.type === 'object' && row[key] !== undefined) row[key] = withDefaults(field, row[key]);
       if (key === 'createdAt' || key === 'updatedAt' || errors.some((x) => x.pointer === `#/${key}`) || (previous && same(row[key], previous[key]))) continue;
       const before = errors.length;
       if (e.keyed?.includes(key) && (row[key] === null || row[key] === undefined)) { errors.push({ pointer: `#/${key}`, detail: 'is required' }); continue; }
+      if (e.keyed?.includes(key) && field.type === 'integer' && !(Number.isInteger(row[key]) && row[key] > 0)) { errors.push({ pointer: `#/${key}`, detail: 'must be a whole number above 0' }); continue; }
+      if (e.keyed?.includes(key) && field.type === 'string' && row[key] === '') { errors.push({ pointer: `#/${key}`, detail: 'must not be empty' }); continue; }
       fieldProblems(field, row[key], `#/${key}`, errors, field.type === 'ref' ? refTarget(field) : undefined);
       if (errors.length === before && field.type === 'ref' && row[key] !== null && row[key] !== undefined) {
         const target = metaOf(/** @type {string} */ (field.to));
@@ -222,13 +239,16 @@ export function createRules(model, store, { hooks = {}, onEvent = () => {} } = {
    */
   const checkUnique = async (/** @type {Meta} */ e, /** @type {Row} */ row, /** @type {Row | null} */ previous, /** @type {Map<string, Row>} */ planned = new Map()) => {
     if (e.singleton) return;
-    const own = previous ? String(storeKey(e, previous)) : null;
-    const others = (await store.list(e.name)).filter((r) => String(storeKey(e, r)) !== own).map((r) => planned.get(String(storeKey(e, r))) ?? r);
     const touched = (/** @type {string[]} */ cols) => !previous || cols.some((k) => !same(row[k], previous[k]));
-    const sets = [...(e.keyed && !previous ? [e.keyed] : []), ...e.fields.filter(({ field }) => field.unique).map(({ key }) => [key]), ...e.unique];
+    const sets = [...(e.keyed && !previous ? [e.keyed] : []), ...e.fields.filter(({ field }) => field.unique).map(({ key }) => [key]), ...e.unique]
+      .filter((cols) => touched(cols) && !cols.some((k) => row[k] === null || row[k] === undefined));
+    if (!sets.length) return;
+    const own = previous ? String(storeKey(e, previous)) : null;
+    // The stored state of every other record, and the new state of the others in the batch. A value a batch record holds now counts too, so a
+    // bulk write cannot move a value onto a record that still holds it (a swap), whatever order the rows are written in.
+    const others = [...(await store.list(e.name)).filter((r) => String(storeKey(e, r)) !== own), ...[...planned].filter(([k]) => k !== own).map(([, r]) => r)];
     /** @type {Set<string>} */ const used = new Set();
     for (const cols of sets) {
-      if (!touched(cols) || cols.some((k) => row[k] === null || row[k] === undefined)) continue;
       if (others.some((r) => cols.every((k) => same(r[k], row[k])))) cols.forEach((k) => used.add(k));
     }
     if (used.size) throw invalid([...used].map((k) => ({ pointer: `#/${k}`, detail: 'is already used' })));
@@ -341,9 +361,12 @@ export function createRules(model, store, { hooks = {}, onEvent = () => {} } = {
         children.push({ ...dep, row: child });
       }
     }
-    for (const { child, key: ref, onDelete, row: childRow } of children) {
-      const childKey = storeKey(child, childRow);
+    for (const { child, key: ref, onDelete, row: listed } of children) {
+      const childKey = storeKey(child, listed);
       if (seen.has(`${child.name}#${childKey}`)) continue;
+      // An earlier step of this delete may have changed or removed the record: act on what is stored now.
+      const childRow = await store.get(child.name, childKey);
+      if (!childRow || (soft && !live(child, childRow)) || !same(childRow[ref], target)) continue;
       if (onDelete === 'cascade') await destroy(child, childRow, childKey, soft, now, seen);
       else if (!soft) await updateRow(child, childKey, { ...childRow, [ref]: null, ...(child.fieldMap.has('updatedAt') ? { updatedAt: now } : {}) }, childRow);
     }
@@ -351,13 +374,13 @@ export function createRules(model, store, { hooks = {}, onEvent = () => {} } = {
     else await removeRow(e, key, row);
     emit({ type: 'resync' });
   };
-  const remove = async (/** @type {Meta} */ e, /** @type {any} */ id, /** @type {any} */ context, hooked = true, action = 'delete', hard = false) => {
-    const { row, key } = await find(e, id, hard);
-    const previous = pub(e, row);
+  const removeFound = async (/** @type {Meta} */ e, /** @type {{ row: Row, key: any }} */ found, /** @type {any} */ context, hooked = true, action = 'delete', hard = false) => {
+    const previous = pub(e, found.row);
     await before(e, action, {}, previous, context, hooked);
-    await destroy(e, row, key, e.softDelete && !hard, new Date().toISOString(), new Set());
+    await destroy(e, found.row, found.key, e.softDelete && !hard, new Date().toISOString(), new Set());
     await after(e, action, null, previous, context, hooked);
   };
+  const remove = async (/** @type {Meta} */ e, /** @type {any} */ id, /** @type {any} */ context, hooked = true, action = 'delete', hard = false) => removeFound(e, await find(e, id, hard), context, hooked, action, hard);
 
   /** @type {BackendDb} */
   const db = {
@@ -389,7 +412,7 @@ export function createRules(model, store, { hooks = {}, onEvent = () => {} } = {
       for (const { key, field } of e.fields) {
         const raw = query.get(key);
         if (raw === null || raw === '' || !(field.enum || field.type === 'boolean' || field.type === 'ref')) continue;
-        const value = field.type === 'boolean' ? ({ true: true, false: false })[/** @type {'true'} */ (raw)] : field.type === 'ref' ? parse(refTarget(field), raw) : field.type === 'integer' ? (/^-?\d+$/.test(raw) ? Number(raw) : undefined) : raw;
+        const value = field.type === 'boolean' ? (raw === 'true' ? true : raw === 'false' ? false : undefined) : field.type === 'ref' ? parse(refTarget(field), raw) : field.type === 'integer' ? (/^-?\d+$/.test(raw) ? Number(raw) : undefined) : raw;
         if (value === undefined || (field.enum && !(/** @type {any[]} */ (field.enum)).includes(value))) throw new BackendError(400, `${key} must be ${field.enum ? `one of ${field.enum.join(', ')}` : field.type === 'boolean' ? 'true or false' : `the id of a ${field.to}`}.`);
         filters.push({ key, value });
       }
@@ -434,10 +457,21 @@ export function createRules(model, store, { hooks = {}, onEvent = () => {} } = {
       const { ids, ...rest } = raw;
       if (!Array.isArray(ids) || !ids.length) throw invalid([{ pointer: '#/ids', detail: 'must be a list of one or more ids' }]);
       const now = new Date().toISOString();
+      const hard = Boolean(def.delete || (def.set && 'deletedAt' in def.set));
+      // Every id must name a record (404 otherwise), and the same record named twice (1 and "1") is one record.
       const targets = [];
-      for (const id of new Set(ids.map((i) => (Array.isArray(i) ? i.join('/') : i)))) targets.push(await find(e, id, Boolean(def.delete || (def.set && 'deletedAt' in def.set))));
+      const seenKeys = new Set();
+      for (const id of ids) {
+        const found = await find(e, id, hard);
+        const k = String(storeKey(e, found.row));
+        if (!seenKeys.has(k)) { seenKeys.add(k); targets.push(found); }
+      }
       if (def.delete) {
-        for (const { row } of targets) await remove(e, storeKey(e, row), context, true, name, true);
+        for (const found of targets) {
+          // A record an earlier removal in this batch already took (a cascade) is gone, not an error.
+          const row = await store.get(e.name, found.key);
+          if (row) await removeFound(e, { row, key: found.key }, context, true, name, true);
+        }
         return { status: 204 };
       }
       const plans = [];
