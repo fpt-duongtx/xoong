@@ -58,26 +58,28 @@ test('creates, reads, lists, updates and deletes a record, and answers the contr
   } finally { await b.close(); }
 });
 
+const fieldErrors = (json) => Object.fromEntries((json.errors ?? []).map((e) => [e.pointer, e.detail]));
+
 test('refuses what the model does not allow, with the field messages the contract asks for', async () => {
   const b = await startBackend(model, { port: 0, db: ':memory:' });
   try {
     const bad = await call(b, 'POST', '/users', { name: 'x'.repeat(21), email: 'nope', role: 'root', extra: 1 });
     assert.equal(bad.status, 422);
-    assert.equal(bad.type, 'application/json; charset=utf-8');
-    assert.deepEqual(Object.keys(bad.json.error.fields).sort(), ['email', 'extra', 'name', 'role']);
-    assert.equal((await call(b, 'POST', '/users', {})).json.error.fields.name, 'is required');
+    assert.equal(bad.type, 'application/problem+json; charset=utf-8');
+    assert.deepEqual(Object.keys(fieldErrors(bad.json)).sort(), ['#/email', '#/extra', '#/name', '#/role']);
+    assert.equal(fieldErrors((await call(b, 'POST', '/users', {})).json)['#/name'], 'is required');
 
     await call(b, 'POST', '/users', { name: 'A', email: 'a@example.com' });
     const dup = await call(b, 'POST', '/users', { name: 'B', email: 'a@example.com' });
     assert.equal(dup.status, 422);
-    assert.deepEqual(dup.json.error.fields, { email: 'is already used' });
+    assert.deepEqual(dup.json.errors, [{ pointer: '#/email', detail: 'is already used' }]);
 
     assert.equal((await call(b, 'PATCH', '/users/1', { name: null })).status, 422);
     assert.equal((await call(b, 'GET', '/users?sort=nothing')).status, 400);
     assert.equal((await call(b, 'GET', '/users?limit=0')).status, 400);
     assert.equal((await call(b, 'GET', '/users?role=root')).status, 400);
     assert.equal((await call(b, 'GET', '/users/abc')).status, 404);
-    assert.equal((await call(b, 'GET', '/nothing')).json.error.code, 'not_found');
+    assert.equal((await call(b, 'GET', '/nothing')).json.status, 404);
     assert.equal((await call(b, 'PUT', '/users/1', {})).status, 405);
     const res = await fetch(b.url + '/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{not json' });
     assert.equal(res.status, 400);
@@ -197,14 +199,14 @@ test('uuid ids, json values and references work, and a reference to nothing is a
 
     const ghost = await call(b, 'POST', '/posts', { title: 'x', authorId: '11111111-1111-4111-8111-111111111111' });
     assert.equal(ghost.status, 422);
-    assert.equal(ghost.json.error.fields.authorId, 'does not exist in Member');
-    assert.equal((await call(b, 'POST', '/posts', { title: 'x', authorId: 7 })).json.error.fields.authorId, 'must be the uuid of a record');
+    assert.equal(fieldErrors(ghost.json)['#/authorId'], 'does not exist in Member');
+    assert.equal(fieldErrors((await call(b, 'POST', '/posts', { title: 'x', authorId: 7 })).json)['#/authorId'], 'must be the uuid of a record');
     assert.equal((await call(b, 'PATCH', `/posts/${post.json.id}`, { editorId: '11111111-1111-4111-8111-111111111111' })).status, 422);
 
     // restrict: the author is still used; after the post is gone it can be deleted
     const used = await call(b, 'DELETE', `/members/${ada.json.id}`);
     assert.equal(used.status, 409);
-    assert.equal(used.json.error.code, 'conflict');
+    assert.equal(used.json.status, 409);
     assert.equal((await call(b, 'DELETE', `/posts/${post.json.id}`)).status, 204);
     assert.equal((await call(b, 'DELETE', `/members/${ada.json.id}`)).status, 204);
     assert.equal((await call(b, 'GET', '/members?sort=prefs')).status, 400, 'json cannot be sorted');
@@ -260,7 +262,7 @@ test('a plain uuid field, a default of now, and a json default', async () => {
     assert.deepEqual(made.json.settings, { theme: 'light' });
     assert.equal(made.json.externalId, null);
     assert.equal((await call(b, 'POST', '/leads', { externalId: '11111111-1111-4111-8111-111111111111' })).status, 201);
-    assert.equal((await call(b, 'POST', '/leads', { externalId: 'nope' })).json.error.fields.externalId, 'must be a uuid');
+    assert.equal(fieldErrors((await call(b, 'POST', '/leads', { externalId: 'nope' })).json)['#/externalId'], 'must be a uuid');
     assert.equal((await call(b, 'PATCH', `/leads/${made.json.id}`, { settings: { theme: 'dark' } })).json.settings.theme, 'dark');
   } finally { await b.close(); }
 });
@@ -279,16 +281,16 @@ test('an entity with a key: records are named by it, a composite key has several
     assert.equal(made.status, 201);
     assert.deepEqual(made.json, { oldSlug: 'old-post', target: '/new' }, 'no id: the key names the record');
     assert.deepEqual((await call(b, 'GET', '/redirects/old-post')).json, made.json);
-    assert.equal((await call(b, 'POST', '/redirects', { target: 'x' })).json.error.fields.oldSlug, 'is required');
-    assert.deepEqual((await call(b, 'POST', '/redirects', { oldSlug: 'old-post' })).json.error.fields, { oldSlug: 'is already used' });
-    assert.equal((await call(b, 'PATCH', '/redirects/old-post', { oldSlug: 'other' })).json.error.fields.oldSlug, 'is the key of the record and cannot be changed');
+    assert.equal(fieldErrors((await call(b, 'POST', '/redirects', { target: 'x' })).json)['#/oldSlug'], 'is required');
+    assert.deepEqual(fieldErrors((await call(b, 'POST', '/redirects', { oldSlug: 'old-post' })).json), { '#/oldSlug': 'is already used' });
+    assert.equal(fieldErrors((await call(b, 'PATCH', '/redirects/old-post', { oldSlug: 'other' })).json)['#/oldSlug'], 'is the key of the record and cannot be changed');
     assert.equal((await call(b, 'PATCH', '/redirects/old-post', { target: '/newer' })).json.target, '/newer');
     assert.equal((await call(b, 'GET', '/redirects/missing')).status, 404);
     assert.deepEqual((await call(b, 'GET', '/redirects?sort=-oldSlug')).json.items.map((r) => r.oldSlug), ['old-post']);
 
     // a reference to a keyed entity holds its key
     assert.equal((await call(b, 'POST', '/visits', { redirect: 'old-post' })).status, 201);
-    assert.equal((await call(b, 'POST', '/visits', { redirect: 'nope' })).json.error.fields.redirect, 'does not exist in Redirect');
+    assert.equal(fieldErrors((await call(b, 'POST', '/visits', { redirect: 'nope' })).json)['#/redirect'], 'does not exist in Redirect');
     assert.equal((await call(b, 'DELETE', '/redirects/old-post')).status, 409);
 
     // a composite key: two path parts, both given on create
@@ -298,8 +300,8 @@ test('an entity with a key: records are named by it, a composite key has several
     assert.deepEqual(tag.json, { articleId: article.id, tag: 'news' });
     assert.equal((await call(b, 'GET', `/article-tags/${article.id}/news`)).status, 200);
     assert.equal((await call(b, 'GET', `/article-tags/${article.id}`)).status, 404, 'one part is not enough');
-    assert.deepEqual((await call(b, 'POST', '/article-tags', { articleId: article.id, tag: 'news' })).json.error.fields, { articleId: 'is already used', tag: 'is already used' });
-    assert.equal((await call(b, 'POST', '/article-tags', { articleId: 'nope', tag: 'x' })).json.error.fields.articleId, 'must be the uuid of a record');
+    assert.deepEqual(fieldErrors((await call(b, 'POST', '/article-tags', { articleId: article.id, tag: 'news' })).json), { '#/articleId': 'is already used', '#/tag': 'is already used' });
+    assert.equal(fieldErrors((await call(b, 'POST', '/article-tags', { articleId: 'nope', tag: 'x' })).json)['#/articleId'], 'must be the uuid of a record');
     // one-to-one: the key is a reference
     assert.equal((await call(b, 'POST', '/regions', { userId: article.id, zone: 'north' })).status, 201);
     assert.equal((await call(b, 'GET', `/regions/${article.id}`)).json.zone, 'north');
@@ -341,9 +343,9 @@ test('an integer enum, a unique constraint on several fields, and a table name o
     assert.equal((await call(b, 'POST', '/redirects', { fromPath: '/a', host: 'y.io', statusCode: 302 })).status, 201, 'the same path on another host');
     const dup = await call(b, 'POST', '/redirects', { fromPath: '/a', host: 'x.io' });
     assert.equal(dup.status, 422);
-    assert.deepEqual(dup.json.error.fields, { fromPath: 'is already used', host: 'is already used' });
-    assert.equal((await call(b, 'POST', '/redirects', { fromPath: '/b', host: 'x.io', statusCode: 200 })).json.error.fields.statusCode, 'must be one of 301, 302, 308');
-    assert.equal((await call(b, 'POST', '/redirects', { fromPath: '/b', host: 'x.io', statusCode: '301' })).json.error.fields.statusCode, 'must be a whole number');
+    assert.deepEqual(fieldErrors(dup.json), { '#/fromPath': 'is already used', '#/host': 'is already used' });
+    assert.equal(fieldErrors((await call(b, 'POST', '/redirects', { fromPath: '/b', host: 'x.io', statusCode: 200 })).json)['#/statusCode'], 'must be one of 301, 302, 308');
+    assert.equal(fieldErrors((await call(b, 'POST', '/redirects', { fromPath: '/b', host: 'x.io', statusCode: '301' })).json)['#/statusCode'], 'must be a whole number');
     assert.equal((await call(b, 'GET', '/redirects?statusCode=302')).json.total, 1);
     assert.equal((await call(b, 'GET', '/redirects?statusCode=200')).status, 400);
     assert.equal((await call(b, 'POST', '/site-theme', { name: 'dark' })).status, 201);
