@@ -4,7 +4,7 @@
  * an app with its own database writes the same five methods (and `transaction` when it can) over it.
  */
 import { snake, tableOf, idKind, keyOf, targetField, ModelError } from './model.js';
-import { BackendError, SINGLETON_ID } from './backend-rules.js';
+import { BackendError, SINGLETON_ID, keyString, keyParts } from './backend-rules.js';
 
 /** @typedef {import('./model.js').Model} Model @typedef {import('./model.js').Field} Field @typedef {import('./backend-rules.js').BackendStore} BackendStore */
 
@@ -31,7 +31,7 @@ export function createMemoryStore(model) {
     const e = model.entities[entity];
     if (e.singleton) return SINGLETON_ID;
     const key = keyOf(e);
-    return key ? key.map((k) => String(row[k])).join('/') : String(row.id);
+    return key ? keyString(key.map((k) => row[k])) : String(row.id);
   };
   return {
     list: (entity) => [...table(entity).values()].map((r) => structuredClone(r)),
@@ -86,7 +86,7 @@ export function createSqliteStore(model, db) {
   };
   const idValues = (/** @type {any} */ meta, /** @type {any} */ id) => {
     if (meta.singleton) return [1];
-    const parts = meta.ids.length === 1 ? [id] : String(id).split('/');
+    const parts = meta.ids.length === 1 ? [id] : keyParts(id);
     return meta.ids.map((/** @type {any} */ c, /** @type {number} */ i) => (c.field.type === 'integer' ? Number(parts[i]) : parts[i]));
   };
   const where = (/** @type {any} */ meta) => meta.ids.map((/** @type {any} */ c) => `${q(c.column)} = ?`).join(' AND ');
@@ -142,9 +142,10 @@ export function createSqliteStore(model, db) {
       return run(meta, 'remove', () => db.prepare(`DELETE FROM ${q(meta.table)} WHERE ${where(meta)}`).run(...idValues(meta, id))).changes > 0;
     },
     async transaction(fn) {
-      if (depth++) { try { return await fn(); } finally { depth--; } }
+      if (depth) return fn();
       db.exec('BEGIN IMMEDIATE');
-      try { const result = await fn(); db.exec('COMMIT'); return result; } catch (err) { db.exec('ROLLBACK'); throw err; } finally { depth--; }
+      depth = 1;
+      try { const result = await fn(); db.exec('COMMIT'); return result; } catch (err) { try { db.exec('ROLLBACK'); } catch { /* no transaction left to undo */ } throw err; } finally { depth = 0; }
     },
   };
 }
