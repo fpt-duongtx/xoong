@@ -63,6 +63,12 @@ what a production app mounts in its own server.
 - The library is a new surface of `@xoong/cli`. It is Draft like the model: a change is a `breaking:` line in `CHANGELOG.md`.
 - A store without `transaction` serializes writes in one process; two processes over one database need a store with transactions.
 - The handler loads every row of an entity to filter and sort (fine for a CMS and a dev backend). A store that can query is a later, optional method.
+- The same full scan applies to writes, which is the cost to know before a table grows: a write that touches a `unique` field or a unique list reads every row of
+  that entity, and a delete reads every row of each entity that references the deleted one (for `restrict`, `cascade` and `set null`). A write that touches
+  neither reads nothing extra. A hook's `db.list` reads the whole entity too. The planned fix is an optional store method that answers "is there a row with these
+  values" and "which rows reference this id", which needs an index in the store; nothing else in the port changes.
+- Writes are serialized by one queue per handler instance. Two handler instances over one database are not serialized by the library; the store's transaction
+  is what keeps them consistent.
 
 ## Not in this decision
 
