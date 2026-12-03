@@ -241,7 +241,7 @@
 </ul>
 
 <h2 id="errors">Errors</h2>
-<p>Any <code>4xx</code> or <code>5xx</code> with a JSON body. RFC 9457 <code>application/problem+json</code> is preferred; the compact <code>{ "error": { "code", "message", "fields" } }</code> of the example backend works the same way. Field messages go next to the inputs, keyed by the dotted path of the input. The error shapes of FastAPI, Laravel and Rails, Django REST, Spring, Zod and JSON:API are understood as they are.</p>
+<p>Any <code>4xx</code> or <code>5xx</code> with a JSON body. RFC 9457 <code>application/problem+json</code> is preferred, with <code>errors: [{ "pointer": "#/email", "detail": "is not valid" }]</code> (<code>/email</code> works too, <code>#/address/city</code> for a nested field); the compact <code>{ "error": { "code", "message", "fields" } }</code> of the example backend works the same way. Field messages go next to the inputs, keyed by the dotted path of the input. The error shapes of FastAPI, Laravel and Rails, Django REST, Spring, Zod and JSON:API are understood as they are.</p>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Status</th><th>What the screen does</th></tr></thead>
 <tbody>
@@ -295,7 +295,7 @@
 <tr><td><code>XB33</code></td><td>error</td><td>An event type is not patch, upsert, delete or resync.</td></tr>
 <tr><td><code>XB34</code></td><td>error</td><td>A patch, upsert or delete event has no <code>entity</code> or no <code>id</code>.</td></tr>
 </tbody></table></div>
-<p>No backend yet? <a href="cli.html#xoong-backend"><code>xoong backend model.json</code></a> runs a development one from a data model, and it passes this check. It is for development only.</p>
+<p>No backend yet? <a href="cli.html#xoong-backend"><code>xoong backend model.json</code></a> runs a development one from a data model, and it passes this check. It is for development only. To serve the same model in production, mount <code>createBackendHandler(model, store, options)</code> from <code>@xoong/cli/backend</code> in your own server: it does what this page asks that follows from the model, over your database, and leaves authentication and business rules to your code and its <code>beforeWrite</code> and <code>afterWrite</code> hooks (<code>docs/decisions/0017-backend-rules-library.md</code>).</p>
 <p><strong>See also:</strong> <a href="data.html">Data and tables</a> · <a href="cli.html#xoong-check-backend">xoong check-backend</a> · <a href="codes.html">Error codes</a></p>
 
 <nav class="pager" aria-label="Pages"><a rel="prev" href="cli.html"><small>Previous</small><span>Command line</span></a><a rel="next" href="mcp.html"><small>Next</small><span>MCP server</span></a></nav>

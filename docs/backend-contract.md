@@ -31,6 +31,9 @@ It is an example, not a product.
 | `sort` is a field name, `-name` for descending; an unknown field is a `400` | Header buttons set `sort` to `name`, then `-name`. The server sorts. |
 | A filter is a query parameter with the field's name (`status=active`) | `filters="status"` on a table sets exactly that. An empty value is left out. |
 | A single record is `GET /things/{id}`, `404` when it does not exist | A detail view shows the server's error as it is. |
+| Optional: `q` searches, `counts` gives the number of rows per value of one field, before that field's own filter | `filters="q:Search"` sets `q`; a tab can show `{counts.draft}`. |
+| A record that is deleted but can be restored (soft delete) is left out of lists and is a `404` | A screen never shows a row the user just deleted. |
+| Settings with one record (a singleton) are `GET` and `PUT /settings`, with no id | `PUT` takes the fields to change, like `PATCH`. |
 
 A response wrapped in an envelope (`{ code, message, data }`) can be read with the hint `unwrap` instead of changing the backend.
 
@@ -42,7 +45,9 @@ A response wrapped in an envelope (`{ code, message, data }`) can be read with t
 * **Return the changed record** from `POST`, `PUT` and `PATCH` (`201` or `200`, the full object). It goes into the entity store at once, so other screens update
   without a refetch. `DELETE` may return `204` with no body.
 * Actions that are not CRUD are a `POST` on a sub-path (`/users/{id}/disable`), named by the operation.
-* A bulk action needs no bulk endpoint: a `<xo-table selectable>` button with `xo-selected` calls the single-record operation once per ticked row.
+* A bulk action needs no bulk endpoint: a `<xo-table selectable>` button with `xo-selected` calls the single-record operation once per ticked row. When the
+  backend has one, `xo-selected="ids"` sends one request with `{ "ids": [...], ...fields }` ([admin.md](admin.md#list-state-tabs-and-bulk-actions)); it should
+  change every record or none, and return `{ items, total }` (or `204` for a delete).
 * A request id the server wants fresh per attempt can be filled by the client with the hint `idempotencyKeys`.
 * Uploads are `multipart/form-data`; a streamed reply (a chat answer over `POST`) is `text/event-stream`. Both are detected from the document.
 
@@ -52,10 +57,12 @@ Any `4xx` or `5xx` with a JSON body. Preferred shape, RFC 9457 (`application/pro
 
 ```json
 { "type": "about:blank", "title": "Validation failed", "status": 422, "detail": "email is not valid",
-  "errors": [ { "pointer": "/email", "detail": "email is not valid" } ] }
+  "errors": [ { "pointer": "#/email", "detail": "is not valid" } ] }
 ```
 
-The example backend uses a compact shape that works the same way:
+A pointer names the field of the request body: `#/email`, or `/email` (both are read the same way), and `#/address/city` for a nested field.
+
+`xoong backend` and `@xoong/cli/backend` send this shape. The example backend (`examples/admin/backend.mjs`) uses a compact one that works the same way:
 
 ```json
 { "error": { "code": "validation_failed", "message": "email is not valid", "fields": { "email": "email is not valid" } } }
@@ -125,8 +132,11 @@ xoong check-backend http://localhost:8080 [--header "Authorization: Bearer x"] [
 It sends **only `GET` requests**, so it never writes to your backend. It checks the list shape (`items`, `total`), that every row has its id, that `limit` and `sort` are honoured, that a missing path is a JSON `404`, and, with `--stream`, the content type and the first event of the live endpoint. Findings have the codes `XB01` to `XB34`, each with its fix. It cannot check what needs a write (that `POST`, `PUT` and `PATCH` return the changed record, that a `422` carries field messages); those stay on the checklist.
 
 No backend yet? [`xoong backend model.json`](decisions/0015-model-and-dev-backend.md) runs a development one from a data model, and it passes this check. It is for development only.
+To serve the same model in production, mount `createBackendHandler(model, store, options)` from `@xoong/cli/backend` in your own server
+([ADR-0017](decisions/0017-backend-rules-library.md)): it does everything on this page that follows from the model, over a store you give it, and leaves
+authentication and business rules to your code and its hooks.
 
 ## What the contract does not cover
 
 Business rules, the database, migrations, authentication schemes, file storage, and how the backend is deployed. These belong to the backend, whatever it is built
-with. A package that generates a backend can target this contract and use `examples/admin/backend.mjs` as its test oracle; it lives outside xoong.
+with (with `@xoong/cli/backend`, business rules go in its `beforeWrite` and `afterWrite` hooks). A package that generates a backend can target this contract and use `examples/admin/backend.mjs` as its test oracle; it lives outside xoong.
