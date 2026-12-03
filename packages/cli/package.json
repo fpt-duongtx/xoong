@@ -12,7 +12,8 @@
     "./cli": "./src/cli.js",
     "./build": "./src/build.js",
     "./html-data": "./src/html-data.js",
-    "./model": "./src/model.js"
+    "./model": "./src/model.js",
+    "./backend": "./src/backend.js"
   },
   "license": "MIT",
   "dependencies": {

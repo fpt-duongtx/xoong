@@ -1,29 +1,30 @@
 // @ts-check
 /**
- * `xoong backend <model.json>`: a development backend made from the data model (ADR-0015).
+ * `xoong backend <model.json>`: a development backend made from the data model (ADR-0015),
+ * built on top of `createBackendHandler` and `createSqliteStore`.
  *
- * It serves exactly the operations of the OpenAPI document that `xoong model` writes, over SQLite, and follows
- * docs/backend-contract.md, so `xoong check-backend` passes on it and every screen works against it. It is for development:
- * it listens on 127.0.0.1, answers any origin, has no authentication, and keeps its data in a local file. The way out to a real
- * backend is the same OpenAPI document and SQL, checked with `xoong check-backend`.
- *
- * SQLite is `node:sqlite` (Node 22.13 or later), so the command adds no dependency. It is imported when the backend starts.
+ * The pure Web-standard handler library (`createBackendHandler`, `createMemoryStore`, `BackendError`)
+ * lives in `./backend-handler.js` and has no dependency on `node:http` or `node:sqlite`.
+ * `createSqliteStore` adapts `node:sqlite` (`DatabaseSync`) to the 5-method store port, and
+ * `startBackend` wraps `createBackendHandler` with a local `node:http` server (CORS `*`, SSE `/_events`).
  */
 import http from 'node:http';
-import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { snake, tableOf, validateModel, idKind, keyOf, targetField, targetColumn, ModelError } from './model.js';
-import { generateSql, pathOf } from './model-generate.js';
+import { snake, tableOf, validateModel, idKind, keyOf, targetField, ModelError } from './model.js';
+import { generateSql } from './model-generate.js';
+import { createBackendHandler, createMemoryStore, BackendError } from './backend-handler.js';
 
-/** @typedef {import('./model.js').Model} Model @typedef {import('./model.js').Field} Field */
+export { createBackendHandler, createMemoryStore, BackendError };
+
+/** @typedef {import('./model.js').Model} Model @typedef {import('./model.js').Field} Field @typedef {import('./backend-handler.js').BackendStore} BackendStore */
 
 export const MIN_NODE = [22, 13];
 const MAX_BODY = 1024 * 1024;
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 200;
 /** The live endpoint. Not `/events`, which would be the path of an entity named Event. */
 export const STREAM_PATH = '/_events';
+
+const isJsonField = (/** @type {Field} */ f) => f.type === 'json' || f.type === 'object' || f.type === 'list';
 
 /** Throws a message that says what to do when `node:sqlite` is not there. */
 export function assertNodeSqlite(version = process.versions.node) {
@@ -33,260 +34,124 @@ export function assertNodeSqlite(version = process.versions.node) {
   }
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** The message for one value that does not fit its field, or '' when it does. */
-function problemWith(/** @type {Field} */ f, /** @type {any} */ v, /** @type {Field} */ target = { type: 'integer' }) {
-  if (v === null) return f.required ? 'is required' : '';
-  switch (f.type) {
-    case 'string':
-      if (typeof v !== 'string') return 'must be a string';
-      if (f.maxLength !== undefined && v.length > f.maxLength) return `must be at most ${f.maxLength} characters`;
-      if (f.enum && !f.enum.includes(v)) return `must be one of ${f.enum.join(', ')}`;
-      if (f.format === 'email' && !EMAIL.test(v)) return 'must be an email address';
-      if (f.format === 'uri') { try { new URL(v); } catch { return 'must be a URL'; } }
-      return '';
-    case 'json': return '';
-    case 'uuid': return typeof v === 'string' && UUID.test(v) ? '' : 'must be a uuid';
-    case 'ref': return target.type === 'uuid' ? (typeof v === 'string' && UUID.test(v) ? '' : 'must be the uuid of a record') : target.type === 'integer' ? (Number.isInteger(v) && v > 0 ? '' : 'must be the id of a record (a whole number)') : problemWith(target, v);
-    case 'integer':
-      if (!Number.isInteger(v)) return 'must be a whole number';
-      return f.enum && !f.enum.includes(v) ? `must be one of ${f.enum.join(', ')}` : '';
-    case 'number': return typeof v === 'number' && Number.isFinite(v) ? '' : 'must be a number';
-    case 'boolean': return typeof v === 'boolean' ? '' : 'must be true or false';
-    case 'date': return typeof v === 'string' && DATE.test(v) && !Number.isNaN(Date.parse(v)) ? '' : 'must be a date as YYYY-MM-DD';
-    case 'datetime': return typeof v === 'string' && v.includes('T') && !Number.isNaN(Date.parse(v)) ? '' : 'must be a date and time as ISO 8601';
-    default: return '';
-  }
-}
-
-class HttpError extends Error {
-  /** @param {number} status @param {string} code @param {string} message @param {Record<string, string>} [fields] */
-  constructor(status, code, message, fields) { super(message); this.status = status; this.code = code; this.fields = fields; }
-}
-
 /**
- * The request handler of a model over an open `node:sqlite` database, and the way to close what it holds.
- * Separate from the server so a test or a library can mount it anywhere.
+ * SQLite adapter implementing the 5-method `BackendStore` port over a `node:sqlite` `DatabaseSync`.
+ * Only reads and writes rows — validation, pagination, sorting, filtering, and actions live in `createBackendHandler`.
  * @param {Model} model
  * @param {any} db  a `DatabaseSync`
+ * @returns {BackendStore}
  */
-export function createBackendHandler(model, db) {
+export function createSqliteStore(model, db) {
   const problems = validateModel(model);
   if (problems.length) throw new ModelError(`${problems[0].where}: ${problems[0].message}`, problems[0].fix);
-  const entities = Object.entries(model.entities).map(([name, entity]) => ({
-    name, path: pathOf(name, model), table: tableOf(model, name), kind: idKind(entity), keyed: keyOf(entity),
-    fields: Object.entries(entity.fields).map(([key, field]) => ({ key, column: snake(key), field })),
-  })).map((e) => ({
-    ...e,
-    // What names one record: `id`, or the key fields (a composite key has several). `field` says how a part of the path is read.
-    ids: /** @type {{ name: string, column: string, field: Field }[]} */ (e.keyed
-      ? e.keyed.map((k) => ({ name: k, column: snake(k), field: /** @type {Field} */ (e.fields.find((f) => f.key === k)?.field.type === 'ref' ? targetField(model, /** @type {string} */ (e.fields.find((f) => f.key === k)?.field.to)) : e.fields.find((f) => f.key === k)?.field) }))
-      : [{ name: 'id', column: 'id', field: /** @type {Field} */ ({ type: e.kind === 'uuid' ? 'uuid' : 'integer' }) }]),
-  }));
-  const byPath = new Map(entities.map((e) => [e.path, e]));
-  const byName = new Map(entities.map((e) => [e.name, e]));
-  const refTarget = (/** @type {Field} */ f) => targetField(model, /** @type {string} */ (f.to)) ?? /** @type {Field} */ ({ type: 'integer' });
-  /** A value as a field of this type reads it from a path or a query: undefined when it does not fit. */
-  const parseValue = (/** @type {Field} */ field, /** @type {string} */ raw) => (field.type === 'integer' ? (/^\d+$/.test(raw) ? Number(raw) : undefined) : field.type === 'uuid' ? (UUID.test(raw) ? raw : undefined) : raw);
-  /** The values that name a record, from the parts of the path; undefined when there are not as many, or one does not fit. */
-  const parseIds = (/** @type {typeof entities[number]} */ e, /** @type {string[]} */ parts) => {
-    if (parts.length !== e.ids.length) return undefined;
-    const values = parts.map((part, i) => parseValue(e.ids[i].field, part));
-    return values.includes(undefined) ? undefined : values;
-  };
-  const whereIds = (/** @type {typeof entities[number]} */ e) => e.ids.map((c) => `${q(c.column)} = ?`).join(' AND ');
-  /** The id of a record in an event: the parts joined with a slash (the contract). */
-  const eventId = (/** @type {typeof entities[number]} */ e, /** @type {Record<string, any>} */ record) => e.ids.map((c) => String(record[c.name])).join('/');
-  const q = (/** @type {string} */ s) => `"${s}"`;
-  /** @type {Set<import('node:http').ServerResponse>} */ const listeners = new Set();
-  const emit = (/** @type {any} */ event) => { for (const res of listeners) res.write(`data: ${JSON.stringify(event)}\n\n`); };
 
-  /** @param {typeof entities[number]} e @param {any} row */
-  const toRecord = (e, row) => {
-    /** @type {Record<string, any>} */ const out = e.keyed ? {} : { id: row.id };
-    for (const { key, column, field } of e.fields) out[key] = row[column] === null || row[column] === undefined ? null : field.type === 'boolean' ? row[column] === 1 : field.type === 'json' ? JSON.parse(row[column]) : row[column];
+  const q = (/** @type {string} */ s) => `"${s}"`;
+  const entities = new Map(Object.entries(model.entities).map(([name, entity]) => {
+    const keyed = keyOf(entity);
+    const kind = idKind(entity);
+    const fields = Object.entries(entity.fields).map(([key, field]) => ({ key, column: snake(key), field }));
+    if (entity.softDelete && !entity.fields.deletedAt) {
+      fields.push({ key: 'deletedAt', column: 'deleted_at', field: { type: 'datetime' } });
+    }
+    const ids = entity.singleton
+      ? [{ name: 'id', column: 'id', field: /** @type {Field} */ ({ type: 'integer' }) }]
+      : keyed
+        ? keyed.map((k) => {
+            const f = fields.find((x) => x.key === k)?.field;
+            const resolved = f?.type === 'ref' && f.to ? targetField(model, f.to) : f;
+            return { name: k, column: snake(k), field: /** @type {Field} */ (resolved ?? { type: 'string' }) };
+          })
+        : [{ name: 'id', column: 'id', field: /** @type {Field} */ ({ type: kind === 'uuid' ? 'uuid' : 'integer' }) }];
+    return [name, { name, table: tableOf(model, name), kind, keyed, singleton: Boolean(entity.singleton), fields, ids }];
+  }));
+
+  const metaOf = (/** @type {string} */ entity) => {
+    const meta = entities.get(entity);
+    if (!meta) throw new Error(`Unknown entity "${entity}".`);
+    return meta;
+  };
+
+  /** @param {any} meta @param {any} id */
+  const idValues = (meta, id) => {
+    if (meta.singleton) return [1];
+    if (meta.ids.length === 1) return [meta.ids[0].field.type === 'integer' ? Number(id) : id];
+    const parts = Array.isArray(id) ? id : String(id).split('/');
+    return meta.ids.map((/** @type {any} */ c, /** @type {number} */ i) => (c.field.type === 'integer' ? Number(parts[i]) : parts[i]));
+  };
+
+  const whereIds = (/** @type {any} */ meta) => meta.ids.map((/** @type {any} */ c) => `${q(c.column)} = ?`).join(' AND ');
+
+  /** @param {any} meta @param {any} raw */
+  const toRecord = (meta, raw) => {
+    if (!raw) return null;
+    /** @type {Record<string, any>} */ const out = meta.keyed || meta.singleton ? {} : { id: raw.id };
+    for (const { key, column, field } of meta.fields) {
+      const v = raw[column];
+      out[key] = v === null || v === undefined ? null : field.type === 'boolean' ? v === 1 : isJsonField(field) ? JSON.parse(v) : v;
+    }
     return out;
   };
-  const toColumn = (/** @type {Field} */ field, /** @type {any} */ v) => (v === null ? null : field.type === 'boolean' ? (v ? 1 : 0) : field.type === 'json' ? JSON.stringify(v) : v);
 
-  /** Checks a body against an entity. `partial` is an update: fields not sent stay as they are. */
-  const checkBody = (/** @type {typeof entities[number]} */ e, /** @type {any} */ body, /** @type {boolean} */ partial) => {
-    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'bad_request', 'The body must be a JSON object.');
-    /** @type {Record<string, string>} */ const fields = {};
-    const known = new Set(e.fields.map((f) => f.key));
-    for (const k of Object.keys(body)) if (!known.has(k)) fields[k] = 'is not a field of ' + e.name;
-    for (const { key, field } of e.fields) {
-      if (e.keyed?.includes(key) && partial && key in body) { fields[key] = 'is the key of the record and cannot be changed'; continue; }
-      if (!(key in body)) { if (!partial && (field.required || e.keyed?.includes(key)) && field.default === undefined) fields[key] = 'is required'; continue; }
-      const msg = problemWith(field, body[key], refTarget(field));
-      if (msg) fields[key] = msg;
-      else if (field.type === 'ref' && body[key] !== null) {
-        const target = byName.get(/** @type {string} */ (field.to));
-        if (target && !db.prepare(`SELECT 1 FROM ${q(target.table)} WHERE ${q(targetColumn(model, target.name))} = ?`).get(refTarget(field).type === 'integer' ? Number(body[key]) : body[key])) fields[key] = `does not exist in ${target.name}`;
+  const toColumn = (/** @type {Field} */ field, /** @type {any} */ v) => (
+    v === null || v === undefined ? null : field.type === 'boolean' ? (v ? 1 : 0) : isJsonField(field) ? JSON.stringify(v) : v
+  );
+
+  return {
+    list(entity) {
+      const meta = metaOf(entity);
+      const rows = db.prepare(`SELECT * FROM ${q(meta.table)}`).all();
+      return rows.map((/** @type {any} */ r) => /** @type {Record<string, any>} */ (toRecord(meta, r)));
+    },
+    get(entity, id) {
+      const meta = metaOf(entity);
+      const row = db.prepare(`SELECT * FROM ${q(meta.table)} WHERE ${whereIds(meta)}`).get(...idValues(meta, id));
+      return toRecord(meta, row);
+    },
+    insert(entity, row) {
+      const meta = metaOf(entity);
+      /** @type {string[]} */ const cols = [];
+      /** @type {any[]} */ const vals = [];
+      if (meta.singleton) {
+        cols.push('id');
+        vals.push(1);
+      } else if (!meta.keyed && meta.kind === 'uuid' && row.id !== undefined) {
+        cols.push('id');
+        vals.push(row.id);
       }
-    }
-    if (Object.keys(fields).length) throw new HttpError(422, 'validation_failed', 'Some fields are not valid.', fields);
-  };
-
-  /** Runs a write; a unique constraint becomes a field message, as the contract asks for a 422. */
-  const write = (/** @type {typeof entities[number]} */ e, /** @type {() => any} */ run) => {
-    try { return run(); } catch (err) {
-      const msg = String(/** @type {Error} */ (err).message);
-      const m = /UNIQUE constraint failed: (.*)$/.exec(msg);
-      if (m) {
-        /** @type {Record<string, string>} */ const used = {};
-        for (const part of m[1].split(',')) { const column = part.trim().split('.').pop(); const hit = e.fields.find((f) => f.column === column); used[hit ? hit.key : String(column)] = 'is already used'; }
-        throw new HttpError(422, 'validation_failed', 'Some fields are not valid.', used);
+      for (const { key, column, field } of meta.fields) {
+        if (!(key in row) || row[key] === undefined) continue;
+        cols.push(column);
+        vals.push(toColumn(field, row[key]));
       }
-      throw err;
-    }
-  };
-
-  const list = (/** @type {typeof entities[number]} */ e, /** @type {URLSearchParams} */ query) => {
-    const intParam = (/** @type {string} */ name, /** @type {number} */ min, /** @type {number} */ max, /** @type {number} */ fallback) => {
-      const raw = query.get(name);
-      if (raw === null) return fallback;
-      const n = Number(raw);
-      if (!/^\d+$/.test(raw) || n < min || n > max) throw new HttpError(400, 'bad_request', `${name} must be a whole number from ${min} to ${max}.`);
-      return n;
-    };
-    const limit = intParam('limit', 1, MAX_LIMIT, DEFAULT_LIMIT);
-    const offset = intParam('offset', 0, Number.MAX_SAFE_INTEGER, 0);
-    let order = e.ids.map((c) => q(c.column)).join(', ');
-    const sort = query.get('sort');
-    if (sort) {
-      const desc = sort.startsWith('-');
-      const name = desc ? sort.slice(1) : sort;
-      const target = name === 'id' && !e.keyed ? { column: 'id' } : e.fields.find((f) => f.key === name && f.field.type !== 'json');
-      if (!target) throw new HttpError(400, 'bad_request', `sort: "${name}" is not a field of ${e.name}.`);
-      order = `${q(target.column)} ${desc ? 'DESC' : 'ASC'}, ${e.ids.map((c) => q(c.column)).join(', ')}`;
-    }
-    const where = [];
-    /** @type {any[]} */ const args = [];
-    for (const { key, column, field } of e.fields) {
-      if (!(field.enum || field.type === 'boolean' || field.type === 'ref') || !query.has(key)) continue;
-      const raw = /** @type {string} */ (query.get(key));
-      if (field.type === 'boolean') {
-        if (raw !== 'true' && raw !== 'false') throw new HttpError(400, 'bad_request', `${key} must be true or false.`);
-        args.push(raw === 'true' ? 1 : 0);
-      } else if (field.type === 'ref') {
-        const value = parseValue(refTarget(field), raw);
-        if (value === undefined) throw new HttpError(400, 'bad_request', `${key} must be the id of a ${field.to}.`);
-        args.push(value);
-      } else {
-        const value = field.type === 'integer' ? Number(raw) : raw;
-        if (!field.enum?.includes(/** @type {never} */ (value))) throw new HttpError(400, 'bad_request', `${key} must be one of ${field.enum?.join(', ')}.`);
-        args.push(value);
+      const sql = cols.length
+        ? `INSERT INTO ${q(meta.table)} (${cols.map(q).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`
+        : `INSERT INTO ${q(meta.table)} DEFAULT VALUES`;
+      const info = db.prepare(sql).run(...vals);
+      const lookup = meta.singleton
+        ? [1]
+        : meta.keyed
+          ? meta.ids.map((/** @type {any} */ c) => (c.field.type === 'integer' ? Number(row[c.name]) : row[c.name]))
+          : [meta.kind === 'uuid' ? row.id : Number(info.lastInsertRowid)];
+      return /** @type {Record<string, any>} */ (toRecord(meta, db.prepare(`SELECT * FROM ${q(meta.table)} WHERE ${whereIds(meta)}`).get(...lookup)));
+    },
+    update(entity, id, row) {
+      const meta = metaOf(entity);
+      const lookup = idValues(meta, id);
+      const existing = db.prepare(`SELECT 1 FROM ${q(meta.table)} WHERE ${whereIds(meta)}`).get(...lookup);
+      if (!existing) return null;
+      const updatable = meta.fields.filter((/** @type {any} */ f) => f.key in row && !meta.keyed?.includes(f.key));
+      if (updatable.length) {
+        db.prepare(`UPDATE ${q(meta.table)} SET ${updatable.map((/** @type {any} */ f) => `${q(f.column)} = ?`).join(', ')} WHERE ${whereIds(meta)}`)
+          .run(...updatable.map((/** @type {any} */ f) => toColumn(f.field, row[f.key])), ...lookup);
       }
-      where.push(`${q(column)} = ?`);
-    }
-    const clause = where.length ? ` WHERE ${where.join(' AND ')}` : '';
-    const total = db.prepare(`SELECT COUNT(*) AS n FROM ${q(e.table)}${clause}`).get(...args).n;
-    const rows = db.prepare(`SELECT * FROM ${q(e.table)}${clause} ORDER BY ${order} LIMIT ? OFFSET ?`).all(...args, limit, offset);
-    return { items: rows.map((/** @type {any} */ r) => toRecord(e, r)), total };
+      return toRecord(meta, db.prepare(`SELECT * FROM ${q(meta.table)} WHERE ${whereIds(meta)}`).get(...lookup));
+    },
+    remove(entity, id) {
+      const meta = metaOf(entity);
+      const info = db.prepare(`DELETE FROM ${q(meta.table)} WHERE ${whereIds(meta)}`).run(...idValues(meta, id));
+      return info.changes > 0;
+    },
   };
-
-  const find = (/** @type {typeof entities[number]} */ e, /** @type {string[]} */ parts) => {
-    const values = parseIds(e, parts);
-    const row = values ? db.prepare(`SELECT * FROM ${q(e.table)} WHERE ${whereIds(e)}`).get(...values) : undefined;
-    if (!row) throw new HttpError(404, 'not_found', `${e.name} ${parts.join('/')} does not exist.`);
-    return row;
-  };
-
-  const create = (/** @type {typeof entities[number]} */ e, /** @type {any} */ body) => {
-    checkBody(e, body, false);
-    const given = e.fields.filter((f) => f.key in body);
-    const newId = !e.keyed && e.kind === 'uuid' ? randomUUID() : undefined;
-    const columns = [...(newId ? ['id'] : []), ...given.map((f) => f.column)];
-    const sql = columns.length
-      ? `INSERT INTO ${q(e.table)} (${columns.map(q).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`
-      : `INSERT INTO ${q(e.table)} DEFAULT VALUES`;
-    const info = write(e, () => db.prepare(sql).run(...(newId ? [newId] : []), ...given.map((f) => toColumn(f.field, body[f.key]))));
-    const where = e.keyed ? whereIds(e) : '"id" = ?';
-    const values = e.keyed ? e.ids.map((c) => body[c.name]) : [newId ?? Number(info.lastInsertRowid)];
-    const record = toRecord(e, db.prepare(`SELECT * FROM ${q(e.table)} WHERE ${where}`).get(...values.map((v, i) => (e.ids[i].field.type === 'integer' ? Number(v) : v))));
-    emit({ type: 'resync' });
-    return record;
-  };
-
-  const update = (/** @type {typeof entities[number]} */ e, /** @type {string[]} */ parts, /** @type {any} */ body) => {
-    const before = toRecord(e, find(e, parts));
-    checkBody(e, body, true);
-    const given = e.fields.filter((f) => f.key in body);
-    const values = /** @type {any[]} */ (parseIds(e, parts));
-    if (given.length) write(e, () => db.prepare(`UPDATE ${q(e.table)} SET ${given.map((f) => `${q(f.column)} = ?`).join(', ')} WHERE ${whereIds(e)}`).run(...given.map((f) => toColumn(f.field, body[f.key])), ...values));
-    const after = toRecord(e, find(e, parts));
-    for (const { key } of given) if (JSON.stringify(after[key]) !== JSON.stringify(before[key])) emit({ type: 'patch', entity: e.name, id: eventId(e, after), path: `/${key}`, value: after[key] });
-    return after;
-  };
-
-  const remove = (/** @type {typeof entities[number]} */ e, /** @type {string[]} */ parts) => {
-    find(e, parts);
-    try { db.prepare(`DELETE FROM ${q(e.table)} WHERE ${whereIds(e)}`).run(.../** @type {any[]} */ (parseIds(e, parts))); } catch (err) {
-      if (/FOREIGN KEY constraint failed/.test(String(/** @type {Error} */ (err).message))) throw new HttpError(409, 'conflict', `${e.name} ${parts.join('/')} is still used by another record, so it cannot be deleted.`);
-      throw err;
-    }
-    emit({ type: 'resync' });
-  };
-
-  const readJson = (/** @type {import('node:http').IncomingMessage} */ req) => new Promise((resolve, reject) => {
-    let size = 0;
-    /** @type {Buffer[]} */ const chunks = [];
-    req.on('data', (c) => {
-      size += c.length;
-      if (size > MAX_BODY) { reject(new HttpError(413, 'too_large', 'The body is larger than 1 MB.')); req.destroy(); } else chunks.push(c);
-    });
-    req.on('end', () => {
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { reject(new HttpError(400, 'bad_request', 'The body is not valid JSON.')); }
-    });
-    req.on('error', reject);
-  });
-
-  /** @type {http.RequestListener} */
-  const handler = async (req, res) => {
-    /** @param {number} status @param {any} [body] */
-    const send = (status, body) => {
-      const text = body === undefined ? '' : JSON.stringify(body);
-      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS', 'access-control-allow-headers': 'content-type, authorization', 'cache-control': 'no-store' });
-      res.end(text);
-    };
-    try {
-      const url = new URL(req.url ?? '/', 'http://localhost');
-      const method = req.method ?? 'GET';
-      if (method === 'OPTIONS') return send(204);
-      if (url.pathname === STREAM_PATH && method === 'GET') {
-        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'access-control-allow-origin': '*' });
-        res.write(': connected\n\n');
-        listeners.add(res);
-        const beat = setInterval(() => res.write(': keep-alive\n\n'), 25000);
-        beat.unref();
-        res.on('close', () => { clearInterval(beat); listeners.delete(res); });
-        return;
-      }
-      const segments = url.pathname.replace(/\/+$/, '').split('/');
-      const e = byPath.get(segments.slice(0, 2).join('/'));
-      if (!e || segments[0] !== '' || (segments.length > 2 && segments.length !== 2 + e.ids.length)) throw new HttpError(404, 'not_found', `No operation for ${method} ${url.pathname}.`);
-      const id = segments.length > 2 ? segments.slice(2).map(decodeURIComponent) : undefined;
-      if (id === undefined) {
-        if (method === 'GET') return send(200, list(e, url.searchParams));
-        if (method === 'POST') return send(201, create(e, await readJson(req)));
-      } else {
-        if (method === 'GET') return send(200, toRecord(e, find(e, id)));
-        if (method === 'PATCH') return send(200, update(e, id, await readJson(req)));
-        if (method === 'DELETE') { remove(e, id); return send(204); }
-      }
-      throw new HttpError(405, 'method_not_allowed', `${method} is not allowed on ${url.pathname}.`);
-    } catch (err) {
-      if (err instanceof HttpError) return send(err.status, { error: { code: err.code, message: err.message, ...(err.fields ? { fields: err.fields } : {}) } });
-      console.error('xoong backend:', err);
-      send(500, { error: { code: 'internal', message: 'Something went wrong in the development backend; see its console.' } });
-    }
-  };
-
-  return { handler, close() { for (const res of listeners) res.end(); listeners.clear(); } };
 }
 
 /**
@@ -319,8 +184,11 @@ export async function openDatabase(model, file) {
       const target = f.type === 'ref' && f.to ? ` REFERENCES "${tableOf(model, f.to)}" ("id") ON DELETE ${(f.onDelete ?? 'restrict').toUpperCase()}` : '';
       db.exec(`ALTER TABLE "${table}" ADD COLUMN ${definition}${target}`);
     }
+    if (entity.softDelete && !have.has('deleted_at')) {
+      db.exec(`ALTER TABLE "${table}" ADD COLUMN "deleted_at" TEXT`);
+    }
     // A column the model no longer has is left alone, unless it would now refuse every insert.
-    const known = new Set(['id', ...Object.keys(entity.fields).map(snake)]);
+    const known = new Set(['id', ...Object.keys(entity.fields).map(snake), ...(entity.softDelete ? ['deleted_at'] : [])]);
     const blocking = columns.filter((/** @type {any} */ c) => !known.has(c.name) && c.notnull && c.dflt_value === null).map((/** @type {any} */ c) => c.name);
     if (stuck.length || blocking.length) {
       db.close();
@@ -331,8 +199,30 @@ export async function openDatabase(model, file) {
   return db;
 }
 
+const DEV_CORS_HEADERS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+  'access-control-allow-headers': 'content-type, authorization',
+  'cache-control': 'no-store',
+};
+
+/** Reads the raw request body of a Node `IncomingMessage` up to `MAX_BODY`. */
+function readNodeBody(/** @type {import('node:http').IncomingMessage} */ req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    /** @type {Buffer[]} */ const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > MAX_BODY) { reject(new BackendError(413, 'The body is larger than 1 MB.')); req.destroy(); }
+      else chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
 /**
- * Starts the development backend of a model.
+ * Starts the development backend of a model over SQLite (via `createSqliteStore` + `createBackendHandler`).
  * @param {Model} model
  * @param {{ port?: number, host?: string, db?: string, reset?: boolean }} [options]
  * @returns {Promise<{ url: string, port: number, db: string, close: () => Promise<void> }>}
@@ -343,8 +233,62 @@ export async function startBackend(model, { port = 8787, host = '127.0.0.1', db:
     await Promise.all([file, `${file}-wal`, `${file}-shm`].map((f) => rm(f, { force: true })));
   }
   const database = await openDatabase(model, file);
-  const { handler, close } = createBackendHandler(model, database);
-  const server = http.createServer(handler);
+  /** @type {Set<import('node:http').ServerResponse>} */ const listeners = new Set();
+  const emit = (/** @type {any} */ event) => { for (const res of listeners) res.write(`data: ${JSON.stringify(event)}\n\n`); };
+  const store = createSqliteStore(model, database);
+  const handle = createBackendHandler(model, store, { onEvent: emit });
+
+  /** @type {http.RequestListener} */
+  const serverListener = async (req, res) => {
+    const method = (req.method ?? 'GET').toUpperCase();
+    const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+    if (method === 'OPTIONS') {
+      res.writeHead(204, DEV_CORS_HEADERS);
+      res.end();
+      return;
+    }
+    if (url.pathname === STREAM_PATH && method === 'GET') {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'access-control-allow-origin': '*' });
+      res.write(': connected\n\n');
+      listeners.add(res);
+      const beat = setInterval(() => res.write(': keep-alive\n\n'), 25000);
+      beat.unref();
+      res.on('close', () => { clearInterval(beat); listeners.delete(res); });
+      return;
+    }
+    try {
+      const hasBody = method !== 'GET' && method !== 'HEAD';
+      const bodyBuf = hasBody ? /** @type {Buffer} */ (await readNodeBody(req)) : undefined;
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
+      }
+      const webReq = new Request(url.href, {
+        method,
+        headers,
+        ...(bodyBuf && bodyBuf.length ? { body: new Uint8Array(bodyBuf) } : {}),
+      });
+      const response = (await handle(webReq)) ?? new Response(JSON.stringify({
+        type: 'about:blank',
+        title: 'Not Found',
+        status: 404,
+        detail: `No operation for ${method} ${url.pathname}.`,
+      }), { status: 404, headers: { 'content-type': 'application/problem+json; charset=utf-8' } });
+      /** @type {Record<string, string>} */ const outHeaders = { ...DEV_CORS_HEADERS };
+      response.headers.forEach((v, k) => { outHeaders[k] = v; });
+      res.writeHead(response.status, outHeaders);
+      const buf = response.status === 204 ? Buffer.alloc(0) : Buffer.from(await response.arrayBuffer());
+      res.end(buf);
+    } catch (err) {
+      const status = err instanceof BackendError ? err.status : 500;
+      const detail = err instanceof BackendError ? err.detail : 'Something went wrong in the development backend; see its console.';
+      if (!(err instanceof BackendError)) console.error('xoong backend:', err);
+      res.writeHead(status, { ...DEV_CORS_HEADERS, 'content-type': 'application/problem+json; charset=utf-8' });
+      res.end(JSON.stringify({ type: 'about:blank', title: status === 413 ? 'Content Too Large' : 'Internal Server Error', status, detail }));
+    }
+  };
+
+  const server = http.createServer(serverListener);
   try {
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, () => resolve(undefined)); });
   } catch (e) {
@@ -355,6 +299,12 @@ export async function startBackend(model, { port = 8787, host = '127.0.0.1', db:
   const actual = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
   return {
     url: `http://${host}:${actual}`, port: actual, db: file,
-    async close() { close(); server.closeAllConnections?.(); await new Promise((r) => server.close(() => r(undefined))); database.close(); },
+    async close() {
+      for (const res of listeners) res.end();
+      listeners.clear();
+      server.closeAllConnections?.();
+      await new Promise((r) => server.close(() => r(undefined)));
+      database.close();
+    },
   };
 }
