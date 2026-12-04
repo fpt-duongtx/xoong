@@ -161,15 +161,19 @@ export function createRules(model, store, { hooks = {}, onEvent = () => {} } = {
     const job = queue.then(async () => {
       tx = { undo: [], events: [] };
       const mine = tx;
+      /** @type {T} */ let result;
       try {
-        const result = store.transaction ? await store.transaction(fn) : await fn();
-        const resync = mine.events.some((ev) => ev.type === 'resync');
-        for (const ev of resync ? [{ type: 'resync' }] : mine.events) onEvent(ev);
-        return result;
+        result = store.transaction ? await store.transaction(fn) : await fn();
       } catch (err) {
         if (!store.transaction) for (const undo of mine.undo.reverse()) await undo().catch(() => {});
         throw err;
       } finally { tx = null; }
+      // The write is committed: a listener that throws must not turn it into an error (nor undo it).
+      const resync = mine.events.some((ev) => ev.type === 'resync');
+      for (const ev of resync ? [{ type: 'resync' }] : mine.events) {
+        try { onEvent(ev); } catch (err) { console.error('xoong backend: onEvent threw:', err); }
+      }
+      return result;
     });
     queue = job.then(() => {}, () => {});
     return job;

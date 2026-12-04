@@ -47,11 +47,13 @@ function asBackendError(/** @type {any} */ err) {
   if (err instanceof BackendError) return err;
   if (!err || typeof err !== 'object') return null;
   const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : null;
-  const detail = String(err.detail ?? err.message ?? 'Some fields are not valid.');
+  // A server error's own message may name hosts or secrets: it goes to the console, not to the client.
+  const detail = status !== null && status >= 500 ? 'Something went wrong in the backend; see its console.' : String(err.detail ?? err.message ?? 'Some fields are not valid.');
   const listed = Array.isArray(err.errors) && err.errors.length && err.errors.every((e) => e && typeof e === 'object' && typeof e.pointer === 'string');
   if (listed) return new BackendError(status ?? 422, detail, err.errors);
   if (isPlainObject(err.fields) && Object.keys(err.fields).length) return new BackendError(status ?? 422, detail, err.fields);
   if (typeof err.pointer === 'string' || typeof err.field === 'string') return new BackendError(status ?? 422, 'Some fields are not valid.', [{ pointer: toPointer(err.pointer ?? err.field), detail }]);
+  if (status !== null && status >= 500) console.error('xoong backend:', err);
   return status ? new BackendError(status, detail) : null;
 }
 

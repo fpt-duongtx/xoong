@@ -86,6 +86,8 @@ Another database or client is an object of the shape of `DRIZZLE` in `@xoong/cli
 its own: give it a store with `list`, `get`, `insert`, `update`, `remove` and, when your database has one, `transaction`. With Drizzle, each method is one
 query on the table of the entity. Your own rules go in the hooks ([ADR-0017](decisions/0017-backend-rules-library.md)).
 
+One database, one handler: two handler instances (two processes) over the same SQLite file do not share the write queue, and the second one fails to begin its transaction. A server error thrown by a hook (a `status` of 500 or more) is logged to the console and the client gets a general message, never the text of the error.
+
 ```js
 import { createBackendHandler } from '@xoong/cli/backend';
 const handle = createBackendHandler(model, store, {

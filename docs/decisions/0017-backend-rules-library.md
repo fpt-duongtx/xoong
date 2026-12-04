@@ -68,7 +68,11 @@ what a production app mounts in its own server.
   neither reads nothing extra. A hook's `db.list` reads the whole entity too. The planned fix is an optional store method that answers "is there a row with these
   values" and "which rows reference this id", which needs an index in the store; nothing else in the port changes.
 - Writes are serialized by one queue per handler instance. Two handler instances over one database are not serialized by the library; the store's transaction
-  is what keeps them consistent.
+  is what keeps them consistent. With `createSqliteStore` the second instance fails to begin its transaction (a 500), so give one database one handler.
+- `createMemoryStore` copies every table on each write (its `transaction`) and scans the table for the next integer id: it is for tests and prototypes, not for a table of
+  many thousand rows.
+- Events are sent after the commit, and a listener (`onEvent`) that throws is logged and ignored: the write stays, and the client gets its answer.
+- An entity with `"upload": true` and an `upload` hook answers `POST /<path>/upload`, so a record whose key is the text `upload` cannot be read at that path.
 
 ## Not in this decision
 

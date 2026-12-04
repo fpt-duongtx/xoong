@@ -208,3 +208,31 @@ test('the OpenAPI body of a named write types a nested {body.a.b} as an object',
   assert.equal(schema.properties.meta.properties.note.type, 'string');
   assert.deepEqual(schema.required, ['meta']);
 });
+
+test('a listener that throws after the commit does not fail the write, and does not undo it (with or without a store transaction)', () => each(async (_handle, name, made) => {
+  const { transaction, ...plain } = made.store;
+  const log = console.error;
+  console.error = () => {};
+  try {
+    for (const [kind, store] of [['with transaction', made.store], ['without', plain]]) {
+      const handle = createBackendHandler(model, store, { onEvent: () => { throw new Error('listener broke'); } });
+      const slug = `l-${kind.length}`;
+      const res = await send(handle, 'POST', '/items', { slug });
+      assert.equal(res.status, 201, `${name} ${kind}`);
+      assert.equal((await send(handle, 'GET', `/items/${res.json.id}`)).status, 200, `${name} ${kind}`);
+    }
+  } finally { console.error = log; }
+}));
+
+test('a hook error with a 5xx status does not send its message to the client', () => each(async (_handle, name, made) => {
+  const handle = createBackendHandler(model, made.store, {
+    hooks: { beforeWrite: () => { throw Object.assign(new Error('password=hunter2 host 10.0.0.5'), { status: 502 }); } },
+  });
+  const log = console.error;
+  console.error = () => {};
+  try {
+    const res = await send(handle, 'POST', '/items', { slug: 'q' });
+    assert.equal(res.status, 502, name);
+    assert.ok(!JSON.stringify(res.json).includes('hunter2'), name);
+  } finally { console.error = log; }
+}));
