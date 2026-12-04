@@ -80,6 +80,23 @@ Another database or client is an object of the shape of `DRIZZLE` in `@xoong/cli
 * **Not run:** the `neon`, `postgres-js`, `mysql2`, `better-sqlite3` and `libsql` clients and a real Neon project, and a database with the data of a real project. They are written from the documentation of each driver. Check them in your project and tell us.
 * The tests of the repository that need docker (containers `xoong-pg` and `xoong-mysql`) run on the maintainer's machine, not in CI.
 
+## Serving the model from your own server
+
+`@xoong/cli/backend` runs the rules of the model (validation, unique, references, lists, timestamps, named writes) over your database, without a driver of
+its own: give it a store with `list`, `get`, `insert`, `update`, `remove` and, when your database has one, `transaction`. With Drizzle, each method is one
+query on the table of the entity. Your own rules go in the hooks ([ADR-0017](decisions/0017-backend-rules-library.md)).
+
+One database, one handler: two handler instances (two processes) over the same SQLite file do not share the write queue, and the second one fails to begin its transaction. A server error thrown by a hook (a `status` of 500 or more) is logged to the console and the client gets a general message, never the text of the error.
+
+```js
+import { createBackendHandler } from '@xoong/cli/backend';
+const handle = createBackendHandler(model, store, {
+  context: async (request) => ({ userId: (await yourSession(request)).userId }),
+  hooks: { afterWrite: async ({ entity, action, record, db }) => { /* writes to other records, in the same transaction */ } },
+});
+// in your server: const response = (await handle(request)) ?? yourOtherRoutes(request);
+```
+
 ## The way out
 
 Nothing here locks you in. `generated/openapi.json` and `generated/schema.<dialect>.sql` are plain files; `drizzle/` is plain SQL; `xoong check-backend` tests any backend that replaces the development one. Delete `model.json` and the generated folder and your screens still work against any backend that follows the [backend contract](backend-contract.md).

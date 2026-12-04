@@ -1,6 +1,6 @@
 # ADR-0015: A data model that makes the OpenAPI document, the tables and a development backend
 
-Status: Proposed
+Status: Proposed. Amended by [ADR-0016](0016-database-add-ons.md) (the model grew ids, references, keys and json) and [ADR-0017](0017-backend-rules-library.md) (the rules of the model are a library an app mounts; business rules stay in the app's hooks).
 
 ## Context
 

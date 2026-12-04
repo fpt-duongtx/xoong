@@ -63,6 +63,26 @@ describe('<xo-table selectable> and bulk actions', () => {
     expect(screen.text('.xo-bulk span')).toBe('2 selected');
   });
 
+  it('xo-selected="ids" sends ONE request to a model bulk operation, with the ticked ids and the fixed values', async () => {
+    const bulk = {
+      version: 1,
+      entities: { User: { id: 'id' } },
+      operations: {
+        ...table.operations,
+        bulkStatusUser: { id: 'bulkStatusUser', method: 'POST', path: '/users/bulk/status', body: true, bodyFields: [{ name: 'ids', type: 'array' }, { name: 'status', type: 'string' }], response: { t: 'object', props: {} } },
+      },
+    };
+    const api = mockApi(bulk, { listUsers: list, bulkStatusUser: () => respond(200, { items: [], total: 0 }) });
+    screen = await mount('<xo-view get="/users"><xo-table columns="name" selectable><button slot="bulk" xo-click="POST /users/bulk/status" xo-selected="ids" xo-with="status=off">Switch off</button></xo-table></xo-view>', { api });
+    await tick('tbody tr:nth-child(1) input[type=checkbox]');
+    await tick('tbody tr:nth-child(3) input[type=checkbox]');
+    await screen.click('.xo-bulk button');
+    expect(api.callsOf('bulkStatusUser')).toHaveLength(1);
+    expect(api.callsOf('bulkStatusUser')[0].body).toEqual({ ids: [1, 3], status: 'off' });
+    expect(screen.$('.xo-bulk')).toBeNull();
+    expect(screen.errors).toEqual([]);
+  });
+
   it('selection is dropped when the list changes (sorting, paging, filtering)', async () => {
     screen = await mount('<xo-view get="/users"><xo-table columns="name" selectable sortable></xo-table></xo-view>', { api: mockApi(table, { listUsers: list }) });
     await tick('tbody tr:nth-child(1) input[type=checkbox]');

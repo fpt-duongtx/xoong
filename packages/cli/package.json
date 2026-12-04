@@ -1,6 +1,6 @@
 {
   "name": "@xoong/cli",
-  "version": "0.0.64",
+  "version": "0.0.65",
   "description": "The xoong command line: sync (OpenAPI to typed operations), doctor, check (lint screens), dev, build (strict-CSP static output), render and i18n.",
   "type": "module",
   "bin": {
@@ -12,15 +12,16 @@
     "./cli": "./src/cli.js",
     "./build": "./src/build.js",
     "./html-data": "./src/html-data.js",
-    "./model": "./src/model.js"
+    "./model": "./src/model.js",
+    "./backend": "./src/backend-handler.js"
   },
   "license": "MIT",
   "dependencies": {
     "parse5": "^8.1.1",
     "yaml": "^2.8.0",
-    "@xoong/server": "0.0.64",
-    "@xoong/core": "0.0.64",
-    "@xoong/i18n": "0.0.64"
+    "@xoong/server": "0.0.65",
+    "@xoong/core": "0.0.65",
+    "@xoong/i18n": "0.0.65"
   },
   "files": [
     "src"

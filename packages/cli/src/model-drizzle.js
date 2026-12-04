@@ -58,7 +58,9 @@ export function generateDrizzle(model, { dialect = 'postgres', ts = true } = {})
         if (dialect === 'sqlite') return `${use('text')}(${c})`;
         return dialect === 'postgres' ? `${use('timestamp')}(${c}, { withTimezone: true, mode: 'string' })` : `${use('datetime')}(${c}, { mode: 'string' })`;
       case 'uuid': return dialect === 'postgres' ? `${use('uuid')}(${c})` : dialect === 'mysql' ? `${use('char')}(${c}, { length: 36 })` : `${use('text')}(${c})`;
-      case 'json': return dialect === 'sqlite' ? `${use('text')}(${c}, { mode: 'json' })` : `${use(dialect === 'postgres' ? 'jsonb' : 'json')}(${c})`;
+      case 'json':
+      case 'object':
+      case 'list': return dialect === 'sqlite' ? `${use('text')}(${c}, { mode: 'json' })` : `${use(dialect === 'postgres' ? 'jsonb' : 'json')}(${c})`;
       default: return `${use('text')}(${c})`;
     }
   };
@@ -89,13 +91,16 @@ export function generateDrizzle(model, { dialect = 'postgres', ts = true } = {})
           if (dialect === 'mysql' && f.type === 'string' && !f.maxLength && !f.enum) throw new ModelError(`${name}.${fname}: mysql cannot keep a unique constraint on a text with no length`, 'Add "maxLength" to the field (for example 255) to use mysql; the other databases do not need it.');
           line += '.unique()';
         }
-        if (f.default === 'now') { needsSql = true; line += `.default(sql\`${nowSql(dialect, f.type)}\`)`; } else if (f.type === 'json' && f.default !== undefined) line += `.default(${JSON.stringify(f.default)})`;
+        if (f.default === 'now') { needsSql = true; line += `.default(sql\`${nowSql(dialect, f.type)}\`)`; } else if ((f.type === 'json' || f.type === 'object' || f.type === 'list') && f.default !== undefined) line += `.default(${JSON.stringify(f.default)})`;
         else if (f.default !== undefined) line += `.default(${lit(f.default)})`;
         if (f.enum) { needsSql = true; use('check'); checks.push(`check(${str(`${table}_${col}_check`)}, sql\`\${t.${fname}} IN (${f.enum.map((v) => (typeof v === 'number' ? String(v) : str(v))).join(', ')})\`)`); }
       }
       if (key?.length === 1 && key[0] === fname) line += '.primaryKey()';
       else if (key?.includes(fname) && !line.includes('.notNull()')) line += '.notNull()';
       lines.push(`  ${fname}: ${line},`);
+    }
+    if (entity.softDelete && !entity.fields.deletedAt) {
+      lines.push(`  deletedAt: ${typeOf('deleted_at', { type: 'datetime' })},`);
     }
     for (const list of entity.unique ?? []) {
       const loose = list.find((n) => { const x = entity.fields[n]; return x.type === 'string' && !x.maxLength && !x.enum; });
