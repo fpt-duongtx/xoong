@@ -1,0 +1,39 @@
+{
+  "info": { "name": "Shop", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "variable": [{ "key": "baseUrl", "value": "https://shop.example.com" }, { "key": "id", "value": "42" }],
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}" }] },
+  "item": [
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "List products",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer secret" }], "url": { "raw": "{{baseUrl}}/products?limit=10&page=1", "host": ["{{baseUrl}}"], "path": ["products"], "query": [{ "key": "limit", "value": "10" }, { "key": "page", "value": "1", "disabled": true }] } },
+          "response": [
+            { "name": "ok", "code": 200, "status": "OK", "body": "[{\"id\":1,\"name\":\"Pen\",\"price\":1.5,\"tag\":null,\"createdAt\":\"2026-01-02T10:00:00Z\"},{\"id\":2,\"name\":\"Ink\",\"price\":4,\"tag\":\"new\",\"createdAt\":\"2026-01-03T10:00:00Z\",\"stock\":3}]" }
+          ]
+        },
+        {
+          "name": "Get product",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/products/:id", "host": ["{{baseUrl}}"], "path": ["products", ":id"], "variable": [{ "key": "id", "value": "42" }] } },
+          "response": [
+            { "name": "ok", "code": 200, "status": "OK", "body": "{\"id\":42,\"name\":\"Pen\",\"price\":1.5,\"tag\":null,\"createdAt\":\"2026-01-02T10:00:00Z\"}" },
+            { "name": "missing", "code": 404, "status": "Not Found", "body": "{\"title\":\"Not found\",\"status\":404}" }
+          ]
+        },
+        {
+          "name": "Create product",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('ok', () => {});"] } }],
+          "request": { "method": "POST", "url": "{{baseUrl}}/products", "body": { "mode": "raw", "raw": "{\"name\":\"Pen\",\"price\":{{price}}}", "options": { "raw": { "language": "json" } } } },
+          "response": [{ "name": "created", "code": 201, "status": "Created", "body": "{\"id\":3,\"name\":\"Pen\",\"price\":1.5,\"tag\":null,\"createdAt\":\"2026-01-02T10:00:00Z\"}" }]
+        }
+      ]
+    },
+    {
+      "name": "Remove product",
+      "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/products/{{id}}", "path": ["products", "{{id}}"] } },
+      "response": [{ "name": "gone", "code": 204, "status": "No Content", "body": "" }]
+    },
+    { "name": "Health", "request": { "method": "GET", "url": "{{baseUrl}}/health" }, "response": [] }
+  ]
+}

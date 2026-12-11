@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
-import { sync, doctor, failed } from './commands.js';
+import { sync, doctor, failed, loadSource } from './commands.js';
+import { stringify as stringifyYaml } from 'yaml';
 import { startDev, parseProxyFlags, loadConfig } from './dev.js';
 import { checkFiles, formatFindings } from './check.js';
 import { scaffold } from './scaffold.js';
@@ -12,6 +13,9 @@ import { dirname } from 'node:path';
 
 // The help is made from the table in usage.js, the one the parser and the documentation site use as well.
 const HELP = helpText();
+
+/** The options of the commands that read a description in another format. */
+const convertOptions = (/** @type {{ value: (o: string, f?: string) => string | undefined, all: (o: string) => string[] }} */ a) => ({ format: a.value('--format'), origin: a.value('--origin'), protoPath: a.all('--proto-path') });
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === '--version' || cmd === '-v') { console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version); process.exit(0); }
@@ -29,7 +33,7 @@ try {
     console.log(HELP); // an unknown command, or a missing argument
     process.exitCode = cmd ? 2 : 0;
   } else if (cmd === 'sync') {
-    const result = await sync(a.args[0], { out: a.value('--out', '.xoong'), hints: a.value('--hints') });
+    const result = await sync(a.args[0], { out: a.value('--out', '.xoong'), hints: a.value('--hints'), ...convertOptions(a) });
     console.log(`synced ${Object.keys(result.operations).length} operations, ${Object.keys(result.entities).length} entities`);
     const errors = result.problems.filter((p) => p.level === 'error');
     for (const p of errors) console.error(`error ${p.code} ${p.where}\n  ${p.message}\n  fix: ${p.fix}`);
@@ -38,8 +42,19 @@ try {
     for (const p of dropped) console.warn(`warning ${p.code}: ${p.message}. ${p.fix}`);
     const warnings = result.problems.length - errors.length - dropped.length;
     if (warnings) console.log(`${warnings} warnings: run "xoong doctor ${a.args[0]}"`);
+  } else if (cmd === 'convert') {
+    const { document, problems, format } = await loadSource(a.args[0], convertOptions(a));
+    if (!document) throw new Error(`xoong: ${problems[0].message}. ${problems[0].fix}`);
+    if (format === 'openapi') throw new Error(`xoong: ${a.args[0]} is an OpenAPI 3 document already; there is nothing to convert`);
+    const out = a.value('--out', 'openapi.json');
+    const { 'x-xoong-converted-from': from, ...clean } = document; // the exit: the file is an ordinary OpenAPI document, nothing marks it as generated
+    await mkdir(dirname(out), { recursive: true });
+    await writeFile(out, /\.ya?ml$/i.test(out) ? stringifyYaml(clean) : JSON.stringify(clean, null, 2) + '\n');
+    const operations = Object.values(clean.paths ?? {}).reduce((n, item) => n + Object.keys(item).length, 0);
+    for (const p of problems) console.warn(`${p.level === 'error' ? 'error' : 'warning'} ${p.code} ${p.where}\n  ${p.message}\n  fix: ${p.fix}`);
+    console.log(`converted ${from.format} to OpenAPI 3.1: ${operations} operations, ${problems.length} findings\n  written: ${out}\n  next: xoong sync ${out}`);
   } else if (cmd === 'doctor') {
-    const { text, problems } = await doctor(a.args[0], { hints: a.value('--hints'), all: a.has('--all') });
+    const { text, problems } = await doctor(a.args[0], { hints: a.value('--hints'), all: a.has('--all'), ...convertOptions(a) });
     console.log(text);
     process.exitCode = failed(problems) ? 1 : 0;
   } else if (cmd === 'new') {

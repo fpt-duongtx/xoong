@@ -29,21 +29,38 @@
  */
 
 const SPEC = '<openapi.json|yaml|url>';
+const ANY_SPEC = '<description>';
+const FORMATS = ['postman', 'har', 'proto', 'swagger2'];
+/** @type {Option[]} the options of every command that reads a description in another format (ADR-0018) */
+const CONVERT_OPTIONS = [
+  { flag: '--format', value: 'name', choices: FORMATS, doc: 'The format of the description, when it is not found by its content or its file name: postman, har, proto or swagger2.' },
+  { flag: '--origin', value: '<origin>', default: 'the most common one', doc: 'For a HAR file: the origin (https://api.example.com) whose requests are described. Requests to other origins are left out.' },
+  { flag: '--proto-path', value: '<folder>', repeatable: true, doc: 'For a .proto file: a folder where its imported files are looked for (the folder of the file itself is always searched).' },
+];
 const OPERATIONS = '.xoong/operations.json';
 
 /** @type {Command[]} */
 export const USAGE = [
   {
-    name: 'sync', args: SPEC, count: 1, summary: 'generate operations.json and api.d.ts',
+    name: 'sync', args: SPEC, count: 1, summary: 'generate operations.json and api.d.ts from an OpenAPI document, or from a Postman collection, a HAR file or a .proto file (converted first)',
     options: [
       { flag: '--out', value: '.xoong', default: '.xoong', doc: 'The folder for the generated files (created when it is missing).' },
       { flag: '--hints', value: 'hints.json', doc: 'A hints file (xoong.hints.json). It is never looked for on its own: pass it on every run.' },
+      ...CONVERT_OPTIONS,
     ],
   },
   {
-    name: 'doctor', args: SPEC, count: 1, summary: 'audit the OpenAPI document for xoong',
+    name: 'convert', args: '<description>', count: 1, summary: 'turn a Postman collection, a HAR file, a .proto file with google.api.http or a Swagger 2 document into an OpenAPI 3.1 file',
+    options: [
+      { flag: '--out', value: 'openapi.json', default: 'openapi.json', doc: 'The OpenAPI file to write (JSON, or YAML when the name ends in .yaml or .yml).' },
+      ...CONVERT_OPTIONS,
+    ],
+  },
+  {
+    name: 'doctor', args: SPEC, count: 1, summary: 'audit the OpenAPI document (or the converted description) for xoong',
     options: [
       { flag: '--hints', value: 'hints.json', doc: 'The same hints file you give to sync, so the audit sees what sync sees.' },
+      ...CONVERT_OPTIONS,
       { flag: '--all', doc: 'Print every warning. By default each warning code shows its first five and counts the rest.' },
     ],
   },

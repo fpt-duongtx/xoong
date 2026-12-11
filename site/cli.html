@@ -230,7 +230,8 @@ npx xoong <span class="tok-a">--help</span></code></pre></section>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Command</th><th>What it does</th><th>Reads</th><th>Writes</th></tr></thead>
 <tbody>
-<tr><td><a href="#xoong-sync"><code>xoong&nbsp;sync</code></a></td><td>Turns an OpenAPI document into the files the runtime and the editor read.</td><td>An OpenAPI 3 or Swagger 2 document (a file or a URL), a hints file</td><td><code>.xoong/operations.json</code>, <code>api.d.ts</code>, <code>xoong.html-data.json</code></td></tr>
+<tr><td><a href="#xoong-sync"><code>xoong&nbsp;sync</code></a></td><td>Turns an OpenAPI document into the files the runtime and the editor read.</td><td>An OpenAPI 3 document, or a Postman collection, a HAR file, a .proto file or a Swagger 2 document that is converted first (a file or a URL), a hints file</td><td><code>.xoong/operations.json</code>, <code>api.d.ts</code>, <code>xoong.html-data.json</code>, and <code>openapi.json</code> for a converted description</td></tr>
+<tr><td><a href="#xoong-convert"><code>xoong&nbsp;convert</code></a></td><td>Turns a Postman collection, a HAR file, a .proto file with <code>google.api.http</code> or a Swagger 2 document into an OpenAPI 3.1 file to keep.</td><td>The description, nothing else</td><td>An OpenAPI file (<code>openapi.json</code> or YAML)</td></tr>
 <tr><td><a href="#xoong-doctor"><code>xoong&nbsp;doctor</code></a></td><td>Audits the document and says what limits xoong, with a fix for each finding.</td><td>The document, a hints file</td><td>Nothing</td></tr>
 <tr><td><a href="#xoong-new"><code>xoong&nbsp;new</code></a></td><td>Creates a project with a first list screen.</td><td>The document</td><td>A project folder</td></tr>
 <tr><td><a href="#xoong-check"><code>xoong&nbsp;check</code></a></td><td>Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.</td><td>HTML, JavaScript and TypeScript files, <code>operations.json</code></td><td>Nothing</td></tr>
@@ -267,12 +268,15 @@ npx xoong build <span class="tok-a">--out</span> dist                           
 <li><code>api.d.ts</code>: TypeScript types for the same operations.</li>
 <li><code>xoong.html-data.json</code>: completion data for the editor (<a href="editor.html">Editor support</a>).</li>
 </ul>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong sync &lt;openapi.json|yaml|url&gt; [--out .xoong] [--hints hints.json]</code></pre>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong sync &lt;openapi.json|yaml|url&gt; [--out .xoong] [--hints hints.json] [--format name] [--origin &lt;origin&gt;] [--proto-path &lt;folder&gt;]...</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><code>--out</code></td><td><code>.xoong</code></td><td>The folder for the generated files (created when it is missing).</td></tr>
 <tr><td><code>--hints</code></td><td>none</td><td>A hints file (xoong.hints.json). It is never looked for on its own: pass it on every run.</td></tr>
+<tr><td><code>--format</code></td><td>none</td><td>The format of the description, when it is not found by its content or its file name: postman, har, proto or swagger2. One of <code>postman</code> or <code>har</code> or <code>proto</code> or <code>swagger2</code>.</td></tr>
+<tr><td><code>--origin</code></td><td>the most common one</td><td>For a HAR file: the origin (https://api.example.com) whose requests are described. Requests to other origins are left out.</td></tr>
+<tr><td><code>--proto-path</code></td><td>none</td><td>For a .proto file: a folder where its imported files are looked for (the folder of the file itself is always searched). May be given more than once.</td></tr>
 </tbody></table></div>
 <p>It prints one line with the counts. Errors print in full, with the code, the place, the message and the fix, and make the exit code 1. What the document asks for and xoong does not do (<a href="codes.html#xo113">XO113</a>) is one <code>warning</code> line per kind. Any other warnings are only counted: <code>xoong doctor</code> lists them.</p>
 <pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong sync openapi.json <span class="tok-a">--hints</span> xoong.hints.json
@@ -286,13 +290,35 @@ error XO150 #/components/schemas/Order
 warning XO113: the required header X-Tenant-Id (listOrders) is not sent by xoong. Send it on every call: configure({ headers: () =&gt; ({ 'X-Tenant-Id': value }) })</code></pre>
 <p>The second run exits with 1 because of the error; the warning alone would not.</p>
 
+<h2 id="xoong-convert">xoong convert</h2>
+<p>Turns a description of the API that is not OpenAPI into an OpenAPI 3.1 file you keep: a Postman collection (v2.0, v2.1), a HAR file recorded in a browser, a .proto file with <code>google.api.http</code> annotations, or a Swagger 2.0 document. <code>sync</code> and <code>doctor</code> already read these and convert them on the way in (they write <code>.xoong/openapi.json</code>, a generated file); <code>convert</code> is the exit, for when you want to edit the result or hand it to another tool. What each format becomes, and the findings <code>XO180</code> to <code>XO184</code>, are in <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/converting.md">the guide to converting descriptions</a>.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong convert &lt;description&gt; [--out openapi.json] [--format name] [--origin &lt;origin&gt;] [--proto-path &lt;folder&gt;]...</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--out</code></td><td><code>openapi.json</code></td><td>The OpenAPI file to write (JSON, or YAML when the name ends in .yaml or .yml).</td></tr>
+<tr><td><code>--format</code></td><td>none</td><td>The format of the description, when it is not found by its content or its file name: postman, har, proto or swagger2. One of <code>postman</code> or <code>har</code> or <code>proto</code> or <code>swagger2</code>.</td></tr>
+<tr><td><code>--origin</code></td><td>the most common one</td><td>For a HAR file: the origin (https://api.example.com) whose requests are described. Requests to other origins are left out.</td></tr>
+<tr><td><code>--proto-path</code></td><td>none</td><td>For a .proto file: a folder where its imported files are looked for (the folder of the file itself is always searched). May be given more than once.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong convert recording.har <span class="tok-a">--out</span> openapi.json
+warning XO182 /users/me
+  "/users/me" could be a value of the parameter in "/users/{id}" or a path of its own; it is kept as its own path
+  fix: Add "paths": { "/users/me": "literal" } to the hints file to confirm it, or { "/users/me": "/users/{id}" } to make it one operation
+converted har to OpenAPI 3.1: 7 operations, 12 findings
+  written: openapi.json
+  next: xoong sync openapi.json</code></pre>
+
 <h2 id="xoong-doctor">xoong doctor</h2>
 <p>A health check of the OpenAPI document, for when you do not own it. It prints what limits xoong (a missing <code>operationId</code>, undocumented errors, schemas that are entities in all but name), each with a fix, and writes nothing. The codes are the <code>XO1xx</code> ones in <a href="codes.html">Error codes</a>.</p>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong doctor &lt;openapi.json|yaml|url&gt; [--hints hints.json] [--all]</code></pre>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong doctor &lt;openapi.json|yaml|url&gt; [--hints hints.json] [--format name] [--origin &lt;origin&gt;] [--proto-path &lt;folder&gt;]... [--all]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><code>--hints</code></td><td>none</td><td>The same hints file you give to sync, so the audit sees what sync sees.</td></tr>
+<tr><td><code>--format</code></td><td>none</td><td>The format of the description, when it is not found by its content or its file name: postman, har, proto or swagger2. One of <code>postman</code> or <code>har</code> or <code>proto</code> or <code>swagger2</code>.</td></tr>
+<tr><td><code>--origin</code></td><td>the most common one</td><td>For a HAR file: the origin (https://api.example.com) whose requests are described. Requests to other origins are left out.</td></tr>
+<tr><td><code>--proto-path</code></td><td>none</td><td>For a .proto file: a folder where its imported files are looked for (the folder of the file itself is always searched). May be given more than once.</td></tr>
 <tr><td><code>--all</code></td><td>off</td><td>Print every warning. By default each warning code shows its first five and counts the rest.</td></tr>
 </tbody></table></div>
 <p>Errors always print in full. Each warning code shows its first five findings and counts the rest, so a large API stays readable; <code>--all</code> prints everything. The exit code is 1 when there is an error, 0 otherwise.</p>
@@ -721,6 +747,8 @@ catalogs/vi.json: "extra.key" is not used by the source
 <tr><td><code>unwrap</code></td><td><code>"data"</code></td><td>Responses shaped <code>{ code, message, data }</code> are read as their <code>data</code>.</td></tr>
 <tr><td><code>idempotencyKeys</code></td><td><code>{ "sendMessage": "client_message_id" }</code></td><td>A fresh UUID is put into that field of the request body on every call of the operation.</td></tr>
 <tr><td><code>fields</code></td><td><code>{ "Person.email": { "label": "E-mail", "order": 2 } }</code></td><td>How a generated form draws a field, keyed by <code>Schema.property</code>: <code>label</code>, <code>hint</code>, <code>placeholder</code>, <code>order</code>, <code>group</code>, <code>hidden</code>, <code>readOnly</code> and <code>widget</code>. See <a href="forms.html">Forms</a>.</td></tr>
+<tr><td><code>paths</code></td><td><code>{ "/users/me": "literal", "/users/{id}": "/users/{userId}" }</code></td><td>For a HAR file that is converted: a path as it was seen, or as it was inferred, is kept as it is (<code>"literal"</code>) or becomes the path template you give.</td></tr>
+<tr><td><code>operationIds</code></td><td><code>{ "getUsersById": "getUser" }</code></td><td>For a converted description: renames an operationId that was made up, by that id or by <code>"METHOD /path"</code>.</td></tr>
 </tbody></table></div>
 
 <h2 id="in-ci">In CI</h2>
@@ -766,7 +794,7 @@ jobs:
     </main>
     <aside class="rail" aria-label="On this page">
       <h2>On this page</h2>
-      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-model">xoong model</a></li><li><a href="#xoong-backend">xoong backend</a></li><li><a href="#xoong-add">xoong add drizzle</a></li><li><a href="#xoong-check-backend">xoong check-backend</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
+      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-convert">xoong convert</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-model">xoong model</a></li><li><a href="#xoong-backend">xoong backend</a></li><li><a href="#xoong-add">xoong add drizzle</a></li><li><a href="#xoong-check-backend">xoong check-backend</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
     </aside>
   </div>
   <footer class="foot">

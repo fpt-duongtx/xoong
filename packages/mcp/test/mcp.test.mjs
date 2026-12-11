@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, symlinkSync, cpSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdtempSync, mkdirSync, symlinkSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer, EXPLANATIONS } from '../src/server.js';
@@ -25,7 +25,7 @@ test('initialize announces tools; notifications get no reply; unknown methods ar
   assert.equal((await server.handle({ jsonrpc: '2.0', id: 2, method: 'nope' })).error.code, -32601);
   assert.equal((await server.handle({ nonsense: true })).error.code, -32600);
   const list = await server.handle({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.deepEqual(list.result.tools.map((t) => t.name), ['get_spec', 'list_operations', 'check', 'explain_error', 'explain_syntax', 'get_model', 'change_model', 'search_docs']);
+  assert.deepEqual(list.result.tools.map((t) => t.name), ['get_spec', 'list_operations', 'check', 'explain_error', 'explain_syntax', 'get_model', 'change_model', 'convert_api', 'search_docs']);
 });
 
 test('get_spec and list_operations', async () => {
@@ -48,7 +48,7 @@ test('check returns structured findings with the fix, and "No findings." for a c
 test('explain_error knows every code `xoong check`, `xoong doctor` and `xoong sync` can print, and says so for unknown ones', async () => {
   const codesIn = (file) => [...new Set(readFileSync(new URL(file, import.meta.url), 'utf8').match(/\bXO\d{3}\b/g))];
   const check = codesIn('../../cli/src/check.js');
-  const doctor = codesIn('../../cli/src/openapi.js');
+  const doctor = [...new Set([...codesIn('../../cli/src/openapi.js'), ...readdirSync(new URL('../../cli/src/convert/', import.meta.url)).flatMap((f) => codesIn(`../../cli/src/convert/${f}`))])];
   assert.ok(check.length >= 30 && doctor.length >= 12, `found ${check.length} check codes and ${doctor.length} doctor codes`);
   for (const code of [...check, ...doctor]) assert.ok(EXPLANATIONS[code], `${code} has no explanation in the MCP server`);
   for (const code of Object.keys(EXPLANATIONS)) assert.ok([...check, ...doctor].includes(code), `${code} is explained but nothing prints it`);
@@ -185,4 +185,33 @@ test('get_model and change_model: preview by default, write only with apply, ref
   assert.equal((await run('change_model', { action: 'explode' })).isError, true);
   const none = createServer({ llms: async () => '', operations: async () => ({ operations: {} }) });
   assert.equal((await none.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_model', arguments: {} } })).result.isError, true);
+});
+
+test('convert_api previews the operations and the findings, writes nothing until apply is true, and then the operations are listed', async () => {
+  const project = mkdtempSync(join(tmpdir(), 'xoong-mcp-convert-'));
+  const source = new URL('../../cli/test/convert/postman/collection.json', import.meta.url).pathname;
+  const outDir = join(project, '.xoong');
+  const s = createServer({ llms: async () => '', operations: async () => JSON.parse(readFileSync(join(outDir, 'operations.json'), 'utf8')), outDir });
+  const callTool = async (args) => (await s.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'convert_api', arguments: args } })).result;
+  const preview = await callTool({ path: source });
+  const p = JSON.parse(preview.content[0].text);
+  assert.equal(p.applied, false);
+  assert.equal(p.format, 'postman');
+  assert.deepEqual(p.operations.find((o) => o.id === 'getProduct'), { id: 'getProduct', call: 'GET /products/{id}' });
+  assert.ok(p.problems.some((f) => f.code === 'XO181'));
+  assert.match(p.next, /apply: true/);
+  assert.throws(() => readFileSync(join(outDir, 'operations.json')), /ENOENT/); // a preview writes nothing
+  const applied = JSON.parse((await callTool({ path: source, apply: true })).content[0].text);
+  assert.equal(applied.applied, true);
+  assert.equal(JSON.parse(readFileSync(join(outDir, 'openapi.json'), 'utf8'))['x-xoong-converted-from'].format, 'postman');
+  const rows = JSON.parse((await s.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_operations', arguments: { filter: 'product' } } })).result.content[0].text);
+  assert.ok(rows.some((r) => r.id === 'createProduct'));
+  const unknown = await callTool({ path: join(project, 'nope.txt') });
+  assert.equal(unknown.isError, true);
+  writeFileSync(join(project, 'notes.txt'), 'hello');
+  const notRecognised = await callTool({ path: join(project, 'notes.txt') });
+  assert.equal(notRecognised.isError, true);
+  assert.match(notRecognised.content[0].text, /XO180/);
+  assert.equal((await callTool({})).isError, true);
+  assert.match((await call('explain_error', { code: 'XO182' })).content[0].text, /"literal"/);
 });

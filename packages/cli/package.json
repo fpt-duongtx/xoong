@@ -13,6 +13,8 @@
     "./build": "./src/build.js",
     "./html-data": "./src/html-data.js",
     "./model": "./src/model.js",
+    "./convert": "./src/convert/index.js",
+    "./commands": "./src/commands.js",
     "./backend": "./src/backend-handler.js"
   },
   "license": "MIT",
