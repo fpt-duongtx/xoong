@@ -342,7 +342,7 @@
 <pre data-lang="html" tabindex="0"><code>&lt;<span class="tok-t">xo-toast</span> <span class="tok-a">timeout</span>=<span class="tok-s">"8"</span>&gt;&lt;/<span class="tok-t">xo-toast</span>&gt;</code></pre>
 <p class="ref-guide"><span class="ref-label">Guide</span> <a href="dialogs.html">Dialogs and modals</a></p>
 </section>
-<section class="ref-entry" id="xo-router" data-find="xo-router a history-api router declared in markup: one  template xo-route  per route, optional  template xo-layout  shells. route navigation spa history links layout guard base url base base-links">
+<section class="ref-entry" id="xo-router" data-find="xo-router a history-api router declared in markup: one  template xo-route  per route, optional  template xo-layout  shells. route navigation spa history links layout guard base url base base-links transition">
 <h3><code>&lt;xo-router&gt;</code></h3>
 <p class="ref-meta"><span class="ref-chip pkg">@xoong/ui</span> <code class="ref-import">import '@xoong/ui';</code></p>
 <p>A History-API router declared in markup: one &lt;template xo-route&gt; per route, optional &lt;template xo-layout&gt; shells. Links are intercepted, aria-current marks the active one. Guards and leave-vetoes are JavaScript (<code>router.guard</code>, <code>router.beforeNavigate</code>).</p>
@@ -352,6 +352,7 @@
 <tbody>
 <tr><th scope="row"><code>base</code><span class="ref-inline-meta">text</span></th><td class="ref-type">text</td><td class="ref-default"><span class="ref-dash" aria-label="none">&mdash;</span></td><td>Path prefix the app lives under, for example <code>/admin</code>.</td></tr>
 <tr><th scope="row"><code>base-links</code><span class="ref-inline-meta">flag</span></th><td class="ref-type">flag</td><td class="ref-default">off</td><td>A root-relative link such as <code>/users</code> inside the router means <code>/admin/users</code>, so the same screens mount under any base. <code>rel="external"</code> leaves the app.</td></tr>
+<tr><th scope="row"><code>transition</code><span class="ref-inline-meta">text</span></th><td class="ref-type">text</td><td class="ref-default"><span class="ref-dash" aria-label="none">&mdash;</span></td><td>Set to <code>none</code> to turn off the cross-fade the router runs a route change in (document.startViewTransition; already off for reduced motion). Style it with <code>::view-transition-old(root)</code>.</td></tr>
 </tbody>
 </table></div>
 <h4>Events</h4>

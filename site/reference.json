@@ -356,6 +356,13 @@
        "default": "off",
        "values": null,
        "description": "A root-relative link such as `/users` inside the router means `/admin/users`, so the same screens mount under any base. `rel=\"external\"` leaves the app."
+      },
+      {
+       "name": "transition",
+       "type": "text",
+       "default": null,
+       "values": null,
+       "description": "Set to `none` to turn off the cross-fade the router runs a route change in (document.startViewTransition; already off for reduced motion). Style it with `::view-transition-old(root)`."
       }
      ],
      "events": [

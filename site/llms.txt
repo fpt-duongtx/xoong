@@ -111,6 +111,7 @@ xoong.hints.json: `{ "idNames": ["id","gid"], "schemas": { "SessionResponse": { 
     </xo-router>
   Links are intercepted (`base-links`: `/users` is `/admin/users`). `xo-current` keeps aria-current; empty `src` loads on first show. `p-id=":id"` is a path param. JS: `router.navigate('/users/3')`,
   `router.guard((to, from) => ok ? true : '/login')`, `router.beforeNavigate(() => !dirty)` vetoes.
+  A route change runs in `document.startViewTransition` (not for reduced motion); `<xo-router transition="none">` turns it off, style it with `::view-transition-old(root)`.
   A dirty form makes the router ask first (`xo-guard="off"`: no). 401: `configure({ onUnauthorized: () => router.navigate('/login') })`.
 
 ## Languages (`import '@xoong/i18n'`; flat JSON catalogs, ICU-subset messages)

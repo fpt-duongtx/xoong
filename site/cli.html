@@ -423,7 +423,7 @@ screens/people.html:2:34  error XO270  xo-confirm-kind does nothing without xo-c
 <li><strong><code>--base</code></strong> (or <code>base</code> in the config, or the <code>X-Forwarded-Prefix</code> header) prefixes the import map and root-absolute asset URLs, the same prefix as <code>xoong build --base</code>. A request that still carries the prefix is served from the root.</li>
 <li><strong>Safe on a shared network.</strong> It listens on 127.0.0.1 only, serves nothing outside the root, hides folders that start with a dot (except <code>.xoong</code> and <code>.well-known</code>) and refuses a <code>Host</code> that is not local (<code>allowedHosts</code> adds names; <code>"*"</code> turns the check off).</li>
 </ul>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong dev [--root .] [--base /admin] [--port 5173] [--proxy /api=http://localhost:8080]... [--spa] [--model model.json] [--backend-port 8787] [--db .xoong/dev.db] [--reset]</code></pre>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong dev [--root .] [--base /admin] [--port 5173] [--proxy /api=http://localhost:8080]... [--spa] [--model model.json] [--backend-port 8787] [--db .xoong/dev.db] [--no-reload] [--reset]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
@@ -435,6 +435,7 @@ screens/people.html:2:34  error XO270  xo-confirm-kind does nothing without xo-c
 <tr><td><code>--model</code></td><td>none</td><td>Start from a data model (also "model" in xoong.config.json): write generated/openapi.json and run sync, run the development backend (see xoong backend), proxy /api to it, and write everything again and restart the backend when the model file changes. A change that is not valid is printed and the last good model keeps running.</td></tr>
 <tr><td><code>--backend-port</code></td><td><code>8787</code></td><td>With --model: the port of the development backend (also "backendPort" in xoong.config.json).</td></tr>
 <tr><td><code>--db</code></td><td><code>.xoong/dev.db</code></td><td>With --model: the SQLite file of the development backend, or :memory:.</td></tr>
+<tr><td><code>--no-reload</code></td><td>off</td><td>No live reload. By default pages get a small module that follows /_xoong/reload (server-sent events): a changed .css file is swapped in place, any other change reloads the page, and a model that does not apply is shown as an overlay. <code>xoong build</code> never writes it.</td></tr>
 <tr><td><code>--reset</code></td><td>off</td><td>With --model: delete the database first and make it again from the model.</td></tr>
 </tbody></table></div>
 <pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong dev
