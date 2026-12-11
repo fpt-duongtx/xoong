@@ -146,6 +146,32 @@ describe('<xo-router> in a real browser', () => {
     expect((await page.textContent('.xo-router-root > h1')).trim()).toBe('Login');
   });
 
+  it('a route change runs inside document.startViewTransition, unless transition="none" or the user asks for reduced motion', async () => {
+    await page.evaluate(() => {
+      window.__vt = 0;
+      document.startViewTransition = (fn) => { window.__vt++; const done = Promise.resolve().then(fn); return { updateCallbackDone: done, finished: done, ready: done, skipTransition() {} }; }; // a stand-in: counts, and runs the swap
+    });
+    const go = async (to) => { await page.evaluate((p) => window.router.navigate(p), to); await page.waitForFunction((p) => location.pathname === p, to); };
+    await go('/admin');
+    expect((await h1()).trim()).toBe('Home');
+    expect(await page.evaluate(() => window.__vt)).toBe(1);
+    await page.evaluate(() => document.querySelector('xo-router').setAttribute('transition', 'none'));
+    await go('/admin/login');
+    expect((await h1()).trim()).toBe('Login');
+    expect(await page.evaluate(() => window.__vt)).toBe(1);
+    await page.evaluate(() => document.querySelector('xo-router').removeAttribute('transition'));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await go('/admin');
+    expect((await h1()).trim()).toBe('Home');
+    expect(await page.evaluate(() => window.__vt)).toBe(1);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await go('/admin/login');
+    expect(await page.evaluate(() => window.__vt)).toBe(2);
+    await page.evaluate(() => { delete document.startViewTransition; }); // no API: the swap is plain
+    await go('/admin');
+    expect((await h1()).trim()).toBe('Home');
+  });
+
   it('produced no browser errors', () => {
     expect(errors).toEqual([]);
   });

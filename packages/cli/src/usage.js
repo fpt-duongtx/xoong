@@ -212,6 +212,7 @@ export const USAGE = [
       { flag: '--model', value: 'model.json', doc: 'Start from a data model (also "model" in xoong.config.json): write generated/openapi.json and run sync, run the development backend (see xoong backend), proxy /api to it, and write everything again and restart the backend when the model file changes. A change that is not valid is printed and the last good model keeps running.' },
       { flag: '--backend-port', value: '8787', default: '8787', doc: 'With --model: the port of the development backend (also "backendPort" in xoong.config.json).' },
       { flag: '--db', value: '.xoong/dev.db', default: '.xoong/dev.db', doc: 'With --model: the SQLite file of the development backend, or :memory:.' },
+      { flag: '--no-reload', doc: 'No live reload. By default pages get a small module that follows /_xoong/reload (server-sent events): a changed .css file is swapped in place, any other change reloads the page, and a model that does not apply is shown as an overlay. `xoong build` never writes it.' },
       { flag: '--reset', doc: 'With --model: delete the database first and make it again from the model.' },
     ],
   },

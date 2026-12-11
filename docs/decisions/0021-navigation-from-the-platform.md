@@ -1,6 +1,6 @@
 # ADR-0021: Fast navigation from the platform: speculation rules, view transitions, live reload
 
-Status: Proposed.
+Status: Accepted (implemented; the speculation block needed a CSP hash, see decision 1).
 
 ## Context
 
@@ -19,15 +19,17 @@ With assistants writing most of the code, live reload matters for the person who
 1. **Speculation rules in multi-page builds.** `xoong build` adds one `<script type="speculationrules">` to each HTML page it writes, with
    `prefetch` for same-origin document links at `eagerness: "moderate"` (on hover or press), excluding links with `rel="nofollow"`, `download`,
    a `target`, or a path in `build.noPrefetch` (default `["/logout", "/api/*"]`). `build.speculation: false` turns it off; `"prerender"` asks for
-   prerendering instead. The script is a JSON data block, so it passes the strict CSP the build already writes (no hash needed for non-executed
-   data, verified in the three engines before this leaves Proposed). Browsers without the API ignore it.
+   prerendering instead. The script is a JSON data block, but Chromium and WebKit still check an inline block against `script-src` (verified in the three engines:
+   `script-src 'self'` alone reports a violation in both; Firefox ignores the block). So the build adds the block's `'sha256-…'` hash to the policy it
+   reports (`csp` in the result and in `build-report.json`); every page carries the same JSON, so one hash covers the site. The `'inline-speculation-rules'`
+   keyword is not used: WebKit still reported a violation with it, while a hash works in all three. Browsers without the API ignore the block.
 2. **View transitions in `<xo-router>`.** A route change runs inside `document.startViewTransition` when the API exists and the user has not asked
-   for reduced motion. The default animation is the browser's cross-fade; a project styles it with plain CSS (`::view-transition-old(root)`,
+   for reduced motion (not for the first render, and not for Back/Forward, where the browser has already moved the address and restores the scroll). The default animation is the browser's cross-fade; a project styles it with plain CSS (`::view-transition-old(root)`,
    `view-transition-name` on an element). The router adds no class names and no JavaScript options; `<xo-router transition="none">` turns it off.
    Multi-page sites get `@view-transition { navigation: auto; }` in the `xoong.css` tokens, so the same CSS works across documents.
 3. **Live reload in `xoong dev`.** The dev server injects one small module into HTML pages (as it injects the import map) that listens on
    `/_xoong/reload` (server-sent events, already proven in the proxy). A changed `.css` file is swapped in place (the `<link>` gets a new query
-   string, no reload); any other change reloads the page; a change of the OpenAPI source or the model re-runs sync first (ADR-0018 point 7), and a
+   string, no reload); any other change reloads the page; a change of the model re-runs sync first (the OpenAPI source of ADR-0018 point 7 is not followed yet), and a
    sync error is shown as an overlay with the doctor message instead of a reload. Not HMR: module state is not preserved, by design (the light DOM
    and the URL hold the state worth keeping). `--no-reload` turns it off.
 

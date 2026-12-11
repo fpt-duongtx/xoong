@@ -79,7 +79,7 @@ describe('xoong build: first load per page and --budget', () => {
 
   it('a budget marks the pages over it and fails the build; a bad budget is refused', async () => {
     const root = await app();
-    const r = await build({ root, out: join(root, 'dist'), budget: 0.2 });
+    const r = await build({ root, out: join(root, 'dist'), budget: 0.2, speculation: false }); // the speculation block is ~0.2 KB gzip on every page: this test is about the scripts
     expect(r.firstLoad.find((p) => p.page === '/index.html').over).toBe(true);
     expect(r.firstLoad.find((p) => p.page === '/plain.html').over).toBe(false);
     expect(r.failed).toBe(true);

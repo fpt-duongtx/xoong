@@ -19,7 +19,7 @@ import { startBackend } from './backend.js';
  * @returns {Promise<{ url: string, close: () => Promise<void>, reloaded: () => Promise<void> }>}
  *   `reloaded()` resolves when the reload that is running has finished (for tests and tools).
  */
-export async function startModelDev({ root, model: file, port = 8787, db, reset = false, quiet = false, interval = 200 }) {
+export async function startModelDev({ root, model: file, port = 8787, db, reset = false, quiet = false, interval = 200, onApplied }) {
   const modelPath = resolve(root, file);
   const log = (/** @type {string} */ m) => { if (!quiet) console.log(m); };
   const load = async () => parseModel(await readFile(modelPath, 'utf8').catch(() => { throw new ModelError(`cannot read ${file}`, 'Check the path in --model or in xoong.config.json.'); }), file);
@@ -56,8 +56,10 @@ export async function startModelDev({ root, model: file, port = 8787, db, reset 
       backend = undefined;
       backend = await startBackend(model, { port: boundPort, db: dbFile });
       log(`model changed: ${Object.keys(model.entities).length} entities, generated/openapi.json and .xoong written, backend restarted`);
+      onApplied?.(null);
     } catch (e) {
       if (!(e instanceof ModelError)) throw e;
+      onApplied?.(`${e.message}\n${e.fix}`);
       log(`model not applied: ${e.message}\n  ${e.fix}\n  ${backend ? 'the last good model keeps running' : 'the backend is stopped until the next change of the model'}`);
     }
   };

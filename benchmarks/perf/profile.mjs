@@ -28,19 +28,19 @@ const flat = { name: 'flat', root: join(repo, 'benchmarks/apps/xoong/dist'), row
   scenarios: { 'create 1,000 rows': (p) => p.evaluate(() => window.__p.setSize(1000)), 'create 10,000 rows': (p) => p.evaluate(() => window.__p.setSize(10000)) } };
 const nestedApp = join(repo, 'benchmarks/perf/nested');
 await sync(join(nestedApp, 'openapi.json'), { out: join(nestedApp, '.xoong'), hints: join(nestedApp, 'xoong.hints.json') });
-const nestedDist = join(tmp, 'nested'); await build({ root: nestedApp, out: nestedDist });
+const nestedDist = join(tmp, 'nested'); await build({ root: nestedApp, out: nestedDist, speculation: false });
 const nestedData = (n) => Array.from({ length: n }, (_, a) => ({ id: a + 1, name: `Account ${a + 1}`, orders: Array.from({ length: 5 }, (_, o) => ({ id: (a + 1) * 10 + o, status: o === 3 ? 'overdue' : 'paid', items: Array.from({ length: 4 }, (_, i) => ({ id: ((a + 1) * 10 + o) * 10 + i, sku: `SKU-${a}-${o}-${i}`, qty: 1 + i })) })) }));
 const nestedHandler = (req, res, url) => { if (url.pathname === '/api/accounts') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ items: nestedData(Number(url.searchParams.get('limit') ?? 200)) })); return true; } return false; };
 const nested = { name: 'nested 200x5x4', root: nestedDist, handler: nestedHandler, query: '?limit=200', ready: () => document.querySelectorAll('li span').length === 4000 };
 const adminApp = join(repo, 'examples/admin');
 await sync(join(adminApp, 'openapi.json'), { out: join(adminApp, '.xoong'), hints: join(adminApp, 'xoong.hints.json') });
-const adminDist = join(tmp, 'admin'); await build({ root: adminApp, out: adminDist });
+const adminDist = join(tmp, 'admin'); await build({ root: adminApp, out: adminDist, speculation: false });
 const backend = await startBackend();
 const adminHandler = async (req, res, url) => { if (!url.pathname.startsWith('/api/')) return false; const r = await fetch(backend.url + url.pathname.slice(4) + url.search, { method: req.method }); res.writeHead(r.status, { 'content-type': r.headers.get('content-type') ?? 'text/plain' }); res.end(Buffer.from(await r.arrayBuffer())); return true; };
 const admin = { name: 'examples/admin', root: adminDist, handler: adminHandler, ready: () => document.querySelector('tbody tr td')?.textContent.trim() };
 const siteDir = join(repo, 'site');
 await sync(join(siteDir, 'demo/openapi.json'), { out: join(siteDir, '.xoong'), hints: join(siteDir, 'demo/xoong.hints.json') });
-const siteDist = join(tmp, 'site'); await build({ root: siteDir, out: siteDist, include: ['img', 'brand', 'fonts'] });
+const siteDist = join(tmp, 'site'); await build({ root: siteDir, out: siteDist, include: ['img', 'brand', 'fonts'], speculation: false });
 const docs = { name: 'docs: reference.html', root: siteDist, page: 'reference.html', ready: () => document.readyState === 'complete' && document.querySelector('main') };
 const WORKLOADS = [flat, nested, admin, docs];
 
