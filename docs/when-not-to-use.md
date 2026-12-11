@@ -16,7 +16,7 @@ syntax). This page says where it fits badly, so you can decide before you start.
 | If you need | Why xoong does not help (yet) |
 |---|---|
 | A product UI that is mostly custom interaction (a canvas editor, a design tool, a game, a dense dashboard with its own widgets) | The model is data in, screen out. Heavy client-side state and bespoke components are written in plain JavaScript and custom elements; there is no framework help there, and the rest of the ecosystem (state libraries, component kits) is built for other frameworks. |
-| A backend with no OpenAPI document and no wish to write one | The data layer, the typed client, `xoong check` and the forms all start from the document. Without it you keep little more than signals, templates and the controls. |
+| A backend with no OpenAPI document and no wish to write one | The data layer, the typed client, `xoong check` and the forms all start from the document. A Postman collection, a recorded HAR file or an annotated .proto file is converted to one ([converting.md](converting.md)); without any of these you keep little more than signals, templates and the controls. |
 | A large existing React, Vue or Angular codebase | xoong does not embed in those frameworks, and there is no migration path other than screen by screen behind a router. |
 | A mature third-party component ecosystem (charts, grids, rich data viz, design systems) | The built-in set is deliberately small ([design-principles.md](design-principles.md): no component marketplace). You build or wrap what is missing. |
 | Public, SEO-critical pages with personalised content | Prerendering (`@xoong/ssr`) is for public pages with data fetched at build time; there is no hydration and no server-rendered, per-visitor page. |

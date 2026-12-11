@@ -29,21 +29,38 @@
  */
 
 const SPEC = '<openapi.json|yaml|url>';
+const ANY_SPEC = '<description>';
+const FORMATS = ['postman', 'har', 'proto', 'swagger2'];
+/** @type {Option[]} the options of every command that reads a description in another format (ADR-0018) */
+const CONVERT_OPTIONS = [
+  { flag: '--format', value: 'name', choices: FORMATS, doc: 'The format of the description, when it is not found by its content or its file name: postman, har, proto or swagger2.' },
+  { flag: '--origin', value: '<origin>', default: 'the most common one', doc: 'For a HAR file: the origin (https://api.example.com) whose requests are described. Requests to other origins are left out.' },
+  { flag: '--proto-path', value: '<folder>', repeatable: true, doc: 'For a .proto file: a folder where its imported files are looked for (the folder of the file itself is always searched).' },
+];
 const OPERATIONS = '.xoong/operations.json';
 
 /** @type {Command[]} */
 export const USAGE = [
   {
-    name: 'sync', args: SPEC, count: 1, summary: 'generate operations.json and api.d.ts',
+    name: 'sync', args: SPEC, count: 1, summary: 'generate operations.json and api.d.ts from an OpenAPI document, or from a Postman collection, a HAR file or a .proto file (converted first)',
     options: [
       { flag: '--out', value: '.xoong', default: '.xoong', doc: 'The folder for the generated files (created when it is missing).' },
       { flag: '--hints', value: 'hints.json', doc: 'A hints file (xoong.hints.json). It is never looked for on its own: pass it on every run.' },
+      ...CONVERT_OPTIONS,
     ],
   },
   {
-    name: 'doctor', args: SPEC, count: 1, summary: 'audit the OpenAPI document for xoong',
+    name: 'convert', args: '<description>', count: 1, summary: 'turn a Postman collection, a HAR file, a .proto file with google.api.http or a Swagger 2 document into an OpenAPI 3.1 file',
+    options: [
+      { flag: '--out', value: 'openapi.json', default: 'openapi.json', doc: 'The OpenAPI file to write (JSON, or YAML when the name ends in .yaml or .yml).' },
+      ...CONVERT_OPTIONS,
+    ],
+  },
+  {
+    name: 'doctor', args: SPEC, count: 1, summary: 'audit the OpenAPI document (or the converted description) for xoong',
     options: [
       { flag: '--hints', value: 'hints.json', doc: 'The same hints file you give to sync, so the audit sees what sync sees.' },
+      ...CONVERT_OPTIONS,
       { flag: '--all', doc: 'Print every warning. By default each warning code shows its first five and counts the rest.' },
     ],
   },
@@ -98,6 +115,13 @@ export const USAGE = [
       { flag: '--language', value: 'ts|js', choices: ['ts', 'js'], doc: 'The language of the files it writes. Default: TypeScript when there is a tsconfig.json, JavaScript otherwise.' },
       { flag: '--dry-run', doc: 'Print what it would write, and write nothing.' },
       { flag: '--force', doc: 'Replace files and package.json scripts that exist.' },
+    ],
+  },
+  {
+    name: 'add widget', args: '<name>', count: 1, summary: 'write a custom element that wraps a vanilla library: marquee, split-text, chart, map, or any name (installs nothing)',
+    options: [
+      { flag: '--dry-run', doc: 'Print what it would write, and write nothing.' },
+      { flag: '--force', doc: 'Replace the file when it exists.' },
     ],
   },
   {
@@ -170,6 +194,10 @@ export const USAGE = [
     options: [
       { flag: '--api', value: '<url>', required: true, doc: 'The base URL of the API the page reads its data from.' },
       { flag: '--url', value: '/users/7', doc: 'Render the route of this URL, for a page with an <xo-router>.' },
+      { flag: '--pattern', value: '/products/:id', doc: 'The path pattern of the page: p-id=":id" takes its value from the URL.' },
+      { flag: '--routes', value: 'routes.json', doc: 'Render the page for every URL in this JSON list. --out is then a folder: /products/7 is written to products/7/index.html.' },
+      { flag: '--from-operation', value: 'listProducts', doc: 'Ask the API for the values (a list operation) instead of writing --routes by hand. Needs --pattern; --param names the field (default id).' },
+      { flag: '--param', value: 'id', doc: 'With --from-operation: the field of each row that fills the :name of --pattern.' },
       { flag: '--operations', value: OPERATIONS, default: OPERATIONS, doc: 'The operations table that sync wrote.' },
       { flag: '--out', value: 'file', doc: 'Write the HTML to this file (its folders are created). Without it the HTML goes to standard output.' },
     ],
@@ -212,6 +240,7 @@ export const USAGE = [
       { flag: '--model', value: 'model.json', doc: 'Start from a data model (also "model" in xoong.config.json): write generated/openapi.json and run sync, run the development backend (see xoong backend), proxy /api to it, and write everything again and restart the backend when the model file changes. A change that is not valid is printed and the last good model keeps running.' },
       { flag: '--backend-port', value: '8787', default: '8787', doc: 'With --model: the port of the development backend (also "backendPort" in xoong.config.json).' },
       { flag: '--db', value: '.xoong/dev.db', default: '.xoong/dev.db', doc: 'With --model: the SQLite file of the development backend, or :memory:.' },
+      { flag: '--no-reload', doc: 'No live reload. By default pages get a small module that follows /_xoong/reload (server-sent events): a changed .css file is swapped in place, any other change reloads the page, and a model that does not apply is shown as an overlay. `xoong build` never writes it.' },
       { flag: '--reset', doc: 'With --model: delete the database first and make it again from the model.' },
     ],
   },

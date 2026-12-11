@@ -187,6 +187,7 @@ It is built on the platform: the slides sit in a scroll container with CSS scrol
 | Cards, several at a time | `items="3"`, or `--xo-carousel-items` in CSS with media queries; `counter`; the gap is `--xo-carousel-gap` |
 | Banner, testimonials | one slide (the default), `dots`, `autoplay="6000"`, `loop` |
 | Peek | `items="1.15"` |
+| Responsive settings | `--xo-carousel-items`, `--xo-carousel-gap` and `--xo-carousel-autoplay` (milliseconds, `0` stops it) are read from the style, on connect and when the carousel resizes: set them in media or container queries. The attribute is the default; the CSS property wins when it is set |
 | Gallery with thumbnails | `dots`, and `data-thumb="url"` on a slide gives that picture to its button |
 | Slides from data | `xo-each` on the slide, inside an `<xo-view>`; the carousel follows its children |
 

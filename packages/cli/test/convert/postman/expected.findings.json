@@ -1,0 +1,79 @@
+[
+  {
+    "level": "warn",
+    "code": "XO184",
+    "where": "collection auth",
+    "message": "the collection sets an authentication helper, which is not converted",
+    "fix": "Send credentials with configure({ headers: () => ({ Authorization: ... }) }) in the app"
+  },
+  {
+    "level": "warn",
+    "code": "XO184",
+    "where": "scripts",
+    "message": "pre-request or test scripts in the collection are not converted",
+    "fix": "Nothing is lost for the API shape; move any logic that matters into the app"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "GET /products",
+    "message": "the source has no operationId for GET /products; \"listProducts\" was made from the request name",
+    "fix": "Rename it with \"operationIds\": { \"listProducts\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "GET /products/{id}",
+    "message": "the source has no operationId for GET /products/{id}; \"getProduct\" was made from the request name",
+    "fix": "Rename it with \"operationIds\": { \"getProduct\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "POST /products",
+    "message": "the source has no operationId for POST /products; \"createProduct\" was made from the request name",
+    "fix": "Rename it with \"operationIds\": { \"createProduct\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "DELETE /products/{id}",
+    "message": "the source has no operationId for DELETE /products/{id}; \"removeProduct\" was made from the request name",
+    "fix": "Rename it with \"operationIds\": { \"removeProduct\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "GET /health",
+    "message": "the source has no operationId for GET /health; \"health\" was made from the request name",
+    "fix": "Rename it with \"operationIds\": { \"health\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO181",
+    "where": "GET /products/{id}",
+    "message": "the 200 response of GET /products/{id} was inferred from one example, so every field is required",
+    "fix": "Save a second example response to the request in the source, or loosen the fields in the converted document (xoong convert, then edit)"
+  },
+  {
+    "level": "warn",
+    "code": "XO181",
+    "where": "POST /products",
+    "message": "the request body of POST /products was inferred from one example, so every field is required",
+    "fix": "Add a second example body to the request in the source, or loosen the fields in the converted document (xoong convert, then edit)"
+  },
+  {
+    "level": "warn",
+    "code": "XO181",
+    "where": "POST /products",
+    "message": "the 201 response of POST /products was inferred from one example, so every field is required",
+    "fix": "Save a second example response to the request in the source, or loosen the fields in the converted document (xoong convert, then edit)"
+  },
+  {
+    "level": "warn",
+    "code": "XO181",
+    "where": "GET /health",
+    "message": "no response is saved for GET /health, so its shape is unknown",
+    "fix": "Save an example response for this request in the source, then convert again"
+  }
+]

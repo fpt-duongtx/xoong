@@ -83,14 +83,14 @@ Audits the OpenAPI document (and `xoong.hints.json`) and reports what limits xoo
 path parameters (XO112), constructs xoong does not apply (XO113: a required header or cookie parameter, HEAD/OPTIONS operations, `servers`, a query `style` or `explode: false`), no response schema (XO120), undocumented errors (XO130), schemas that look like entities but are not treated as
 such (XO140), broken or external `$ref`s (XO150, XO151), unions that cannot be told apart (XO160, XO161), a document without paths and a bad `x-xoong-id` (XO100, XO101, XO102)
 and mistakes in the hints file: a key that is not a hint (XO171), a `fields` or `idempotencyKeys` entry that names nothing in the document
-(XO170, XO172). `xoong sync` prints the same errors, one line per kind of XO113 (what the document asks for that xoong does not do, and what to put in `configure()`), and counts the other warnings. Exit code 1 when there is an error.
+(XO170, XO172). On a Postman collection, a HAR file, a .proto file or a Swagger 2 document it also prints what the conversion found (XO180 to XO184, see [converting.md](converting.md)). `xoong sync` prints the same errors, one line per kind of XO113 (what the document asks for that xoong does not do, and what to put in `configure()`), and counts the other warnings. Exit code 1 when there is an error.
 
 ## 4. MCP server
 
 **Implemented** as `@xoong/mcp` (`xoong-mcp [--operations .xoong/operations.json] [--llms llms.txt] [--docs docs] [--model model.json]`):
 JSON-RPC over stdio, no SDK, no dependency beyond `@xoong/cli`. Register it in an assistant, for example
 `{ "mcpServers": { "xoong": { "command": "npx", "args": ["xoong-mcp"] } } }`. Tools: `get_spec`, `list_operations`, `check`, `explain_error`,
-`explain_syntax`, `get_model`, `change_model`, `search_docs`. `scaffold` is not built yet. It reports the version of the package in `initialize`.
+`explain_syntax`, `get_model`, `change_model`, `convert_api` (a Postman collection, HAR file, .proto file or Swagger 2 document to the project's API: a preview of the operations and findings, and `xoong sync` only with `apply: true`), `search_docs`. `scaffold` is not built yet. It reports the version of the package in `initialize`.
 
 The spec and the documentation **ship inside the package** (`prepack.mjs` copies `llms.txt` and `docs/*.md` into `src/` when the package is
 packed, because the tarball may only hold `src/`; the copies are not committed). So `get_spec` and `search_docs` work in a project that

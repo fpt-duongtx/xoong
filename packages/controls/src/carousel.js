@@ -14,6 +14,7 @@
  *
  * - `items` slides are visible at once (default 1; `1.15` lets the next one peek). Set it in CSS for breakpoints:
  *   `xo-carousel { --xo-carousel-items: 2 } @media (min-width: 60rem) { xo-carousel { --xo-carousel-items: 4 } }`. The gap is `--xo-carousel-gap`.
+ *   The attribute is the default and CSS wins: `--xo-carousel-items`, `--xo-carousel-gap` and `--xo-carousel-autoplay` (milliseconds) are read from the style (ADR-0022).
  * - `dots` adds a button per position (a slide with `data-thumb="url"` shows that picture instead: a gallery with thumbnails), `counter` shows
  *   "1 / 5", `no-arrows` hides the arrows, `loop` makes Next at the end return to the first slide, `autoplay="5000"` moves on by itself every 5 seconds.
  * - Slides outside the view are `inert`, so the Tab key never lands on something that is not on screen. A slide that is partly visible stays usable.
@@ -22,6 +23,7 @@
  *   `index` is the first visible slide.
  */
 import { XoElement, define, text } from '@xoong/core';
+import { resized, cssNumber } from '@xoong/core/internals';
 import { ownLabel } from './label.js';
 
 class XoCarousel extends XoElement {
@@ -34,7 +36,8 @@ class XoCarousel extends XoElement {
   /** @type {HTMLElement | null} */ #dots = null;
   /** @type {HTMLElement | null} */ #count = null;
   /** @type {MutationObserver | null} */ #watch = null;
-  /** @type {ResizeObserver | null} */ #size = null;
+  #auto = 0; // the autoplay interval in effect: `--xo-carousel-autoplay` when set, else the attribute
+  /** @type {HTMLElement | null} */ #controls = null;
   #index = 0;
   #positions = 1;
   #settle = 0;
@@ -48,16 +51,23 @@ class XoCarousel extends XoElement {
   get #reduced() { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; }
 
   connected() {
-    this.effect(() => { const n = this.items; if (n > 0) this.style.setProperty('--xo-carousel-items', String(n)); else this.style.removeProperty('--xo-carousel-items'); });
+    this.effect(() => { const n = this.items; if (n > 0) this.style.setProperty('--xo-carousel-items-attr', String(n)); else this.style.removeProperty('--xo-carousel-items-attr'); }); // the stylesheet's --xo-carousel-items wins over it
     this.effect(() => { this.label; this.dots; this.counter; this.noArrows; this.autoplay; this.#refresh(true); }); // attributes may arrive after the build
     queueMicrotask(() => this.#build());
+    if (this.#track) this.#observe(); // connected again (moved): the observers went with the last connection
+    this.signal.addEventListener('abort', () => { clearTimeout(this.#timer); clearTimeout(this.#settle); this.#watch?.disconnect(); });
   }
 
-  disconnected() {
-    clearTimeout(this.#timer);
-    clearTimeout(this.#settle);
-    this.#watch?.disconnect();
-    this.#size?.disconnect();
+  /** Follow the children, and the size (which also reads the custom properties again: a media query may have changed them). */
+  #observe() {
+    const track = /** @type {HTMLElement} */ (this.#track);
+    this.#watch = new MutationObserver(() => {
+      for (const node of [...this.childNodes]) if (node !== track && node !== this.#controls) track.append(node); // slides added to the element, not to the track
+      this.#refresh(true);
+    });
+    this.#watch.observe(this, { childList: true });
+    this.#watch.observe(track, { childList: true });
+    resized(track, () => this.#refresh(), this.signal);
   }
 
   #button(/** @type {string} */ cls, /** @type {string} */ icon, /** @type {string} */ label, /** @type {() => void} */ run) {
@@ -102,6 +112,7 @@ class XoCarousel extends XoElement {
     controls.append(nav, this.#dots, this.#count);
     this.append(track, controls);
     this.#track = track;
+    this.#controls = controls;
 
     track.addEventListener('scroll', () => { clearTimeout(this.#settle); this.#settle = /** @type {any} */ (setTimeout(() => this.#refresh(), 90)); }, { passive: true });
     track.addEventListener('scrollend', () => { clearTimeout(this.#settle); this.#refresh(); }); // where the browser says the scrolling ended; the timer above is the fallback
@@ -119,13 +130,7 @@ class XoCarousel extends XoElement {
       this.addEventListener(on, () => { this.#held = true; this.#schedule(); });
       this.addEventListener(off, () => { this.#held = this.matches(':hover') || this.contains(document.activeElement); this.#schedule(); });
     }
-    this.#watch = new MutationObserver(() => {
-      for (const node of [...this.childNodes]) if (node !== track && node !== controls) track.append(node); // slides added to the element, not to the track
-      this.#refresh(true);
-    });
-    this.#watch.observe(this, { childList: true });
-    this.#watch.observe(track, { childList: true });
-    if (typeof ResizeObserver !== 'undefined') { this.#size = new ResizeObserver(() => this.#refresh()); this.#size.observe(track); }
+    this.#observe();
     this.#refresh(true);
   }
 
@@ -145,6 +150,8 @@ class XoCarousel extends XoElement {
     if (!track) return;
     const slides = this.#slides;
     const n = slides.length;
+    const css = cssNumber(this, '--xo-carousel-autoplay');
+    this.#auto = css >= 0 ? css : this.autoplay;
     const { step, view, laidOut } = this.#measure();
     this.#positions = Math.max(1, n - view + 1);
     if (laidOut) {
@@ -187,12 +194,12 @@ class XoCarousel extends XoElement {
     }
     const playing = this.#playing;
     const toggle = /** @type {HTMLButtonElement} */ (this.#toggle);
-    toggle.hidden = !(this.autoplay > 0);
+    toggle.hidden = !(this.#auto > 0);
     const label = this.#stopped ? text('xoong.carousel.play', 'Start automatic slide show') : text('xoong.carousel.pause', 'Pause automatic slide show');
     toggle.setAttribute('aria-label', label);
     toggle.dataset.state = this.#stopped ? 'paused' : 'playing'; // a theme can draw its own icons from this
     /** @type {HTMLElement} */ (toggle.firstElementChild).className = this.#stopped ? 'xi xi-play' : 'xi xi-pause';
-    track.setAttribute('aria-live', this.autoplay > 0 && playing ? 'off' : 'polite');
+    track.setAttribute('aria-live', this.#auto > 0 && playing ? 'off' : 'polite');
     this.#announce();
     this.#schedule();
   }
@@ -204,12 +211,12 @@ class XoCarousel extends XoElement {
     this.dispatchEvent(new CustomEvent('xo-carousel-change', { bubbles: true, detail: { index: this.#index, count: this.#slides.length } }));
   }
 
-  get #playing() { return !this.#stopped && !this.#held && !this.#reduced && this.autoplay > 0; }
+  get #playing() { return !this.#stopped && !this.#held && !this.#reduced && this.#auto > 0; }
 
   #schedule() {
     clearTimeout(this.#timer);
     if (!this.#playing || this.#positions < 2) return;
-    this.#timer = /** @type {any} */ (setTimeout(() => { this.#step(1, true); }, this.autoplay));
+    this.#timer = /** @type {any} */ (setTimeout(() => { this.#step(1, true); }, this.#auto));
   }
 
   #step(/** @type {number} */ delta, /** @type {boolean} */ wrap) {

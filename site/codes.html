@@ -378,13 +378,24 @@
 <tr><td><span id="xo160"><code>XO160</code></span></td><td>A response contains a union of entities that cannot be told apart, so they are not stored in the shared entity store. Give the members a property with one fixed value each, or an OpenAPI discriminator.</td></tr>
 <tr><td><span id="xo161"><code>XO161</code></span></td><td>A union in a request body cannot be told apart, so a generated form draws it as free-form. Add a discriminator, or a property with a different fixed value (const or one-value enum) in each member.</td></tr>
 </tbody></table></div>
+<h3>Converted descriptions</h3>
+<p>A Postman collection, HAR file, proto file or Swagger 2 document that was not recognised, that gave shapes from examples, paths that cannot be told apart, made-up operation ids, or something left out of the conversion.</p>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Code</th><th>What it means and how to fix it</th></tr></thead>
+<tbody>
+<tr><td><span id="xo180"><code>XO180</code></span></td><td>The format of the description was not recognised. Give --format (postman, har, proto or swagger2), or an OpenAPI 3 document. A Postman collection is v2.0 or v2.1 (info.schema), a HAR file has log.entries, a proto file says syntax = "proto3".</td></tr>
+<tr><td><span id="xo181"><code>XO181</code></span></td><td>A response or request shape was inferred from the examples of a Postman collection or a HAR file, or there is no example at all. Every field seen in all examples is required, the others are optional. Save more example responses for the request in the source, or run <code>xoong convert</code> once and edit the shapes in the OpenAPI document.</td></tr>
+<tr><td><span id="xo182"><code>XO182</code></span></td><td>A path such as /users/me was seen next to /users/{id}, and xoong cannot tell whether "me" is a value of the parameter. It is kept as its own path. In the hints file, "paths": { "/users/me": "literal" } confirms it and "paths": { "/users/me": "/users/{id}" } makes it one operation.</td></tr>
+<tr><td><span id="xo183"><code>XO183</code></span></td><td>The source has no operationId, so xoong made one (from the request name in Postman, from the method and the path in a HAR file). Rename it with "operationIds": { "getUsersById": "getUser" } in the hints file, or run <code>xoong convert</code> and edit the document.</td></tr>
+<tr><td><span id="xo184"><code>XO184</code></span></td><td>Something of the source was left out of the converted document: scripts and auth helpers of Postman, requests of a HAR file to other origins or that are not JSON, RPCs of a proto file that are streaming or have no google.api.http annotation, or types that could not be found (pass --proto-path). The message says which, and what to do instead.</td></tr>
+</tbody></table></div>
 <h3>The hints file</h3>
 <p>A key of xoong.hints.json that does nothing, or a hint that names something the document does not have.</p>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Code</th><th>What it means and how to fix it</th></tr></thead>
 <tbody>
 <tr><td><span id="xo170"><code>XO170</code></span></td><td>The hint idempotencyKeys.&lt;operationId&gt; names a field that the request body does not have. Name an existing body property or remove the hint.</td></tr>
-<tr><td><span id="xo171"><code>XO171</code></span></td><td>xoong.hints.json has a key xoong does not know (usually a typo), so it does nothing. The keys are idNames, schemas, unwrap, idempotencyKeys and fields.</td></tr>
+<tr><td><span id="xo171"><code>XO171</code></span></td><td>xoong.hints.json has a key xoong does not know (usually a typo), so it does nothing. The keys are idNames, schemas, unwrap, idempotencyKeys, fields, paths and operationIds.</td></tr>
 <tr><td><span id="xo172"><code>XO172</code></span></td><td>A hint refers to something the document does not have: a fields key must be "Schema.property" of an existing schema, and idempotencyKeys must name an existing operationId. Use the closest name the message gives.</td></tr>
 </tbody></table></div>
 <p><strong>See also:</strong> <a href="cli.html">Command line</a> · <a href="mcp.html">MCP server</a> · <a href="editor.html">Editor support</a></p>

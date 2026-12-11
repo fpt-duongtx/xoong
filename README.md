@@ -92,6 +92,7 @@ export const revenueByRegion = derived(({ orders }) => groupBy(orders, 'region')
 | [docs/design-principles.md](docs/design-principles.md) | The rules every feature must obey |
 | [docs/admin.md](docs/admin.md) | `xoong.css`, `xo-table`, `xo-form`, `xo-dialog`: the admin set |
 | [docs/data-layer.md](docs/data-layer.md) | OpenAPI client, cache, entity store, derived views, streaming |
+| [docs/converting.md](docs/converting.md) | A Postman collection, a HAR file or a .proto file instead of an OpenAPI document: `xoong sync` and `xoong convert` |
 | [docs/backend-contract.md](docs/backend-contract.md) | What a backend must do for xoong screens: lists, errors, ids, live events |
 | [docs/database.md](docs/database.md) | Databases: a new project, an existing one (Neon and others), Drizzle for migrations, the way out |
 | [docs/styling.md](docs/styling.md) | CSS conventions and design tokens |

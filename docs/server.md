@@ -1,7 +1,7 @@
 # Server (optional)
 
 Status: **static, proxy, TypeScript stripping, import map and `xoong dev` are implemented** (tested,
-including a real-browser end-to-end test). **Prerendering (`@xoong/ssr`) is done in a first version; the stream gateway is planned.** Package: `@xoong/server`.
+including a real-browser end-to-end test). **Prerendering and request-time rendering (`@xoong/ssr`) with a page cache are implemented; the stream gateway is planned.** Package: `@xoong/server`.
 
 A xoong app can run with **no server at all** (static files, direct calls to
 your backend). The server package adds four opt-in capabilities.
@@ -38,7 +38,14 @@ On Node, `@xoong/server/node` provides the adapters (`nodeFiles(root)`, `stripTy
 `xoong dev` serves the project folder, the installed `@xoong/*` packages (with an import map injected
 into HTML pages that have none) and strips TypeScript types from `.ts` files on request (erasable syntax
 only; the transform keeps line and column positions). Import local TypeScript with the `.ts` extension.
-Not done yet: live reload and SCSS compilation.
+Not done yet: SCSS compilation.
+
+**Live reload.** Every HTML page the dev server sends gets one small module (before `</head>`) that listens on `/_xoong/reload` (server-sent events). Save a
+`.css` file and the `<link>` is swapped in place, with no reload; save anything else in the project and the page reloads. With `--model`, a change of the model file runs
+the generator and `sync` first, then reloads; a model that does not apply is shown as an overlay with the doctor message (it closes by itself at the next change that works),
+and the last good model keeps running. It is not HMR: module state is not kept (the light DOM and the URL hold the state worth keeping). `node_modules`, `dist`,
+`generated`, dot-folders other than `.xoong` and database files never trigger it. A proxied path is not touched. `--no-reload` (or `"reload": false` in `xoong.config.json`)
+turns it off; `xoong build` never writes the module ([ADR-0021](decisions/0021-navigation-from-the-platform.md)).
 
 `--base /admin` (or `"base": "/admin"` in `xoong.config.json`) is the same prefix as `xoong build --base`. The injected import map, root-absolute `script`/`link` URLs, root-absolute CSS `url()` and `@import`, and root-absolute import specifiers are prefixed with it. A request whose path still starts with the prefix is served from the project root, so it works both when the dev server is opened at `/admin/...` and when a reverse proxy has already stripped the prefix. `X-Forwarded-Prefix` overrides `--base` for that request when the header is a safe path (`/admin`, not a scheme, `..` or `//`). `<a href>` is not rewritten.
 
@@ -61,36 +68,88 @@ The installed `@xoong/*` packages (core, data, forms, i18n, icons, controls, ric
 * Drops hop-by-hop headers and adds `x-forwarded-host/proto`; an unreachable upstream answers 502 with the reason.
 * Planned: credential injection and refresh, retry and timeout policy.
 
-## 3. SSR: prerendering (first version done)
+## 3. SSR: prerendering and request-time rendering
 
 `@xoong/ssr` renders a page with its data by running **the same `<xo-view>` runtime** on a DOM from happy-dom, so the syntax has
 one implementation. Because the output is Light DOM, there is **no hydration step** and no mismatch class of bugs: every
 top-level `<xo-view>` keeps its original markup in a `<template data-xo-template>`, and when the browser starts the view it
-renders again from that template. The prerendered rows are only the first paint (and what crawlers and no-JavaScript visitors see).
+renders again from that template. The rendered rows are only the first paint (and what crawlers and no-JavaScript visitors see).
+
+There are two modes with one renderer: **at build time** (`xoong render`, public pages) and **at request time** (`@xoong/server`, pages that depend on the visitor or on a URL parameter, [ADR-0019](decisions/0019-request-time-rendering.md)).
+
+### Build time
 
 ```bash
 xoong render index.html --api http://localhost:8080 --out dist/index.html     # needs @xoong/ssr
+xoong render product.html --api http://localhost:8080 --pattern '/products/:id' --routes routes.json --out dist
+xoong render product.html --api http://localhost:8080 --pattern '/products/:id' --from-operation listProducts --param id --out dist
 ```
+
+`--routes` is a JSON list of URLs (`["/products/1", "/products/2"]`); `--from-operation` asks the API for them (a list operation: every row's `--param` field fills `:id`, pages of `limit`/`offset` are followed). `--out` is then a folder, and `/products/7` is written to `products/7/index.html`.
 
 ```js
 import { renderPage } from '@xoong/ssr';
-const html = await renderPage(pageHtml, { operations, baseUrl: 'http://backend', headers: () => ({}) });
+const html = await renderPage(pageHtml, { operations, baseUrl: 'http://backend', headers: () => ({}), url: 'http://site/products/7', pattern: '/products/:id' });
 ```
 
+* **Path parameters:** `p-id=":id"` takes its value from the URL when you pass the page's `pattern` (and `url`), in both modes, with or without an `<xo-router>` (a router's own routes work as before).
 * **Routers and SEO:** `--url` / `url` renders the route of that URL when the page has an `<xo-router>`; see docs/admin.md ("SEO and prerendering").
-* Scope: public, cacheable pages. Personalised pages stay client-rendered until a later ADR (the server would need the
-  visitor's credentials; use `headers` only for service credentials).
-* The first render installs `window`, `document` and friends on `globalThis` for the rest of the process: prerender in a build
-  script or a dedicated process, not inside a server that runs code that detects a browser by `typeof window`.
+* **Title and meta from data:** `<title xo-from="product">{name} · Shop</title>` and `<meta name="description" xo-from="product" content="{summary}">` use the data of the view with `id="product"` (a top-level view of the page; not inside a router route). The renderer resolves them after the views loaded and keeps the source in `data-xo-source`. If the view failed, the placeholders are dropped. The router does not update them on navigation yet.
+* The first call of `renderPage` installs `window`, `document` and friends on `globalThis` for the rest of the process: use it in a build script or a dedicated process. A server uses `createRenderer` (below), which keeps the DOM in worker threads.
 * A page whose API calls fail still renders (its `$error` branches show). Pass `failOnError: true` to make that an error (it carries
-  `.errors`), or `onError` to observe the failures and answer 404/502 yourself.
-* Pages render one after another (DOM globals are process-wide). A page whose data does not load within `timeoutMs`
-  (default 10 s) fails with a clear error instead of rendering half.
+  `.errors`), or `onError` to observe the failures.
+* Pages of one process render one after another. A page whose data does not load within `timeoutMs` (default 10 s) fails with a clear error instead of rendering half.
 * Scripts and stylesheets of the page are neither run nor fetched during rendering.
-* Not done: a request-time middleware in `xoong dev` / `@xoong/server`, caching and revalidation policy, per-route
-  rendering of `p-*` params from the URL, rendering `live` views' first stream state.
+* Not done: rendering `live` views' first stream state, and updating `xo-from` metadata in the router.
 * Verified in real Chromium: the prerendered admin page shows its rows with JavaScript disabled, and with JavaScript the view takes
   over without duplicated rows, with working actions and no errors.
+
+### Request time
+
+```js
+import { createHandler } from '@xoong/server';
+import { nodeRender, serve } from '@xoong/server/node';
+
+const handler = createHandler({
+  files, proxy: { '/api': 'http://backend' },
+  render: await nodeRender({
+    operations,                       // .xoong/operations.json
+    baseUrl: 'http://backend',        // where the server reaches the API
+    pages: ['/account', '/products/:id'],
+    forward: ['cookie'],              // the only request headers the API sees; none when empty
+    workers: 2, timeoutMs: 3000,
+  }),
+});
+```
+
+* **Isolation.** `createRenderer({ operations, baseUrl, workers, timeoutMs })` (from `@xoong/ssr`) owns a pool of `worker_threads`, each with its own happy-dom window, one render at a time. DOM globals never touch the server's process, and two visitors never share a DOM or credentials. The default is the number of CPUs minus one workers. The handler itself stays a Web `(Request) => Response`; the renderer is injected (`render.renderer`), and `nodeRender` is the Node way to make it.
+* **Which pages.** `pages` is a list of path patterns (`'/products/:id'`), page objects `{ path, file, cache, stream }`, or a function `(request) => boolean | { file, cache, stream }`. The page's HTML is `file`, else `<path>.html`, `<path>/index.html`, then `/index.html` (a router page). Any other request is a static file as before.
+* **Credentials are a list.** `forward` names the request headers passed to the API (`['cookie', 'authorization']`). Nothing else is sent. See [security.md](security.md#rendering-with-the-visitors-credentials).
+* **Status.** The page answers 404 or 401 when its primary view (`xo-primary`, or the only view) does; other failures render the `$error` branch with 200.
+* **Timeout and failure.** A render that exceeds `timeoutMs` (default 3 s) or fails is replaced by the client-rendered page, with `Server-Timing: xo-render;desc="timeout"` (or `"error"`) and `Cache-Control: no-store`. The page always works, only later.
+* **Streaming.** A page with `stream: true` sends `<head>` as soon as the document is read and the body when the data is in, so the browser loads CSS and modules while the API answers. The status is then always 200 (the headers are gone), so use it for pages that do not need to answer 404 or 401. A head that needs data (`xo-from`) or a router page is sent whole. A failure after the head sends the client-rendered body.
+
+## 3b. The page cache
+
+[ADR-0020](decisions/0020-cache-from-the-contract.md). Pages are cached by URL, and each entry is tagged with the **API paths its views read**, so nobody writes a tag.
+
+```js
+render: await nodeRender({
+  operations, baseUrl, pages: ['/products/:id', { path: '/catalogue', cache: { maxAge: 5, staleWhileRevalidate: 60 } }],
+  cache: { maxAge: 30, staleWhileRevalidate: 300 },   // the default for pages that do not say
+  invalidate: { runImport: ['listProducts'] },        // the same overrides as the browser's `configure({ invalidate })`
+  secret: process.env.REVALIDATE_SECRET,
+})
+```
+
+* **HTTP.** A cacheable page answers `Cache-Control: public, max-age=…, stale-while-revalidate=…` and an `ETag`; `If-None-Match` answers 304. A CDN in front sees ordinary HTTP. `X-Xoong-Cache` says `HIT`, `STALE` or `MISS`.
+* **Tags.** While rendering, every GET a view makes is recorded with its path (relative to `baseUrl`) and operationId.
+* **Invalidation.** A write that goes through the proxy and gets a 2xx answer makes the entries stale when `pathsOverlap(tag, mutation path)` (`@xoong/data/invalidate`, the browser cache's rule) or when `invalidate` names the tag's operationId. `PATCH /api/products/7` drops the pages that read `/products/7` and `/products`, and keeps `/products/8`.
+* **Stale while revalidate.** A stale entry is answered at once and one render per URL runs in the background. A first request, or one past the stale window, waits for the render; concurrent requests share it. A failed background render keeps the old page.
+* **Writes that do not pass the proxy** call `POST /_xoong/revalidate` with `Authorization: Bearer <secret>` and `{ "tags": ["/products"] }`, `{ "operation": "updateProduct", "params": { "id": 7 } }` or `{ "all": true }`. Without `secret` the route does not exist.
+* **Private pages are never stored.** When `forward` is not empty a page is `Cache-Control: private` (with `Vary` on the forwarded headers) and bypasses the store, whatever its policy says. To cache a page, render it without credentials.
+* **The store is a port.** `store` has `get(key)`, `set(key, entry)`, `delete(key)` and `entries()` (each may be async); the default is `memoryStore({ max: 200 })`, a least-recently-used map. Give your own (Redis, a KV store) when several processes serve the site: each process otherwise keeps its own pages and sees only the mutations that pass through it. Entries are `{ html, status, etag, tags, storedAt, stale }`.
+* Not done: the live-stream subscription (`revalidate: { stream }`), `dist/_xoong/tags.json` from `xoong build`, and a CDN purge hook.
 
 ## 4. Stream gateway
 

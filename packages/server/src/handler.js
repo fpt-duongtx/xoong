@@ -11,6 +11,8 @@
  *   })
  */
 
+import { createPages } from './render.js';
+
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.ts': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -132,6 +134,7 @@ export function injectImportMap(html, importMap) {
  *   base?: string,
  *   headers?: Record<string, string>,
  *   onError?: (error: unknown, request: Request) => void,
+ *   render?: { renderer: { render: Function }, pages?: any, forward?: string[], cache?: { maxAge: number, staleWhileRevalidate?: number }, operations?: any, invalidate?: Record<string, string[]>, secret?: string, store?: any },
  * }} options
  * `base`: the path the app is mounted under (`/admin`). `X-Forwarded-Prefix` overrides it per request when the header is a safe path
  * (a reverse proxy that strips the prefix sets it). Root-absolute asset URLs are prefixed; a request that still carries the prefix is served from the root.
@@ -141,6 +144,7 @@ export function createHandler(options = {}) {
   const configuredBase = sanitizeBase(options.base ?? '');
   if (configuredBase == null) throw new Error(`xoong server: base must be a path like /admin, not "${options.base}"`);
   const upstreamFetch = options.fetch ?? globalThis.fetch;
+  const pages = options.render ? createPages({ ...options.render, onError }) : null; // request-time rendering and its cache (ADR-0019, ADR-0020)
   const importMap = Object.keys(packages).length ? buildImportMap(packages) : null;
   // Longest prefix first so "/api/v2" wins over "/api".
   const proxies = Object.entries(proxy).sort((a, b) => b[0].length - a[0].length);
@@ -225,8 +229,14 @@ export function createHandler(options = {}) {
     // Match on the encoded path so the forwarded path is sliced from the same string that was matched.
     for (const [prefix, target] of proxies) {
       const rest = below(rawPath, prefix);
-      if (rest !== null) return forward(request, url, rest, target);
+      if (rest !== null) {
+        const res = await forward(request, url, rest, target);
+        // A write the API accepted makes the stored pages that read it stale (the client cache's rule).
+        if (pages && res.status >= 200 && res.status < 300 && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) await pages.mutated(request.method, rest || '/').catch((e) => onError?.(e, request));
+        return res;
+      }
     }
+    if (pages && request.method === 'POST' && pathname === '/_xoong/revalidate') return pages.revalidate(request);
     if (request.method !== 'GET' && request.method !== 'HEAD') return text(405, 'Method not allowed');
 
     // Files provided by installed packages (served under their prefix; the import map points here).
@@ -238,6 +248,15 @@ export function createHandler(options = {}) {
       }
     }
 
+    if (pages && (request.method === 'GET' || request.method === 'HEAD') && !extOf(pathname)) {
+      // A page rendered for this request: its own HTML file (/account -> account.html, account/index.html, or index.html for a router), with the visitor's data.
+      const rendered = await pages.handle(request, url, pathname, async (entry) => {
+        const names = entry.file ? [entry.file] : pathname.endsWith('/') ? [pathname + 'index.html'] : [`${pathname}.html`, `${pathname}/index.html`, ...(spa || entry.pattern ? ['/index.html'] : [])];
+        for (const f of names) { const res = await serveFile(f, new Request(request.url), base); if (res) return res.text(); }
+        return null;
+      });
+      if (rendered) return rendered;
+    }
     const candidates = pathname.endsWith('/') ? [pathname + 'index.html'] : [pathname];
     for (const path of candidates) {
       const res = await serveFile(path, request, base);

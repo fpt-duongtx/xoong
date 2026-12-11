@@ -14,7 +14,7 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 /** Operations a document may declare that xoong does not generate (XO113). */
 const UNGENERATED_METHODS = ['head', 'options', 'trace'];
 /** The keys of xoong.hints.json. A key that is not one of these is a typo that would silently do nothing (XO171). */
-export const HINT_KEYS = ['idNames', 'schemas', 'unwrap', 'idempotencyKeys', 'fields'];
+export const HINT_KEYS = ['idNames', 'schemas', 'unwrap', 'idempotencyKeys', 'fields', 'paths', 'operationIds'];
 const MAX_DEPTH = 60; // schemas nest far less than this; deeper means a cycle
 const refName = (ref) => {
   const seg = ref.slice(ref.lastIndexOf('/') + 1);

@@ -5,6 +5,7 @@ import './pager.js';
 import './form.js';
 import './dialog.js';
 import './toast.js';
+import './scrollbar.js'; // --xo-scrollbar-width
 export { router } from './router-lazy.js'; // router.js loads when a <xo-router> is on the page or `router` is first used
 export { toast } from './toast.js';
 export { confirm, alert, prompt, ask, confirmLabels } from './dialogs-lazy.js'; // dialogs.js loads on the first question

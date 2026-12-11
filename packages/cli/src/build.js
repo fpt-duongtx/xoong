@@ -20,6 +20,7 @@
 import { readFile, writeFile, mkdir, readdir, stat, copyFile, realpath, mkdtemp, rm } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, extname, posix, sep } from 'node:path';
 import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { parse } from 'parse5';
@@ -163,10 +164,40 @@ export function preloadModules(written, basePath) {
 }
 
 /**
- * @param {{ root?: string, out?: string, base?: string, include?: string[], exclude?: string[], preload?: boolean, minify?: boolean, bundle?: boolean, inlineScripts?: string, budget?: number, packages?: string[] }} [options]
+ * One `<script type="speculationrules">` per page: the browser prefetches (or prerenders) a same-origin document link when the user hovers or presses it.
+ * It is a JSON data block, never executed; a browser without the API ignores it.
+ * @param {Map<string, Buffer | string>} written output path -> content (the pages are changed in place)
+ * @param {string} basePath
+ * @param {boolean | string} mode  true (prefetch), "prerender", or false (off)
+ * @param {string[]} noPrefetch  paths (a trailing * is a wildcard) that are never speculated, besides rel=nofollow, download and target links
+ * @returns {{ count: number, hash: string | null }} pages changed, and the CSP hash of the block (every page carries the same one): an inline data block is not covered by `script-src 'self'` in Chromium and WebKit
+ */
+export function addSpeculation(written, basePath, mode, noPrefetch) {
+  if (mode === false) return { count: 0, hash: null };
+  const action = mode === 'prerender' ? 'prerender' : 'prefetch';
+  const rules = { [action]: [{ where: { and: [
+    { href_matches: `${basePath}/*` },
+    { not: { href_matches: noPrefetch.map((p) => `${basePath}${p.startsWith('/') ? p : `/${p}`}`) } },
+    { not: { selector_matches: '[rel~=nofollow], [download], [target]' } },
+  ] }, eagerness: 'moderate' }] };
+  const json = JSON.stringify(rules).replace(/</g, '\\u003c');
+  const tag = `<script type="speculationrules">${json}</script>`;
+  let count = 0;
+  for (const [page, html] of written) {
+    if (typeof html !== 'string' || !/\.html?$/i.test(page) || /type\s*=\s*["']?speculationrules/i.test(html)) continue;
+    const at = html.search(/<\/head\s*>/i);
+    if (at < 0) continue;
+    written.set(page, `${html.slice(0, at)}${tag}\n${html.slice(at)}`);
+    count++;
+  }
+  return { count, hash: count ? `'sha256-${createHash('sha256').update(json).digest('base64')}'` : null };
+}
+
+/**
+ * @param {{ root?: string, out?: string, base?: string, include?: string[], exclude?: string[], preload?: boolean, minify?: boolean, bundle?: boolean, inlineScripts?: string, budget?: number, packages?: string[], speculation?: boolean | string, noPrefetch?: string[] }} [options]
  * @returns {Promise<{ out: string, files: { path: string, bytes: number, gzip: number }[], warnings: string[], csp: string, minified: boolean, bundled: boolean, failed: boolean, preloads: number | null, firstLoad: { page: string, files: number, bytes: number, gzip: number, over?: boolean }[] }>}
  */
-export async function build({ root = '.', out = 'dist', base = '', include = [], exclude, preload, minify, bundle, inlineScripts, budget, packages: extra } = {}) {
+export async function build({ root = '.', out = 'dist', base = '', include = [], exclude, preload, minify, bundle, inlineScripts, budget, packages: extra, speculation, noPrefetch } = {}) {
   const rootDir = await realpath(resolve(root)); // real path: packages are found by theirs, so an app inside a symlinked package must compare equal
   // the output folder may not exist yet: resolve the part that does
   const realOut = async (p) => { try { return await realpath(p); } catch { const up = dirname(p); return up === p ? p : join(await realOut(up), basename(p)); } };
@@ -492,6 +523,11 @@ export async function build({ root = '.', out = 'dist', base = '', include = [],
 
   const preloads = (preload ?? config.build?.preload ?? true) ? preloadModules(written, basePath) : null;
 
+  const mode = speculation ?? config.build?.speculation ?? true;
+  if (mode !== true && mode !== false && mode !== 'prerender') throw new Error(`xoong build: build.speculation must be true, false or "prerender", not "${mode}"`);
+  const { hash: specHash } = addSpeculation(written, basePath, mode, noPrefetch ?? config.build?.noPrefetch ?? ['/logout', '/api/*']);
+  const csp = specHash ? CSP.replace("script-src 'self'", `script-src 'self' ${specHash}`) : CSP;
+
   const limitKb = budget ?? config.build?.budget;
   if (limitKb !== undefined && !(Number(limitKb) > 0)) throw new Error(`xoong build: budget must be a number of KB above 0, not "${limitKb}"`);
   const loads = firstLoad(written, basePath).map((p) => (limitKb === undefined ? p : { ...p, over: p.gzip > Number(limitKb) * 1024 }));
@@ -505,9 +541,9 @@ export async function build({ root = '.', out = 'dist', base = '', include = [],
     report.push({ path: outPath, bytes: buf.length, gzip: gzipSync(buf).length });
   }
   report.sort((a, b) => a.path.localeCompare(b.path));
-  await writeFile(join(outDir, 'build-report.json'), JSON.stringify({ csp: CSP, minified, bundled, files: report, firstLoad: loads, warnings }, null, 2) + '\n');
+  await writeFile(join(outDir, 'build-report.json'), JSON.stringify({ csp, minified, bundled, files: report, firstLoad: loads, warnings }, null, 2) + '\n');
   void copyFile;
-  return { out: outDir, files: report, warnings, csp: CSP, minified, bundled, failed: (inlineMode === 'error' && removedInline > 0) || loads.some((p) => p.over), preloads, firstLoad: loads };
+  return { out: outDir, files: report, warnings, csp, minified, bundled, failed: (inlineMode === 'error' && removedInline > 0) || loads.some((p) => p.over), preloads, firstLoad: loads };
 }
 
 /** esbuild as the project has it installed (xoong does not depend on it); null when it is not there. */

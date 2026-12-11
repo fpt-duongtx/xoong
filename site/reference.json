@@ -356,6 +356,13 @@
        "default": "off",
        "values": null,
        "description": "A root-relative link such as `/users` inside the router means `/admin/users`, so the same screens mount under any base. `rel=\"external\"` leaves the app."
+      },
+      {
+       "name": "transition",
+       "type": "text",
+       "default": null,
+       "values": null,
+       "description": "Set to `none` to turn off the cross-fade the router runs a route change in (document.startViewTransition; already off for reduced motion). Style it with `::view-transition-old(root)`."
       }
      ],
      "events": [
@@ -3096,7 +3103,7 @@
    "id": "directives",
    "label": "Directives",
    "summary": "The xo-* attributes you put on your own markup: data, actions, form rows, routing, dialogs.",
-   "count": 41,
+   "count": 42,
    "entries": [
     {
      "id": "xo-each",
@@ -3571,6 +3578,28 @@
      },
      "guide": "dialogs.html",
      "keywords": "icon colour danger warning info success severity"
+    },
+    {
+     "id": "xo-inview",
+     "name": "xo-inview",
+     "kind": "directive",
+     "category": "Actions",
+     "package": "@xoong/core",
+     "summary": "On any element: it gets `data-inview` when it enters the viewport and keeps it, so CSS can animate it in.",
+     "description": "On any element: it gets `data-inview` when it enters the viewport and keeps it, so CSS can animate it in. `xo-inview=\"toggle\"` removes it again when the element leaves. A value with a length (`0px 0px -20% 0px`) is the root margin. One shared IntersectionObserver (@xoong/core).",
+     "applies": "Any element.",
+     "value": "None, `toggle`, or a root margin such as `0px 0px -20% 0px`.",
+     "values": null,
+     "notes": [
+      "The element gets `data-inview` when it enters the viewport and keeps it; with `xo-inview=\"toggle\"` the attribute follows the element in and out. The animation is CSS.",
+      "One shared IntersectionObserver per root margin; elements added later are found."
+     ],
+     "example": {
+      "lang": "html",
+      "code": "<section xo-inview>...</section>\n<style>[xo-inview] { opacity: 0; transition: opacity .6s } [data-inview] { opacity: 1 }</style>"
+     },
+     "guide": "own-control.html",
+     "keywords": "scroll reveal animate viewport visible intersection lazy"
     },
     {
      "id": "xo-add",
@@ -5828,7 +5857,7 @@
      "type": "class",
      "signature": "class XoElement extends HTMLElement",
      "returns": null,
-     "declaration": "class XoElement extends HTMLElement {\n  /** Attributes <-> signals. The attribute is the kebab-case of the name (`maxSize` is `max-size`). */\n  static props: Record<string, XoPropType>;\n  static get observedAttributes(): string[];\n\n  constructor();\n\n  /** The signal behind a prop (reading `this.name` already tracks it). */\n  _sig(name: string): Signal<any>;\n\n  attributeChangedCallback(attr: string, oldValue: string | null, value: string | null): void;\n  connectedCallback(): void;\n  disconnectedCallback(): void;\n\n  /**\n   * Implement it only if the element OWNS its content: the result is rendered into the element when it connects.\n   * To enhance server-rendered HTML in place, implement `connected()` instead.\n   */\n  render?(): TemplateResult | null | undefined | void;\n  /** Runs after `render()` when the element is connected. */\n  connected?(): void;\n  /** Runs after the element's effects and rendering were disposed, when it is disconnected. */\n  disconnected?(): void;\n\n  /** Resolves with the element when its children are there: at once once the document is parsed, else after the parser reached the end. Await it in `connected()`. */\n  ready(): Promise<this>;\n\n  /** A side effect bound to this element's lifetime: disposed on disconnect. */\n  effect(fn: () => void | (() => void)): void;\n\n  /** Dispatch a bubbling, composed CustomEvent. */\n  emit<T = unknown>(name: string, detail?: T): void;\n}",
+     "declaration": "class XoElement extends HTMLElement {\n  /** Attributes <-> signals. The attribute is the kebab-case of the name (`maxSize` is `max-size`). */\n  static props: Record<string, XoPropType>;\n  static get observedAttributes(): string[];\n\n  constructor();\n\n  /** The signal behind a prop (reading `this.name` already tracks it). */\n  _sig(name: string): Signal<any>;\n\n  attributeChangedCallback(attr: string, oldValue: string | null, value: string | null): void;\n  connectedCallback(): void;\n  disconnectedCallback(): void;\n\n  /**\n   * Implement it only if the element OWNS its content: the result is rendered into the element when it connects.\n   * To enhance server-rendered HTML in place, implement `connected()` instead.\n   */\n  render?(): TemplateResult | null | undefined | void;\n  /** Runs after `render()` when the element is connected. */\n  connected?(): void;\n  /** Runs after the element's effects and rendering were disposed, when it is disconnected. */\n  disconnected?(): void;\n\n  /** Resolves with the element when its children are there: at once once the document is parsed, else after the parser reached the end. Await it in `connected()`. */\n  ready(): Promise<this>;\n\n  /**\n   * Aborted when the element disconnects; the next connect gives a new one. The one way to tie something to the element's lifetime:\n   * `addEventListener('resize', fn, { signal: this.signal })`, `fetch(url, { signal: this.signal })`.\n   */\n  readonly signal: AbortSignal;\n\n  /** A side effect bound to this element's lifetime: disposed on disconnect. */\n  effect(fn: () => void | (() => void)): void;\n\n  /** Dispatch a bubbling, composed CustomEvent. */\n  emit<T = unknown>(name: string, detail?: T): void;\n}",
      "summary": "The base of a custom element in the Light DOM.",
      "description": "`static props` declares attributes that are also properties and signals. Implement `render()` when the element owns its content, or `connected()` to enhance markup that is already there.",
      "params": [],

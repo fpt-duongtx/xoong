@@ -30,9 +30,9 @@ const example = join(repo, 'examples/admin');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 
 /** Static files from `dir`, `/api/*` forwarded to the backend, every response carrying the policy. */
-function host(dir, backend) {
+function host(dir, backend, csp = CSP) {
   return createServer(async (req, res) => {
-    res.setHeader('content-security-policy', CSP);
+    res.setHeader('content-security-policy', csp);
     const url = new URL(req.url, 'http://x');
     if (url.pathname.startsWith('/api/')) {
       const upstream = await fetch(backend + url.pathname.slice(4) + url.search, { method: req.method, headers: { 'content-type': req.headers['content-type'] ?? 'application/json' }, body: ['GET', 'HEAD'].includes(req.method) ? undefined : await new Promise((r) => { let t = ''; req.on('data', (c) => { t += c; }); req.on('end', () => r(t)); }) }).catch(() => null);
@@ -52,17 +52,17 @@ function host(dir, backend) {
 const files = async (dir, base = dir) => (await Promise.all((await readdir(dir)).map(async (n) => { const p = join(dir, n); return (await stat(p)).isDirectory() ? files(p, base) : [p.slice(base.length)]; }))).flat();
 
 describe('xoong build', () => {
-  let out, backend, server, base, browser, page;
+  let out, backend, server, base, browser, page, result;
   const violations = [];
   const errors = [];
 
   beforeAll(async () => {
     await sync(join(example, 'openapi.json'), { out: join(example, '.xoong'), hints: join(example, 'xoong.hints.json') });
     out = await mkdtemp(join(tmpdir(), 'xoong-build-'));
-    var result = await build({ root: example, out });
+    result = await build({ root: example, out });
     expect(result.warnings).toEqual([]);
     backend = await startBackend();
-    server = host(out, backend.url);
+    server = host(out, backend.url, result.csp);
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
     base = `http://127.0.0.1:${server.address().port}`;
     browser = await launchChromium();
@@ -93,7 +93,9 @@ describe('xoong build', () => {
       expect(code, f).not.toMatch(/\.m?ts['"]/);
     }
     const report = JSON.parse(await readFile(join(out, 'build-report.json'), 'utf8'));
-    expect(report.csp).toBe(CSP);
+    expect(report.csp).toBe(result.csp);
+    expect(result.csp).toMatch(/script-src 'self' 'sha256-[A-Za-z0-9+\/=]+';/); // the speculation rules block
+    expect(result.csp.replace(/ 'sha256-[^']+'/, '')).toBe(CSP);
     expect(report.files.every((f) => f.gzip > 0)).toBe(true);
   });
 
@@ -430,7 +432,7 @@ describe('xoong build --minify with the real esbuild (when the project has it)',
     expect(m.minified).toBe(true);
     expect(m.files.reduce((n, f) => n + f.gzip, 0)).toBeLessThan(plain.files.reduce((n, f) => n + f.gzip, 0) * 0.7);
     const { serve } = await import('../../../benchmarks/lib/serve.mjs');
-    const server = await serve({ root: join(out, '..', 'min'), rows: 50, csp: CSP });
+    const server = await serve({ root: join(out, '..', 'min'), rows: 50, csp: m.csp });
     const browser = await launchChromium();
     const page = await browser.newPage();
     const violations = [];

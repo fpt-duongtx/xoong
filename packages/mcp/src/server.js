@@ -11,6 +11,7 @@
  *   explain_syntax    what an xo-* element or attribute does, with its attributes and values (no name: the list of all)
  *   get_model         the data model file of the project (only when the server is given one)
  *   change_model      add, rename, change or remove entities and fields of the model, the same operations as `xoong model add-field` and the others (preview unless apply is true)
+ *   convert_api       turn a Postman collection, a HAR file, a .proto file with google.api.http or a Swagger 2 document into the project's API (preview unless apply is true)
  *   search_docs       find a term in the docs (the ones that ship with this package, and the project's own folder when one is given)
  */
 import { readFileSync } from 'node:fs';
@@ -18,6 +19,8 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { checkHtml, checkScript, describeResponse } from '@xoong/cli/check';
 import { SYNTAX, explainSyntax } from '@xoong/cli/html-data';
+import { previewConversion, sync } from '@xoong/cli/commands';
+import { FORMAT_NAMES } from '@xoong/cli/convert';
 import { MODEL_ACTIONS, ModelError, parseModel, formatModel, applyModelEdit } from '@xoong/cli/model';
 
 export const PROTOCOL_VERSION = '2024-11-05';
@@ -63,6 +66,12 @@ export const EXPLANATIONS = {
   XO281: 'xo-use="name" draws the template <template xo-define="name">, but the file has none with that name, and the element holds nothing to show instead, so nothing is drawn. Add the template (in the view, or once in the page), or fix the name. A name with data in it (xo-use="block-{type}") is not checked: it is only known when the page runs.',
   XO282: 'xo-define names the content of a <template> so that xo-use can draw it. It must be on a <template>, and a name should be defined once: with the same name twice in a file the first one in the view wins.',
   XO276: 'An attribute outside the element that gives it meaning: xo-route and xo-layout belong on a <template> that is a direct child of <xo-router>; xo-tab inside <xo-tabs>; xo-menu-trigger inside <xo-menu>; xo-guard on a <form xo-submit>; xo-add, xo-remove, xo-move and xo-drag inside a <form xo-submit>.',
+  // `xoong convert`, `xoong sync` and `xoong doctor` on a description that is not OpenAPI 3 (ADR-0018)
+  XO180: 'The format of the description was not recognised. Give --format (postman, har, proto or swagger2), or an OpenAPI 3 document. A Postman collection is v2.0 or v2.1 (info.schema), a HAR file has log.entries, a proto file says syntax = "proto3".',
+  XO181: 'A response or request shape was inferred from the examples of a Postman collection or a HAR file, or there is no example at all. Every field seen in all examples is required, the others are optional. Save more example responses for the request in the source, or run `xoong convert` once and edit the shapes in the OpenAPI document.',
+  XO182: 'A path such as /users/me was seen next to /users/{id}, and xoong cannot tell whether "me" is a value of the parameter. It is kept as its own path. In the hints file, "paths": { "/users/me": "literal" } confirms it and "paths": { "/users/me": "/users/{id}" } makes it one operation.',
+  XO183: 'The source has no operationId, so xoong made one (from the request name in Postman, from the method and the path in a HAR file). Rename it with "operationIds": { "getUsersById": "getUser" } in the hints file, or run `xoong convert` and edit the document.',
+  XO184: 'Something of the source was left out of the converted document: scripts and auth helpers of Postman, requests of a HAR file to other origins or that are not JSON, RPCs of a proto file that are streaming or have no google.api.http annotation, or types that could not be found (pass --proto-path). The message says which, and what to do instead.',
   // `xoong doctor` and `xoong sync` (the API document and the hints file)
   XO100: 'The OpenAPI document has no "paths". Add a paths object (or declare webhooks/components only if that is intended).',
   XO101: 'x-xoong-id names a property that the schema does not have. Name existing properties or remove it.',
@@ -79,7 +88,7 @@ export const EXPLANATIONS = {
   XO160: 'A response contains a union of entities that cannot be told apart, so they are not stored in the shared entity store. Give the members a property with one fixed value each, or an OpenAPI discriminator.',
   XO161: 'A union in a request body cannot be told apart, so a generated form draws it as free-form. Add a discriminator, or a property with a different fixed value (const or one-value enum) in each member.',
   XO170: 'The hint idempotencyKeys.<operationId> names a field that the request body does not have. Name an existing body property or remove the hint.',
-  XO171: 'xoong.hints.json has a key xoong does not know (usually a typo), so it does nothing. The keys are idNames, schemas, unwrap, idempotencyKeys and fields.',
+  XO171: 'xoong.hints.json has a key xoong does not know (usually a typo), so it does nothing. The keys are idNames, schemas, unwrap, idempotencyKeys, fields, paths and operationIds.',
   XO172: 'A hint refers to something the document does not have: a fields key must be "Schema.property" of an existing schema, and idempotencyKeys must name an existing operationId. Use the closest name the message gives.',
 };
 
@@ -106,11 +115,19 @@ export const TOOLS = [
     unset: { type: 'array', items: { type: 'string' }, description: 'For change_field: property names to remove.' },
     apply: { type: 'boolean', description: 'true writes the model file. The default previews only.' },
   }, required: ['action'] } },
+  { name: 'convert_api', description: 'Turn a description of the backend that is not OpenAPI 3 into the project\'s API: a Postman collection (v2.0, v2.1), a HAR file recorded from a working front end, a .proto file with google.api.http annotations, or a Swagger 2 document. It returns the operations the conversion gives and the findings (XO180 to XO184: explain_error says what each means), and writes nothing unless apply is true, so show the preview to the person first. After an applied run (it is `xoong sync`) call list_operations as usual.', inputSchema: { type: 'object', properties: {
+    path: { type: 'string', description: 'The file to convert (relative to the project folder).' },
+    format: { type: 'string', enum: FORMAT_NAMES, description: 'The format, when its content and file name do not say.' },
+    origin: { type: 'string', description: 'For a HAR file: the origin (https://api.example.com) whose requests to describe; the most common one by default.' },
+    protoPath: { type: 'array', items: { type: 'string' }, description: 'For a .proto file: folders where its imports are looked for.' },
+    hints: { type: 'string', description: 'The path of a hints file (xoong.hints.json); it can name paths and operationIds for a converted document.' },
+    apply: { type: 'boolean', description: 'true runs the sync and writes .xoong (operations.json, api.d.ts and the converted openapi.json). The default previews only.' },
+  }, required: ['path'] } },
   { name: 'search_docs', description: 'Search the xoong documentation for a term and return matching lines with file names.', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
 ];
 
 /**
- * @param {{ llms: () => Promise<string>, operations: () => Promise<{ operations: Record<string, any> }>, docsDir?: string, bundledDocsDir?: string, model?: { read: () => Promise<string>, write: (text: string) => Promise<void> } }} ctx
+ * @param {{ llms: () => Promise<string>, operations: () => Promise<{ operations: Record<string, any> }>, docsDir?: string, bundledDocsDir?: string, model?: { read: () => Promise<string>, write: (text: string) => Promise<void> }, outDir?: string }} ctx
  *   `docsDir`: the project's own docs folder (searched first); `bundledDocsDir`: the xoong documentation that ships with this package.
  */
 export function createServer(ctx) {
@@ -159,6 +176,16 @@ export function createServer(ctx) {
           if (e instanceof ModelError) return text(e.message, true);
           return text(`${e instanceof Error ? e.message : e}`, true);
         }
+      }
+      case 'convert_api': {
+        if (typeof args.path !== 'string' || !args.path.trim()) return text('convert_api needs the "path" of the description', true);
+        const options = { format: args.format, origin: args.origin, protoPath: Array.isArray(args.protoPath) ? args.protoPath.map(String) : [], hints: typeof args.hints === 'string' ? args.hints : undefined };
+        try {
+          const preview = await previewConversion(args.path, options);
+          if (!preview.operations.length && preview.problems.some((p) => p.level === 'error')) return text(JSON.stringify({ applied: false, ...preview }, null, 2), true);
+          if (args.apply === true) await sync(args.path, { ...options, out: ctx.outDir ?? '.xoong' });
+          return text(JSON.stringify({ applied: args.apply === true, ...preview, ...(args.apply === true ? { next: 'call list_operations' } : { next: 'show this to the person, then call again with apply: true' }) }, null, 2));
+        } catch (e) { return text(`${e instanceof Error ? e.message : e}`, true); }
       }
       case 'search_docs': {
         const q = String(args.query ?? '').toLowerCase();

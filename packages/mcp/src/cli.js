@@ -6,6 +6,7 @@
 import { readFile, writeFile, access } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
 import { createServer } from './server.js';
 
 const args = process.argv.slice(2);
@@ -19,6 +20,7 @@ const own = async (inPackage, inRepository) => { for (const p of [inPackage, inR
 const modelFile = flag('--model') ?? ((await exists('model.json')) ? 'model.json' : undefined);
 
 const server = createServer({
+  outDir: dirname(opsFile), // where convert_api writes the files of `xoong sync`
   model: modelFile ? { read: () => readFile(modelFile, 'utf8'), write: (text) => writeFile(modelFile, text) } : undefined,
   async llms() {
     // --llms first, then the spec that ships with this package; a llms.txt in the working folder is the last resort (it is the project's, not xoong's)

@@ -64,7 +64,7 @@ export const ELEMENTS = {
   },
   'xo-router': {
     guide: 'arch-routing.html', events: ['xo-navigate', 'xo-error'], keywords: 'route navigation spa history links layout guard base url',
-    types: { base: 'text', 'base-links': 'flag' },
+    types: { base: 'text', 'base-links': 'flag', transition: 'text' },
     example: `
 <xo-router base="/admin" base-links>
   <template xo-layout="shell">
@@ -717,6 +717,12 @@ export const DIRECTIVES = {
     category: 'Controls', package: '@xoong/controls', guide: 'menu.html', keywords: 'button open dropdown actions',
     applies: 'A button inside `<xo-menu>`.', value: 'None.',
     example: `<xo-menu label="Actions"><button xo-menu-trigger>Actions</button><button>Duplicate</button></xo-menu>`,
+  },
+  'xo-inview': {
+    category: 'Actions', package: '@xoong/core', guide: 'own-control.html', keywords: 'scroll reveal animate viewport visible intersection lazy',
+    applies: 'Any element.', value: 'None, `toggle`, or a root margin such as `0px 0px -20% 0px`.',
+    example: `<section xo-inview>...</section>\n<style>[xo-inview] { opacity: 0; transition: opacity .6s } [data-inview] { opacity: 1 }</style>`,
+    notes: ['The element gets `data-inview` when it enters the viewport and keeps it; with `xo-inview="toggle"` the attribute follows the element in and out. The animation is CSS.', 'One shared IntersectionObserver per root margin; elements added later are found.'],
   },
   'xo-tooltip': {
     category: 'Controls', package: '@xoong/controls', guide: 'menu.html', keywords: 'hint hover description help title',

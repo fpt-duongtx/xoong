@@ -100,15 +100,70 @@ export async function expandExports(dir, exports) {
 export const packagePath = (exports, rest) => (typeof exports === 'object' && exports && typeof exports[`.${rest}`] === 'string' ? exports[`.${rest}`].replace(/^\./, '') : rest);
 
 /**
+ * The live reload channel of `xoong dev`: pages listen with server-sent events, the dev server sends what changed.
+ * Events: `{ type: 'css', path }`, `{ type: 'reload' }`, `{ type: 'error', message }` and `{ type: 'ok' }`. A page that connects while an error is
+ * showing is told about it again.
+ */
+export function createReloadHub() {
+  /** @type {Set<(data: string) => void>} */ const clients = new Set();
+  /** @type {string | null} */ let failing = null;
+  const frame = (/** @type {object} */ event) => `data: ${JSON.stringify(event)}\n\n`;
+  return {
+    get clients() { return clients.size; },
+    /** @param {{ type: string, [key: string]: any }} event */
+    send(event) {
+      if (event.type === 'error') failing = event.message; else if (event.type === 'reload' || event.type === 'ok') failing = null;
+      for (const push of clients) push(frame(event));
+    },
+    /** The event stream for one page. */
+    connect() {
+      const encoder = new TextEncoder();
+      /** @type {(data: string) => void} */ let push = () => {};
+      /** @type {ReturnType<typeof setInterval> | undefined} */ let beat;
+      const stream = new ReadableStream({
+        start(controller) {
+          push = (data) => { try { controller.enqueue(encoder.encode(data)); } catch { /* closed */ } };
+          clients.add(push);
+          push(': xoong dev\n\n');
+          if (failing) push(frame({ type: 'error', message: failing }));
+          beat = setInterval(() => push(': ping\n\n'), 15000);
+          beat.unref?.();
+        },
+        cancel() { clients.delete(push); clearInterval(beat); },
+      });
+      return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' } });
+    },
+  };
+}
+
+/** The module `xoong dev` adds to HTML pages. */
+let reloadClient;
+const reloadClientSource = async () => (reloadClient ??= await readFile(new URL('./dev-reload-client.js', import.meta.url), 'utf8'));
+
+/**
+ * Add the reload module to an HTML page: before </body>, else before </head>, else at the end. Last, not first: the import map goes before the page's first
+ * script, and a module that started loading ahead of it would make the browser refuse the map.
+ */
+export function injectReload(/** @type {string} */ html, base = '') {
+  const tag = `<script type="module" src="${base}/_xoong/reload.js"></script>`;
+  for (const close of [/<\/body\s*>/i, /<\/head\s*>/i]) {
+    const at = html.search(close);
+    if (at >= 0) return `${html.slice(0, at)}${tag}\n${html.slice(at)}`;
+  }
+  return `${html}\n${tag}\n`;
+}
+
+/**
  * Dev handler: serves `root`, the installed @xoong packages (with an import map), strips .ts on the fly and proxies APIs.
- * @param {{ root?: string, resolveFrom?: string, proxy?: Record<string,string>, spa?: boolean, onError?: (e: unknown, r: Request) => void }} [options]
+ * @param {{ root?: string, resolveFrom?: string, proxy?: Record<string,string>, spa?: boolean, base?: string, packages?: string[], reload?: ReturnType<typeof createReloadHub>, onError?: (e: unknown, r: Request) => void }} [options]
+ *   `reload`: when given, `/_xoong/reload` streams its events and every HTML page (not a proxied one) gets the module that listens.
  *   `resolveFrom`: folder to look for installed @xoong packages from (default: `root`).
  */
 /** Dot-folders a page may read: generated tables and the standard well-known folder. Everything else (.env, .git, ...) is refused. */
 const ALLOWED_DOT = new Set(['.xoong', '.well-known']);
 export const isHidden = (/** @type {string} */ path) => path.split('/').some((seg) => seg.startsWith('.') && !ALLOWED_DOT.has(seg) && seg !== '');
 
-export async function createDevHandler({ root = '.', resolveFrom = root, proxy = {}, spa = false, onError, packages: extraPackages = [], base = '' } = {}) {
+export async function createDevHandler({ root = '.', resolveFrom = root, proxy = {}, spa = false, onError, packages: extraPackages = [], base = '', reload } = {}) {
   const pkgs = await findPackages(resolveFrom, undefined, extraPackages);
   const projectFiles = nodeFiles(root);
   const exportsOf = Object.fromEntries(Object.values(pkgs).map((p) => [p.prefix, p.exports]));
@@ -119,7 +174,20 @@ export async function createDevHandler({ root = '.', resolveFrom = root, proxy =
     return projectFiles(path);
   };
   const packages = Object.fromEntries(Object.entries(pkgs).map(([name, p]) => [name, { prefix: p.prefix, exports: p.exports }]));
-  return createHandler({ files, packages, proxy, spa, base, onError, transform: { '.ts': stripTypes } });
+  const handler = createHandler({ files, packages, proxy, spa, base, onError, transform: { '.ts': stripTypes } });
+  if (!reload) return handler;
+  const proxied = Object.keys(proxy);
+  return async (/** @type {Request} */ request) => {
+    const path = new URL(request.url).pathname;
+    if (request.method === 'GET' && path.endsWith('/_xoong/reload')) return reload.connect();
+    if (request.method === 'GET' && path.endsWith('/_xoong/reload.js')) return new Response(await reloadClientSource(), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' } });
+    const response = await handler(request);
+    const type = response.headers.get('content-type') ?? '';
+    if (request.method !== 'GET' || response.status !== 200 || !/^text\/html/i.test(type) || proxied.some((p) => path === p || path.startsWith(`${p}/`))) return response;
+    const headers = new Headers(response.headers);
+    headers.delete('content-length');
+    return new Response(injectReload(await response.text(), base ? `/${base.replace(/^\/+|\/+$/g, '')}` : ''), { status: response.status, headers });
+  };
 }
 
 /** The host name in a Host header: "[::1]:5173" -> "::1", "Localhost:80" -> "localhost". */
@@ -178,4 +246,17 @@ export function serve(handler, { port = 5173, host = '127.0.0.1', allowedHosts =
       resolveListen({ server, port: address.port, url: `http://${host}:${address.port}`, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(() => r(undefined)); }) });
     });
   });
+}
+
+/**
+ * The `render` option of `createHandler` for Node: a pool of worker threads from @xoong/ssr (needs that package), each with its own DOM.
+ *
+ *   createHandler({ ..., render: await nodeRender({ operations, baseUrl: 'http://backend', pages: ['/account', '/products/:id'], forward: ['cookie'] }) })
+ *
+ * @param {{ operations: any, baseUrl?: string, workers?: number, timeoutMs?: number, pages?: any, forward?: string[], cache?: { maxAge: number, staleWhileRevalidate?: number }, invalidate?: Record<string, string[]>, secret?: string, store?: any }} options
+ */
+export async function nodeRender({ operations, baseUrl, workers, timeoutMs, ...rest }) {
+  let createRenderer;
+  try { ({ createRenderer } = await import('@xoong/ssr')); } catch { throw new Error('xoong server: request-time rendering needs the @xoong/ssr package: npm install @xoong/ssr'); }
+  return { operations, ...rest, renderer: createRenderer({ operations, baseUrl, workers, timeoutMs }) };
 }

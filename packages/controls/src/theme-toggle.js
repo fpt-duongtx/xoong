@@ -36,10 +36,9 @@ class XoThemeToggle extends XoElement {
     b.addEventListener('click', () => this.#set(this.theme === 'dark' ? 'light' : 'dark'));
     this.#button = b;
     this.replaceChildren(b);
-    this.#query?.addEventListener?.('change', this.#onSystem);
+    this.#query?.addEventListener?.('change', this.#onSystem, { signal: this.signal });
     this.#paint();
   }
-  disconnected() { this.#query?.removeEventListener?.('change', this.#onSystem); }
 
   #set(/** @type {'light' | 'dark'} */ theme) {
     document.documentElement.dataset.theme = theme;

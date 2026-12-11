@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
-import { sync, doctor, failed } from './commands.js';
+import { sync, doctor, failed, loadSource } from './commands.js';
+import { stringify as stringifyYaml } from 'yaml';
 import { startDev, parseProxyFlags, loadConfig } from './dev.js';
 import { checkFiles, formatFindings } from './check.js';
 import { scaffold } from './scaffold.js';
@@ -12,6 +13,9 @@ import { dirname } from 'node:path';
 
 // The help is made from the table in usage.js, the one the parser and the documentation site use as well.
 const HELP = helpText();
+
+/** The options of the commands that read a description in another format. */
+const convertOptions = (/** @type {{ value: (o: string, f?: string) => string | undefined, all: (o: string) => string[] }} */ a) => ({ format: a.value('--format'), origin: a.value('--origin'), protoPath: a.all('--proto-path') });
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === '--version' || cmd === '-v') { console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version); process.exit(0); }
@@ -29,7 +33,7 @@ try {
     console.log(HELP); // an unknown command, or a missing argument
     process.exitCode = cmd ? 2 : 0;
   } else if (cmd === 'sync') {
-    const result = await sync(a.args[0], { out: a.value('--out', '.xoong'), hints: a.value('--hints') });
+    const result = await sync(a.args[0], { out: a.value('--out', '.xoong'), hints: a.value('--hints'), ...convertOptions(a) });
     console.log(`synced ${Object.keys(result.operations).length} operations, ${Object.keys(result.entities).length} entities`);
     const errors = result.problems.filter((p) => p.level === 'error');
     for (const p of errors) console.error(`error ${p.code} ${p.where}\n  ${p.message}\n  fix: ${p.fix}`);
@@ -38,8 +42,19 @@ try {
     for (const p of dropped) console.warn(`warning ${p.code}: ${p.message}. ${p.fix}`);
     const warnings = result.problems.length - errors.length - dropped.length;
     if (warnings) console.log(`${warnings} warnings: run "xoong doctor ${a.args[0]}"`);
+  } else if (cmd === 'convert') {
+    const { document, problems, format } = await loadSource(a.args[0], convertOptions(a));
+    if (!document) throw new Error(`xoong: ${problems[0].message}. ${problems[0].fix}`);
+    if (format === 'openapi') throw new Error(`xoong: ${a.args[0]} is an OpenAPI 3 document already; there is nothing to convert`);
+    const out = a.value('--out', 'openapi.json');
+    const { 'x-xoong-converted-from': from, ...clean } = document; // the exit: the file is an ordinary OpenAPI document, nothing marks it as generated
+    await mkdir(dirname(out), { recursive: true });
+    await writeFile(out, /\.ya?ml$/i.test(out) ? stringifyYaml(clean) : JSON.stringify(clean, null, 2) + '\n');
+    const operations = Object.values(clean.paths ?? {}).reduce((n, item) => n + Object.keys(item).length, 0);
+    for (const p of problems) console.warn(`${p.level === 'error' ? 'error' : 'warning'} ${p.code} ${p.where}\n  ${p.message}\n  fix: ${p.fix}`);
+    console.log(`converted ${from.format} to OpenAPI 3.1: ${operations} operations, ${problems.length} findings\n  written: ${out}\n  next: xoong sync ${out}`);
   } else if (cmd === 'doctor') {
-    const { text, problems } = await doctor(a.args[0], { hints: a.value('--hints'), all: a.has('--all') });
+    const { text, problems } = await doctor(a.args[0], { hints: a.value('--hints'), all: a.has('--all'), ...convertOptions(a) });
     console.log(text);
     process.exitCode = failed(problems) ? 1 : 0;
   } else if (cmd === 'new') {
@@ -116,6 +131,22 @@ try {
       console.error(`error: ${e.message}`);
       process.exitCode = 1;
     }
+  } else if (name === 'add widget') {
+    const { planWidget, writePlan } = await import('./add.js');
+    const { ModelError } = await import('./model.js');
+    try {
+      const plan = planWidget(a.args[0]);
+      const dryRun = a.has('--dry-run');
+      const done = await writePlan('.', plan, { dryRun, force: a.has('--force') });
+      console.log(`xoong add widget ${a.args[0]}${dryRun ? ' (dry run: nothing written)' : ''}`);
+      if (done.written.length) console.log(`  ${dryRun ? 'would write' : 'wrote'}: ${done.written.join(', ')}`);
+      if (done.kept.length) console.log(`  kept (it exists; --force replaces it): ${done.kept.join(', ')}`);
+      for (const line of [...plan.install.map((l) => `Install (xoong installs nothing): ${l}`), ...plan.notes]) console.log(`  ${line}`);
+    } catch (e) {
+      if (!(e instanceof ModelError)) throw e;
+      console.error(`error: ${e.message}`);
+      process.exitCode = 1;
+    }
   } else if (name === 'model import') {
     const { importSql, formatImport } = await import('./model-import.js');
     let text;
@@ -179,9 +210,28 @@ try {
     let operations;
     try { operations = JSON.parse(await readFile(opsFile, 'utf8')); } catch { throw new Error(`xoong: cannot read ${opsFile}. Run \`xoong sync <openapi>\` first, or pass --operations <file>`); }
     const at = a.value('--url');
-    const html = await renderPage(await readFile(a.args[0], 'utf8'), { operations, baseUrl: a.value('--api'), ...(at ? { url: new URL(at, 'http://xoong.local').href } : {}) });
+    const routesFile = a.value('--routes'), fromOp = a.value('--from-operation');
+    if (routesFile || fromOp) { // many URLs of one page: --routes routes.json, or --from-operation listProducts --param id --pattern /products/:id
+      const { routesFromOperation, matchPath } = await import('@xoong/ssr');
+      const pattern = a.value('--pattern');
+      const urls = fromOp
+        ? await routesFromOperation({ operations, operation: fromOp, param: a.value('--param', 'id'), pattern: pattern ?? (() => { throw new Error('xoong: --from-operation needs --pattern, for example --pattern /products/:id'); })(), baseUrl: a.value('--api') })
+        : JSON.parse(await readFile(routesFile, 'utf8'));
+      const dir = a.value('--out');
+      if (!dir) throw new Error('xoong: --routes and --from-operation write one file per URL: pass --out <folder>');
+      const source = await readFile(a.args[0], 'utf8');
+      for (const route of urls) {
+        const path = new URL(String(route), 'http://xoong.local').pathname;
+        const out = `${dir}/${path.replace(/^\/|\/$/g, '')}${path === '/' ? '' : '/'}index.html`.replace('//', '/');
+        const rendered = await renderPage(source, { operations, baseUrl: a.value('--api'), url: new URL(String(route), 'http://xoong.local').href, ...(pattern && matchPath(pattern, path) ? { pattern } : {}) });
+        await mkdir(dirname(out), { recursive: true }); await writeFile(out, rendered);
+      }
+      console.log(`rendered ${urls.length} URL(s) of ${a.args[0]} -> ${dir}`);
+    } else {
+    const html = await renderPage(await readFile(a.args[0], 'utf8'), { operations, baseUrl: a.value('--api'), ...(at ? { url: new URL(at, 'http://xoong.local').href } : {}), ...(a.value('--pattern') ? { pattern: a.value('--pattern') } : {}) });
     const out = a.value('--out');
     if (out) { await mkdir(dirname(out), { recursive: true }); await writeFile(out, html); console.log(`rendered ${a.args[0]} -> ${out}`); } else process.stdout.write(html);
+    }
   } else if (name === 'i18n extract') {
     const { extractFrom, toCatalog } = await import('./i18n-extract.js');
     const out = a.value('--out');
@@ -197,7 +247,7 @@ try {
     console.log(problems.length ? `${problems.length} problems` : 'ok');
     process.exitCode = problems.length ? 1 : 0;
   } else if (cmd === 'build') {
-    const { build, CSP } = await import('./build.js');
+    const { build } = await import('./build.js');
     const r = await build({ root: a.value('--root', '.'), out: a.value('--out', 'dist'), base: a.value('--base', ''), include: a.all('--include'), exclude: a.all('--exclude'), preload: a.has('--no-preload') ? false : undefined, minify: a.has('--minify') ? true : undefined, bundle: a.has('--bundle') ? true : undefined, inlineScripts: a.value('--inline-scripts'), budget: a.value('--budget') === undefined ? undefined : Number(a.value('--budget')) });
     const total = r.files.reduce((n, f) => n + f.bytes, 0);
     const gz = r.files.reduce((n, f) => n + f.gzip, 0);
@@ -208,12 +258,12 @@ try {
       console.log('\nfirst load per page (gzip: HTML, stylesheets, scripts and their static imports):');
       for (const p of r.firstLoad) console.log(`  ${p.over ? 'OVER ' : 'ok   '} ${(p.gzip / 1024).toFixed(1).padStart(6)} KB  ${p.files} files  ${p.page}`);
     }
-    console.log(`\nruns under:  Content-Security-Policy: ${CSP}`);
+    console.log(`\nruns under:  Content-Security-Policy: ${r.csp}`);
     if (r.failed) process.exitCode = 1;
   } else if (cmd === 'dev') {
     const port = a.value('--port');
     if (port !== undefined && !(/^\d+$/.test(port) && Number(port) <= 65535)) throw new Error(`xoong dev: --port must be a number from 0 to 65535, not "${port}"`);
-    await startDev({ root: a.value('--root'), port: port ? Number(port) : undefined, proxy: parseProxyFlags(a.all('--proxy')), spa: a.has('--spa') || undefined, base: a.value('--base'), model: a.value('--model'), backendPort: a.value('--backend-port') ? Number(a.value('--backend-port')) : undefined, db: a.value('--db'), reset: a.has('--reset') });
+    await startDev({ root: a.value('--root'), port: port ? Number(port) : undefined, proxy: parseProxyFlags(a.all('--proxy')), spa: a.has('--spa') || undefined, base: a.value('--base'), model: a.value('--model'), backendPort: a.value('--backend-port') ? Number(a.value('--backend-port')) : undefined, db: a.value('--db'), reset: a.has('--reset'), reload: a.has('--no-reload') ? false : undefined });
     // keep running until interrupted
   }
 } catch (e) {
