@@ -1,0 +1,86 @@
+[
+  {
+    "level": "warn",
+    "code": "XO184",
+    "where": "origins",
+    "message": "1 request to other origins than https://api.example.com was left out",
+    "fix": "Pass --origin <origin> to describe another one"
+  },
+  {
+    "level": "warn",
+    "code": "XO184",
+    "where": "content",
+    "message": "1 request whose content is not JSON (pages, scripts, styles, images, fonts) was left out",
+    "fix": "Nothing to do: xoong describes the JSON API"
+  },
+  {
+    "level": "warn",
+    "code": "XO182",
+    "where": "/users/me",
+    "message": "\"/users/me\" could be a value of the parameter in \"/users/{id}\" or a path of its own; it is kept as its own path",
+    "fix": "Add \"paths\": { \"/users/me\": \"literal\" } to the hints file to confirm it, or { \"/users/me\": \"/users/{id}\" } to make it one operation"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "GET /users",
+    "message": "the source has no operationId for GET /users; \"getUsers\" was made from the method and path",
+    "fix": "Rename it with \"operationIds\": { \"getUsers\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "GET /users/{id}",
+    "message": "the source has no operationId for GET /users/{id}; \"getUsersById\" was made from the method and path",
+    "fix": "Rename it with \"operationIds\": { \"getUsersById\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "GET /users/me",
+    "message": "the source has no operationId for GET /users/me; \"getUsersMe\" was made from the method and path",
+    "fix": "Rename it with \"operationIds\": { \"getUsersMe\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "POST /users",
+    "message": "the source has no operationId for POST /users; \"postUsers\" was made from the method and path",
+    "fix": "Rename it with \"operationIds\": { \"postUsers\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "DELETE /users/{id}",
+    "message": "the source has no operationId for DELETE /users/{id}; \"deleteUsersById\" was made from the method and path",
+    "fix": "Rename it with \"operationIds\": { \"deleteUsersById\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "GET /users/{userId}/orders/{orderId}",
+    "message": "the source has no operationId for GET /users/{userId}/orders/{orderId}; \"getUsersByUserIdOrdersByOrderId\" was made from the method and path",
+    "fix": "Rename it with \"operationIds\": { \"getUsersByUserIdOrdersByOrderId\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "GET /posts/{slug}",
+    "message": "the source has no operationId for GET /posts/{slug}; \"getPostsBySlug\" was made from the method and path",
+    "fix": "Rename it with \"operationIds\": { \"getPostsBySlug\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO181",
+    "where": "GET /users/me",
+    "message": "the 200 response of GET /users/me was inferred from one example, so every field is required",
+    "fix": "Save a second example response to the request in the source, or loosen the fields in the converted document (xoong convert, then edit)"
+  },
+  {
+    "level": "warn",
+    "code": "XO181",
+    "where": "GET /users/{userId}/orders/{orderId}",
+    "message": "the 200 response of GET /users/{userId}/orders/{orderId} was inferred from one example, so every field is required",
+    "fix": "Save a second example response to the request in the source, or loosen the fields in the converted document (xoong convert, then edit)"
+  }
+]

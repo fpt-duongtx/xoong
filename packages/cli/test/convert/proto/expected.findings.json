@@ -1,0 +1,16 @@
+[
+  {
+    "level": "warn",
+    "code": "XO184",
+    "where": "Shop.WatchProducts",
+    "message": "Shop.WatchProducts is a streaming RPC, which has no REST form",
+    "fix": "Use <xo-view> over a server-sent events route of your own, or leave it out"
+  },
+  {
+    "level": "warn",
+    "code": "XO184",
+    "where": "Shop.Internal",
+    "message": "Shop.Internal has no google.api.http annotation, so it has no HTTP path",
+    "fix": "Add option (google.api.http) = { get: \"/v1/...\" }; to the rpc"
+  }
+]

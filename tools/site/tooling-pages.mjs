@@ -59,6 +59,7 @@ export const CODE_FAMILIES = [
   { tool: 'doctor', prefix: 'XO14', title: 'Entities', text: 'A schema with an id-like property that is not treated as an entity, so its records are not shared between screens.' },
   { tool: 'doctor', prefix: 'XO15', title: 'References', text: 'A $ref that points nowhere, or outside the document.' },
   { tool: 'doctor', prefix: 'XO16', title: 'Unions', text: 'Members of a union that cannot be told apart, in a response or in a request body.' },
+  { tool: 'doctor', prefix: 'XO18', title: 'Converted descriptions', text: 'A Postman collection, HAR file, proto file or Swagger 2 document that was not recognised, that gave shapes from examples, paths that cannot be told apart, made-up operation ids, or something left out of the conversion.' },
   { tool: 'doctor', prefix: 'XO17', title: 'The hints file', text: 'A key of xoong.hints.json that does nothing, or a hint that names something the document does not have.' },
 ];
 const codesOf = (family) => Object.keys(EXPLANATIONS).filter((k) => k.startsWith(family.prefix)).sort();
@@ -79,7 +80,8 @@ if (!SAMPLE_FINDINGS.length) throw new Error('tooling-pages: the sample screen n
 
 /** What each command does, for the table at the top: [what it does, what it reads, what it writes]. A command of usage.js without an entry throws. */
 const GLANCE = {
-  sync: ['Turns an OpenAPI document into the files the runtime and the editor read.', 'An OpenAPI 3 or Swagger 2 document (a file or a URL), a hints file', '<code>.xoong/operations.json</code>, <code>api.d.ts</code>, <code>xoong.html-data.json</code>'],
+  sync: ['Turns an OpenAPI document into the files the runtime and the editor read.', 'An OpenAPI 3 document, or a Postman collection, a HAR file, a .proto file or a Swagger 2 document that is converted first (a file or a URL), a hints file', '<code>.xoong/operations.json</code>, <code>api.d.ts</code>, <code>xoong.html-data.json</code>, and <code>openapi.json</code> for a converted description'],
+  convert: ['Turns a Postman collection, a HAR file, a .proto file with <code>google.api.http</code> or a Swagger 2 document into an OpenAPI 3.1 file to keep.', 'The description, nothing else', 'An OpenAPI file (<code>openapi.json</code> or YAML)'],
   doctor: ['Audits the document and says what limits xoong, with a fix for each finding.', 'The document, a hints file', 'Nothing'],
   new: ['Creates a project with a first list screen.', 'The document', 'A project folder'],
   check: ['Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.', 'HTML, JavaScript and TypeScript files, <code>operations.json</code>', 'Nothing'],
@@ -141,6 +143,8 @@ const HINT_DOCS = {
   unwrap: ['"data"', 'Responses shaped <code>{ code, message, data }</code> are read as their <code>data</code>.'],
   idempotencyKeys: ['{ "sendMessage": "client_message_id" }', 'A fresh UUID is put into that field of the request body on every call of the operation.'],
   fields: ['{ "Person.email": { "label": "E-mail", "order": 2 } }', 'How a generated form draws a field, keyed by <code>Schema.property</code>: <code>label</code>, <code>hint</code>, <code>placeholder</code>, <code>order</code>, <code>group</code>, <code>hidden</code>, <code>readOnly</code> and <code>widget</code>. See ' + link('forms.html', 'Forms') + '.'],
+  paths: ['{ "/users/me": "literal", "/users/{id}": "/users/{userId}" }', 'For a HAR file that is converted: a path as it was seen, or as it was inferred, is kept as it is (<code>"literal"</code>) or becomes the path template you give.'],
+  operationIds: ['{ "getUsersById": "getUser" }', 'For a converted description: renames an operationId that was made up, by that id or by <code>"METHOD /path"</code>.'],
 };
 for (const key of HINT_KEYS) if (!HINT_DOCS[key]) throw new Error(`tooling-pages: the hint "${key}" has no entry in HINT_DOCS`);
 
@@ -280,6 +284,18 @@ error XO150 #/components/schemas/Order
   fix: Define the target or remove the reference
 warning XO113: the required header X-Tenant-Id (listOrders) is not sent by xoong. Send it on every call: configure({ headers: () => ({ 'X-Tenant-Id': value }) })`)}
 <p>The second run exits with 1 because of the error; the warning alone would not.</p>
+
+<h2>xoong convert</h2>
+<p>Turns a description of the API that is not OpenAPI into an OpenAPI 3.1 file you keep: a Postman collection (v2.0, v2.1), a HAR file recorded in a browser, a .proto file with ${c('google.api.http')} annotations, or a Swagger 2.0 document. ${c('sync')} and ${c('doctor')} already read these and convert them on the way in (they write ${c('.xoong/openapi.json')}, a generated file); ${c('convert')} is the exit, for when you want to edit the result or hand it to another tool. What each format becomes, and the findings ${c('XO180')} to ${c('XO184')}, are in <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/converting.md">the guide to converting descriptions</a>.</p>
+${reference('convert')}
+${term(`
+$ npx xoong convert recording.har --out openapi.json
+warning XO182 /users/me
+  "/users/me" could be a value of the parameter in "/users/{id}" or a path of its own; it is kept as its own path
+  fix: Add "paths": { "/users/me": "literal" } to the hints file to confirm it, or { "/users/me": "/users/{id}" } to make it one operation
+converted har to OpenAPI 3.1: 7 operations, 12 findings
+  written: openapi.json
+  next: xoong sync openapi.json`)}
 
 <h2>xoong doctor</h2>
 <p>A health check of the OpenAPI document, for when you do not own it. It prints what limits xoong (a missing ${c('operationId')}, undocumented errors, schemas that are entities in all but name), each with a fix, and writes nothing. The codes are the ${c('XO1xx')} ones in ${link('codes.html', 'Error codes')}.</p>
@@ -521,6 +537,7 @@ ${see(link('mcp.html', 'MCP server'), link('editor.html', 'Editor support'), lin
 // ====================================================================================================================================
 /** What the tools do that the schema cannot say. A tool of server.js without an entry throws. */
 const TOOL_NOTES = {
+  convert_api: 'Turns a Postman collection, a HAR file, a .proto file with <code>google.api.http</code> or a Swagger 2 document into the project\'s API. It returns the operations and the findings (<code>XO180</code> to <code>XO184</code>), and writes nothing unless <code>apply</code> is true, which runs <code>xoong sync</code>. Then call <code>list_operations</code>.',
   get_spec: 'Returns llms.txt, the whole public API in one short document. Read it before writing xoong code.',
   list_operations: 'The operation names to use in <code>xo-click</code>, <code>xo-submit</code> and <code>&lt;xo-view get&gt;</code>, each with its method and path, query parameters and request fields (a <code>*</code> marks a required one). Without a filter it lists all. The table is read again on every call, so a new <code>xoong sync</code> needs no restart.',
   check: 'Runs <code>xoong check</code> on the text it is given and returns the findings (code, line, column, message, fix), or <code>No findings.</code> Give <code>html</code> or <code>script</code>: one of the two is needed. It takes text, not a file name, so it checks what the assistant is about to write.',

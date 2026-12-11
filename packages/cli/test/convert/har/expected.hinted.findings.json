@@ -1,0 +1,51 @@
+[
+  {
+    "level": "warn",
+    "code": "XO184",
+    "where": "origins",
+    "message": "1 request to other origins than https://api.example.com was left out",
+    "fix": "Pass --origin <origin> to describe another one"
+  },
+  {
+    "level": "warn",
+    "code": "XO184",
+    "where": "content",
+    "message": "1 request whose content is not JSON (pages, scripts, styles, images, fonts) was left out",
+    "fix": "Nothing to do: xoong describes the JSON API"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "GET /users",
+    "message": "the source has no operationId for GET /users; \"getUsers\" was made from the method and path",
+    "fix": "Rename it with \"operationIds\": { \"getUsers\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "DELETE /users/{id}",
+    "message": "the source has no operationId for DELETE /users/{id}; \"deleteUsersById\" was made from the method and path",
+    "fix": "Rename it with \"operationIds\": { \"deleteUsersById\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "GET /users/{userId}/orders/{orderId}",
+    "message": "the source has no operationId for GET /users/{userId}/orders/{orderId}; \"getUsersByUserIdOrdersByOrderId\" was made from the method and path",
+    "fix": "Rename it with \"operationIds\": { \"getUsersByUserIdOrdersByOrderId\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO183",
+    "where": "GET /posts/{slug}",
+    "message": "the source has no operationId for GET /posts/{slug}; \"getPostsBySlug\" was made from the method and path",
+    "fix": "Rename it with \"operationIds\": { \"getPostsBySlug\": \"newName\" } in the hints file, or keep it"
+  },
+  {
+    "level": "warn",
+    "code": "XO181",
+    "where": "GET /users/{userId}/orders/{orderId}",
+    "message": "the 200 response of GET /users/{userId}/orders/{orderId} was inferred from one example, so every field is required",
+    "fix": "Save a second example response to the request in the source, or loosen the fields in the converted document (xoong convert, then edit)"
+  }
+]

@@ -3,6 +3,12 @@
 All notable changes are listed here. The project follows semantic versioning; it stays `0.x` until at least three real
 projects run xoong in production. The `@xoong/*` packages are published to npm under the tag `next`; the repository is public and each version is also a GitHub prerelease.
 
+## Unreleased
+
+* Added (cli, mcp, docs): **other API descriptions become OpenAPI before sync** ([ADR-0018](docs/decisions/0018-other-api-descriptions.md), guide [docs/converting.md](docs/converting.md)). `xoong sync` and `xoong doctor` take a Postman collection (v2.0, v2.1), a HAR file, a `.proto` file with `google.api.http` annotations or a Swagger 2 document where they took OpenAPI, convert it, and write the result to `.xoong/openapi.json` with `x-xoong-converted-from` (a generated file, like `api.d.ts`). The converters are in `packages/cli/src/convert/`, one module per format with `{ name, detect, convert }` and one shared schema-from-examples merge; the protobuf parser is written for the part of the language needed, with no new dependency. `--format`, `--origin` (HAR) and `--proto-path` (proto) on `sync`, `doctor` and the new `xoong convert <in> [--out openapi.json]`, which writes an ordinary OpenAPI 3.1 file to keep.
+* Added (cli, mcp): the findings XO180 (format not recognised), XO181 (a shape inferred from examples, or none), XO182 (`/users/me` next to `/users/{id}`), XO183 (an `operationId` that was made up) and XO184 (something of the source was left out), printed by `doctor` and explained by `explain_error`; the hints `paths` and `operationIds`; and the MCP tool `convert_api` (a preview of the operations and findings; `apply: true` runs the sync). `@xoong/cli` also exports `./convert` and `./commands`.
+* Not done yet: `xoong dev` does not re-sync when the `spec` source changes (ADR-0018, point 7).
+
 ## 0.0.65 (the rules of the model as a library: one model.json for the document and the backend)
 
 breaking: `createBackendHandler` takes a store and returns a Web handler: `createBackendHandler(model, store, { context, hooks, onEvent, basePath })` is `(request) => Promise<Response | null>`, `null` for a path the model does not have. The 0.0.64 form `createBackendHandler(model, db)` with a `node:sqlite` database still returns `{ handler, close }` and prints a deprecation warning once; it goes away in 0.1. Migrating: `createBackendHandler(model, createSqliteStore(model, db))`, and mount it in your server (`(await handle(request)) ?? next()`); CORS and `/_events` stay in `xoong backend`.

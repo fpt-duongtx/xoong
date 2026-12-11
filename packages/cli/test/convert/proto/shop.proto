@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package shop.v1;
+
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/wrappers.proto";
+import "types.proto";
+
+// The shop.
+service Shop {
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse) {
+    option (google.api.http) = { get: "/v1/products" };
+  }
+  rpc GetProduct(GetProductRequest) returns (Product) {
+    option (google.api.http) = {
+      get: "/v1/{name=products/*}"
+      additional_bindings { get: "/v1/catalog/{name=products/*}" }
+    };
+  }
+  rpc CreateProduct(CreateProductRequest) returns (Product) {
+    option (google.api.http) = { post: "/v1/products" body: "product" };
+  }
+  rpc UpdateProduct(UpdateProductRequest) returns (Product) {
+    option (google.api.http) = { patch: "/v1/{product.name=products/*}" body: "*" };
+  }
+  rpc DeleteProduct(DeleteProductRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = { delete: "/v1/{name=products/*}" };
+  }
+  rpc WatchProducts(ListProductsRequest) returns (stream Product) {
+    option (google.api.http) = { get: "/v1/products:watch" };
+  }
+  rpc Internal(DeleteProductRequest) returns (google.protobuf.Empty);
+}
+
+enum Currency {
+  CURRENCY_UNSPECIFIED = 0;
+  EUR = 1;
+  USD = 2;
+}
+
+message Product {
+  string name = 1;
+  string title = 2 [(google.api.field_behavior) = REQUIRED];
+  int64 stock = 3;
+  int32 rating = 4;
+  double price = 5;
+  Currency currency = 6;
+  repeated string tags = 7;
+  map<string, string> labels = 8;
+  google.protobuf.Timestamp create_time = 9;
+  google.protobuf.StringValue note = 10;
+  Dimensions dimensions = 11;
+  oneof sale {
+    bool on_sale = 12;
+    string coupon = 13;
+  }
+  bytes picture = 14;
+}
+
+message ListProductsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  repeated string categories = 3;
+  Filter filter = 4;
+  message Filter { string brand = 1; bool in_stock = 2; }
+}
+message ListProductsResponse { repeated Product products = 1; string next_page_token = 2; }
+message GetProductRequest { string name = 1; }
+message CreateProductRequest { Product product = 1; }
+message UpdateProductRequest { Product product = 1; }
+message DeleteProductRequest { string name = 1; bool force = 2; }
