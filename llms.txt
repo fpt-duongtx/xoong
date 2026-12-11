@@ -76,6 +76,7 @@ xoong.hints.json: `{ "idNames": ["id","gid"], "schemas": { "SessionResponse": { 
   html`<p class=${() => c.value} ?hidden=${() => h.value} .value=${v} @click=${fn}>${() => t.value}</p>`
   class X extends XoElement { static props = { name: String, n: Number, on: Boolean }; render() { return html`...` } }
   define('x-card', X)   // the tag needs a hyphen; form controls extend XoControl
+  `this.signal` aborts on disconnect (`addEventListener(t, fn, { signal: this.signal })`, `fetch`). `xo-inview` sets `data-inview` when seen (`="toggle"`: follows it).
 
 ## Forms (`<form xo-submit>` with a request schema)
     <xo-view get="getArticle" p-id=":id"><form xo-submit="updateArticle"><input name="title.en"> <button>Save</button></form></xo-view>
@@ -126,6 +127,7 @@ xoong.hints.json: `{ "idNames": ["id","gid"], "schemas": { "SessionResponse": { 
   xo-theme-toggle, xo-consent (`xo-consent-open` on a button shows it again): `docs/controls.md`.
   Panels stay in the DOM; `xo-reveal` selects the invalid field's tab. Combobox/tags: string or array (`multiple`);
   `remote` + `xo-search`, `el.options = [...]`, or `options-op` (+ `option-value`/`option-label`). `xo-tooltip="text"` describes any element (`xo-tooltip-delay` ms, `xo-tooltip-placement`).
+  Responsive settings are CSS custom properties (`--xo-carousel-*`) in media queries; they beat the attribute.
 
 ## Live updates (server-sent events)
 JSON per message: {type:"patch", entity:"User", id:42, path:"/status", value:"x", version:7} | {type:"upsert", entity, id, value, version} |

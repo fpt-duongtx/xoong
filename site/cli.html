@@ -238,6 +238,7 @@ npx xoong <span class="tok-a">--help</span></code></pre></section>
 <tr><td><a href="#xoong-backend"><code>xoong&nbsp;backend</code></a></td><td>Runs a development backend (SQLite) made from the data model: list, create, read, update and delete for every entity, validation, and live events. For development only.</td><td>A model file (JSON)</td><td>A SQLite file (<code>.xoong/dev.db</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model</code></a></td><td>Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).</td><td>A model file (JSON)</td><td><code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code></td></tr>
 <tr><td><a href="#xoong-add"><code>xoong&nbsp;add drizzle</code></a></td><td>Connects the model to Drizzle: the schema, drizzle-kit configuration, the db client for your driver, an .env.example, scripts, and optionally a docker-compose.yml. Installs nothing and never connects to a database.</td><td>The model file</td><td>Files in the project and scripts in package.json</td></tr>
+<tr><td><a href="#xoong-add"><code>xoong&nbsp;add widget</code></a></td><td>Writes a custom element that wraps a vanilla library, from the pattern of the widgets guide: it creates the library in connected(), ends it with this.signal, and maps attributes to options. marquee, split-text, chart and map are recipes; any other name gets the plain pattern. Installs nothing.</td><td>A name</td><td><code>src/widgets/&lt;tag&gt;.js</code></td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model import</code></a></td><td>Reads the data model of an existing database from its SQL (pg_dump, drizzle-kit, MySQL or SQLite dumps) and lists what the model cannot say. It never connects to a database.</td><td>A SQL file</td><td>The model file (not replaced unless <code>--force</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model add-entity</code></a></td><td>Adds an entity with its first fields to the model file.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model rename-entity</code></a></td><td>Renames an entity; its table, operations and paths follow.</td><td>The model file</td><td>The model file (unless <code>--dry-run</code>)</td></tr>
@@ -636,6 +637,20 @@ Install (xoong installs nothing):
 Next:
   1. cp .env.example .env, and set DATABASE_URL
   2. npm run db:generate, read the SQL in ./drizzle, then npm run db:migrate</code></pre>
+
+<h3>xoong add widget</h3>
+<p>Writes a custom element around a vanilla library, from the pattern of the <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/widgets.md">widgets guide</a>: the library is created in <code>connected()</code> and ended with <code>this.signal</code>. <code>marquee</code>, <code>split-text</code>, <code>chart</code> and <code>map</code> are recipes; any other name gets the plain pattern. It installs nothing and prints the <code>npm install</code> line.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong add widget &lt;name&gt; [--dry-run] [--force]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--dry-run</code></td><td>off</td><td>Print what it would write, and write nothing.</td></tr>
+<tr><td><code>--force</code></td><td>off</td><td>Replace the file when it exists.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong add widget marquee
+xoong add widget marquee
+  wrote: src/widgets/app-marquee.js
+  Install (xoong installs nothing): npm install vevet</code></pre>
 
 <h2 id="xoong-check-backend">xoong check-backend</h2>
 <p>Asks a running backend whether it follows the <a href="backend.html">backend contract</a>: the list shape (<code>items</code>, <code>total</code>), the id of every row, <code>limit</code> and <code>sort</code>, a JSON <code>404</code>, and with <code>--stream</code> the content type and the first event of the live endpoint. It sends only <code>GET</code> requests, so it never writes to the backend. What needs a write (that a <code>POST</code> returns the changed record, that a <code>422</code> carries field messages) it cannot check, and it says so.</p>

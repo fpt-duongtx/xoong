@@ -71,7 +71,7 @@
   .xo-carousel-track { display: flex; gap: var(--xo-carousel-gap-used); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; position: relative; }
   .xo-carousel-track::-webkit-scrollbar { display: none; }
   .xo-carousel-track:focus-visible { outline: 2px solid var(--xo-color-accent, #0969da); outline-offset: 2px; border-radius: var(--xo-radius, 6px); }
-  .xo-carousel-track > * { flex: 0 0 calc((100% - (var(--xo-carousel-items, 1) - 1) * var(--xo-carousel-gap-used)) / var(--xo-carousel-items, 1)); min-width: 0; box-sizing: border-box; scroll-snap-align: start; }
+  .xo-carousel-track > * { flex: 0 0 calc((100% - (var(--xo-carousel-items, var(--xo-carousel-items-attr, 1)) - 1) * var(--xo-carousel-gap-used)) / var(--xo-carousel-items, var(--xo-carousel-items-attr, 1))); min-width: 0; box-sizing: border-box; scroll-snap-align: start; }
   .xo-carousel-controls { display: flex; align-items: center; gap: var(--xo-space-3, 1rem); margin-block-start: var(--xo-space-3, 1rem); }
   .xo-carousel-controls [hidden] { display: none; }
   .xo-carousel-nav { display: flex; gap: var(--xo-space-2, .5rem); }
@@ -102,7 +102,7 @@
   .xo-drawer__title { margin: 0; padding: 0; border: 0; font-size: 1.125rem; line-height: 1.3; }
   .xo-drawer__body { flex: 1; min-height: 0; padding: var(--xo-space-4, 1.25rem); overflow: auto; overscroll-behavior: contain; }
   .xo-drawer__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--xo-space-2, .5rem); padding: var(--xo-space-3, .75rem) var(--xo-space-4, 1.25rem); border-block-start: 1px solid var(--xo-color-border, #d8dee4); }
-  body:has(dialog.xo-drawer[open]) { overflow: hidden; }
+  body:has(dialog.xo-drawer[open]) { overflow: hidden; padding-inline-end: var(--xo-scrollbar-width, 0px); } /* @xoong/ui measures the scrollbar: the page does not shift when it goes */
   @keyframes xo-drawer-in { from { translate: var(--xo-drawer-from, 100%); } }
   dialog.xo-drawer[open]:dir(rtl) { animation-name: xo-drawer-in-rtl; }
   @keyframes xo-drawer-in-rtl { from { translate: calc(-1 * var(--xo-drawer-from, 100%)); } }

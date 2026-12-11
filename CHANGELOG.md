@@ -3,6 +3,15 @@
 All notable changes are listed here. The project follows semantic versioning; it stays `0.x` until at least three real
 projects run xoong in production. The `@xoong/*` packages are published to npm under the tag `next`; the repository is public and each version is also a GitHub prerelease.
 
+## Unreleased (runtime primitives and widgets, ADR-0022)
+
+* Added (core): **`this.signal`** on `XoElement`: an `AbortSignal` that aborts when the element disconnects, with a new one on the next connect. Use it for `addEventListener(..., { signal })`, `fetch` and a library's `destroy()`. `<xo-command>`, `<xo-consent>`, `<xo-theme-toggle>` and `<xo-carousel>` use it instead of their own cleanup.
+* Added (core): **`xo-inview`** on any element sets `data-inview` when it enters the viewport (`xo-inview="toggle"` removes it again on leave; a value with a length is the root margin), so CSS can animate it. One shared IntersectionObserver per root margin.
+* Added (core, internal): `@xoong/core/internals` (`intersect`, `resized`, `frame`, `cssNumber`): one IntersectionObserver per margin, one ResizeObserver, one `requestAnimationFrame` loop that stops while the document is hidden. Not public API.
+* Changed (controls): the carousel reads `--xo-carousel-items`, `--xo-carousel-gap` and the new `--xo-carousel-autoplay` from CSS on connect and resize; the attribute is the default and CSS wins (before, the `items` attribute set an inline style that beat a media query).
+* Added (ui): `--xo-scrollbar-width` on `:root` (the width of the classic scrollbar, `0px` with overlay scrollbars), used by the scroll lock under `<xo-dialog>` and `<xo-drawer>` so the page does not shift.
+* Added (cli, docs): **`xoong add widget <name>`** writes a custom element around a vanilla library (`marquee`, `split-text`, `chart`, `map`, or any name), and `docs/widgets.md` has the pattern with Vevet Marquee and SplitText, Chart.js and MapLibre examples. No package depends on those libraries.
+
 ## 0.0.65 (the rules of the model as a library: one model.json for the document and the backend)
 
 breaking: `createBackendHandler` takes a store and returns a Web handler: `createBackendHandler(model, store, { context, hooks, onEvent, basePath })` is `(request) => Promise<Response | null>`, `null` for a path the model does not have. The 0.0.64 form `createBackendHandler(model, db)` with a `node:sqlite` database still returns `{ handler, close }` and prints a deprecation warning once; it goes away in 0.1. Migrating: `createBackendHandler(model, createSqliteStore(model, db))`, and mount it in your server (`(await handle(request)) ?? next()`); CORS and `/_events` stay in `xoong backend`.

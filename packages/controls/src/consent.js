@@ -25,7 +25,7 @@ class XoConsent extends XoElement {
   /** The saved choices, or null when the visitor has not chosen. */
   get choices() { try { return JSON.parse(localStorage.getItem(this.#key) ?? 'null'); } catch { return null; } }
 
-  connected() { document.addEventListener('click', this.#onOpen); void this.ready().then(() => this.#init()); } // the message is the children: wait until the parser has them
+  connected() { document.addEventListener('click', this.#onOpen, { signal: this.signal }); void this.ready().then(() => this.#init()); } // the message is the children: wait until the parser has them
 
   #init() {
     if (this.#bar) return;
@@ -49,7 +49,6 @@ class XoConsent extends XoElement {
     this.replaceChildren(bar);
     bar.hidden = this.choices !== null;
   }
-  disconnected() { document.removeEventListener('click', this.#onOpen); }
 
   /** Show the bar again (cookie settings). */
   open() { if (this.#bar) { this.#bar.hidden = false; /** @type {HTMLElement | null} */ (this.#bar.querySelector('button.primary'))?.focus(); } }

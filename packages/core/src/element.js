@@ -46,6 +46,8 @@ export class XoElement extends Base {
   #sigs = {};
   /** @type {(() => void)[]} */
   #disposers = [];
+  /** @type {AbortController | null} */
+  #abort = null;
 
   constructor() {
     super();
@@ -69,7 +71,13 @@ export class XoElement extends Base {
     if (name) this.#sigs[name].value = coerce(props[name], value);
   }
 
+  /** Aborted when the element disconnects; the next connect makes a new one. */
+  get signal() {
+    return (this.#abort ??= new AbortController()).signal;
+  }
+
   connectedCallback() {
+    if (this.#abort?.signal.aborted) this.#abort = null;
     const result = this.render?.();
     if (result) this.#disposers.push(render(result, this));
     this.connected?.();
@@ -77,6 +85,7 @@ export class XoElement extends Base {
 
   disconnectedCallback() {
     this.#disposers.splice(0).forEach((d) => d());
+    this.#abort?.abort();
     this.disconnected?.();
   }
 

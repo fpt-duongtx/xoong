@@ -97,11 +97,24 @@ describe('<xo-carousel>', () => {
     expect(dots()[2].getAttribute('aria-label')).toBe('Go to slide 3');
   });
 
-  it('items sets the number visible through --xo-carousel-items (the CSS object model), and clearing it falls back to the CSS default', async () => {
+  it('items is the default: it sets --xo-carousel-items-attr, which the stylesheet uses only when --xo-carousel-items is not set; clearing it removes it', async () => {
     const el = await mountCarousel('items="3"');
-    expect(el.style.getPropertyValue('--xo-carousel-items')).toBe('3');
+    expect(el.style.getPropertyValue('--xo-carousel-items-attr')).toBe('3');
+    expect(el.style.getPropertyValue('--xo-carousel-items')).toBe(''); // never inline: the author's CSS wins
     el.removeAttribute('items');
-    expect(el.style.getPropertyValue('--xo-carousel-items')).toBe('');
+    expect(el.style.getPropertyValue('--xo-carousel-items-attr')).toBe('');
+  });
+
+  it('autoplay comes from --xo-carousel-autoplay when CSS sets it, else from the attribute', async () => {
+    const el = await mountCarousel('autoplay="5000"');
+    expect(q('.xo-carousel-toggle').hidden).toBe(false);
+    el.style.setProperty('--xo-carousel-autoplay', '0');
+    el.pause(); el.play(); // refresh
+    expect(q('.xo-carousel-toggle').hidden).toBe(true);
+    const plain = await mountCarousel();
+    plain.style.setProperty('--xo-carousel-autoplay', '4000');
+    plain.pause(); plain.play();
+    expect(q('.xo-carousel-toggle').hidden).toBe(false);
   });
 
   it('keys on the scroll area: arrows move, Home and End jump; keys inside a slide are left alone', async () => {

@@ -226,6 +226,8 @@ define(<span class="tok-s">'rating-stars'</span>, RatingStars);</code></pre></se
   &lt;<span class="tok-t">button</span>&gt;Save&lt;/<span class="tok-t">button</span>&gt;
 &lt;/<span class="tok-t">form</span>&gt;</code></pre></section>
 </xo-tabs>
+<h2 id="tie-things-to-the-element-s-life">Tie things to the element's life</h2>
+<p><code>this.signal</code> is an <code>AbortSignal</code> that aborts when the element leaves the page: <code>addEventListener('resize', fn, { signal: this.signal })</code>, <code>fetch(url, { signal: this.signal })</code>, or a library's <code>destroy()</code> from an <code>abort</code> listener. To animate an element when it is first seen, put <code>xo-inview</code> on it and write the animation for <code>[data-inview]</code> in CSS (<code>xo-inview="toggle"</code> also removes it when the element leaves). Wrapping a vanilla library is the same pattern: see <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/widgets.md">docs/widgets.md</a>.</p>
 
 <nav class="pager" aria-label="Pages"><a rel="prev" href="recipes.html"><small>Previous</small><span>Recipes</span></a><a rel="next" href="cli.html"><small>Next</small><span>Command line</span></a></nav>
     </main>

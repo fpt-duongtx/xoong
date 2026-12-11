@@ -76,6 +76,7 @@ ${OBSERVER}
  "@xoong/core":"/packages/core/src/index.js",
  "@xoong/core/signals":"/packages/core/src/signals.js",
  "@xoong/core/closest":"/packages/core/src/closest.js",
+ "@xoong/core/internals":"/packages/core/src/internals.js",
  "@xoong/data":"/packages/data/src/index.js",
  "@xoong/data/view":"/packages/data/src/view.js",
  "@xoong/forms":"/packages/forms/src/index.js",

@@ -17,12 +17,19 @@
       "types": "./src/closest.d.ts",
       "default": "./src/closest.js"
     },
+    "./internals": {
+      "types": "./src/internals.d.ts",
+      "default": "./src/internals.js"
+    },
     "./syntax": {
       "types": "./src/syntax.d.ts",
       "default": "./src/syntax.js"
     }
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/inview.js",
+    "./src/index.js"
+  ],
   "license": "MIT",
   "files": [
     "src"

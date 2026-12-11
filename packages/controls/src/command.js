@@ -30,7 +30,7 @@ class XoCommand extends XoElement {
   #active = 0;
   #onKey = (/** @type {KeyboardEvent} */ e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === (this.shortcut || 'k').toLowerCase()) { e.preventDefault(); this.open(); } };
 
-  connected() { void this.ready().then(() => this.#init()); document.addEventListener('keydown', this.#onKey); } // the commands are the children: wait until the parser has them
+  connected() { void this.ready().then(() => this.#init()); document.addEventListener('keydown', this.#onKey, { signal: this.signal }); } // the commands are the children: wait until the parser has them
 
   #init() {
     if (this.#dialog) return;
@@ -53,7 +53,6 @@ class XoCommand extends XoElement {
     this.#dialog = dialog; this.#input = input; this.#list = list;
     this.append(dialog);
   }
-  disconnected() { document.removeEventListener('keydown', this.#onKey); }
 
   open() { if (!this.#dialog || this.#dialog.open) return; this.#active = 0; this.#render(); this.#dialog.showModal(); this.#input?.focus(); }
   close() { this.#dialog?.close(); }

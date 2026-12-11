@@ -5,7 +5,7 @@
  * for xo-click, xo-submit, <xo-view get> and <xo-form op> from the synced operations table.
  * Format: https://github.com/microsoft/vscode-html-languageservice/blob/main/docs/customData.md
  */
-import { XO_ATTRIBUTES, XO_ELEMENTS, XO_UI_ATTRIBUTES, XO_UI_ELEMENTS, XO_LAYOUT_ELEMENTS, XO_CONTROL_ATTRIBUTES, XO_CONTROL_ELEMENTS } from '@xoong/core/syntax';
+import { XO_ATTRIBUTES, XO_ELEMENTS, XO_UI_ATTRIBUTES, XO_UI_ELEMENTS, XO_LAYOUT_ELEMENTS, XO_CONTROL_ATTRIBUTES, XO_CONTROL_ELEMENTS, XO_CORE_ATTRIBUTES } from '@xoong/core/syntax';
 import { nearest } from '@xoong/core/closest';
 
 export const ATTRIBUTE_DOCS = {
@@ -49,6 +49,7 @@ export const ATTRIBUTE_DOCS = {
   'xo-tooltip': 'On any element: a short description shown on hover and on keyboard focus (hidden on leave, blur, Escape or a press). It is a description, not the accessible name. The element is not changed; the tip is drawn fixed in the top layer, also inside a modal <dialog>.',
   'xo-tooltip-delay': 'On an element with xo-tooltip, or on any ancestor (the body for the whole page): the hover delay in milliseconds, 0 to show at once. Default 400.',
   'xo-tooltip-placement': 'On an element with xo-tooltip, or on any ancestor: top (default), bottom, left or right. It flips to the other side when there is no room.',
+  'xo-inview': 'On any element: it gets `data-inview` when it enters the viewport and keeps it, so CSS can animate it in. `xo-inview="toggle"` removes it again when the element leaves. A value with a length (`0px 0px -20% 0px`) is the root margin. One shared IntersectionObserver (@xoong/core).',
   'xo-tab': 'On a section inside <xo-tabs>: the tab label. The section id is the tab key (its position when it has none).',
 };
 export const ELEMENT_DOCS = {
@@ -108,7 +109,7 @@ export const ELEMENT_DOCS = {
 /** Every element and attribute name xoong defines (the lists of @xoong/core/syntax), for tools that explain or complete them. */
 export const SYNTAX = {
   elements: [...XO_ELEMENTS, ...XO_UI_ELEMENTS, ...XO_LAYOUT_ELEMENTS, ...XO_CONTROL_ELEMENTS],
-  attributes: [...XO_ATTRIBUTES, ...XO_UI_ATTRIBUTES, ...XO_CONTROL_ATTRIBUTES],
+  attributes: [...XO_ATTRIBUTES, ...XO_UI_ATTRIBUTES, ...XO_CONTROL_ATTRIBUTES, ...XO_CORE_ATTRIBUTES],
 };
 
 /**

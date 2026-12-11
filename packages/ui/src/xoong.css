@@ -179,6 +179,7 @@
   .xo-toast-status { color: var(--xo-color-text); border-color: var(--xo-color-border); }
   xo-dialog > dialog { padding: var(--xo-space-4); color: inherit; background: var(--xo-color-surface); border: 1px solid var(--xo-color-border); border-radius: var(--xo-radius); }
   xo-dialog > dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+  body:has(xo-dialog > dialog.xo-modal[open]) { overflow: hidden; padding-inline-end: var(--xo-scrollbar-width, 0px); } /* scroll lock; --xo-scrollbar-width is set by @xoong/ui */
   xo-dialog > dialog.xo-modal { width: min(40rem, calc(100vw - 2rem)); max-height: min(90vh, 52rem); padding: 0; overflow: hidden; }
   xo-dialog > dialog.xo-modal[open] { display: flex; flex-direction: column; }
   xo-dialog > dialog.xo-modal--sm { width: min(26rem, calc(100vw - 2rem)); }
