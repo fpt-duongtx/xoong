@@ -111,7 +111,7 @@ xoong.hints.json: `{ "idNames": ["id","gid"], "schemas": { "SessionResponse": { 
     </xo-router>
   Links are intercepted (`base-links`: `/users` is `/admin/users`). `xo-current` keeps aria-current; empty `src` loads on first show. `p-id=":id"` is a path param. JS: `router.navigate('/users/3')`,
   `router.guard((to, from) => ok ? true : '/login')`, `router.beforeNavigate(() => !dirty)` vetoes.
-  A route change runs in `document.startViewTransition` (not for reduced motion); `<xo-router transition="none">` turns it off, style it with `::view-transition-old(root)`.
+  Route changes use view transitions (not with reduced motion); `<xo-router transition="none">` turns them off; style `::view-transition-old(root)`.
   A dirty form makes the router ask first (`xo-guard="off"`: no). 401: `configure({ onUnauthorized: () => router.navigate('/login') })`.
 
 ## Languages (`import '@xoong/i18n'`; flat JSON catalogs, ICU-subset messages)
@@ -128,7 +128,7 @@ xoong.hints.json: `{ "idNames": ["id","gid"], "schemas": { "SessionResponse": { 
   xo-theme-toggle, xo-consent (`xo-consent-open` on a button shows it again): `docs/controls.md`.
   Panels stay in the DOM; `xo-reveal` selects the invalid field's tab. Combobox/tags: string or array (`multiple`);
   `remote` + `xo-search`, `el.options = [...]`, or `options-op` (+ `option-value`/`option-label`). `xo-tooltip="text"` describes any element (`xo-tooltip-delay` ms, `xo-tooltip-placement`).
-  Responsive settings are CSS custom properties (`--xo-carousel-*`) in media queries; they beat the attribute.
+  Responsive settings are CSS custom properties (`--xo-carousel-*`) in media queries; they beat attributes.
 
 ## Live updates (server-sent events)
 JSON per message: {type:"patch", entity:"User", id:42, path:"/status", value:"x", version:7} | {type:"upsert", entity, id, value, version} |
