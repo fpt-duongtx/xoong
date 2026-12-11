@@ -165,6 +165,7 @@ input[type="color"]:hover { border-color: var(--xo-color-text); } input[type="co
 .setting { display: inline-flex; align-items: center; gap: .6rem; } .setting output { min-width: 3ch; font: 600 .85rem var(--xo-font-mono); color: var(--xo-color-muted); }
 button.ghost.is-hover { background: color-mix(in srgb, var(--xo-color-text) 8%, transparent); border-color: transparent; }
 /* ring colour on inverse surfaces (toast, tooltip): the accent fails 3:1 there in the light scheme */
+:root { --xo-scrollbar-width: 0px; } /* @xoong/ui sets the real width (a classic scrollbar); 0px with overlay scrollbars and before the script ran */
 :root { --xo-focus-inverse: 3px solid var(--xo-color-inverse-text); --xo-focus-thin: 2px solid var(--xo-color-accent); }
 
 /* resting surfaces take the theme's raised shadow (none by default) */

@@ -72,9 +72,9 @@ export interface XoTagsElement extends XoComboboxElement {}
 /** `<xo-carousel>`: scrolling slides with arrows, dots and optional autoplay. */
 export interface XoCarouselElement extends XoElement {
   label: string;
-  /** Slides in view at once (also the CSS custom property `--xo-carousel-items`). */
+  /** Slides in view at once: the default; the CSS custom property `--xo-carousel-items` wins when set. */
   items: number;
-  /** Milliseconds between slides; 0 is off. */
+  /** Milliseconds between slides; 0 is off. The CSS custom property `--xo-carousel-autoplay` wins when set. */
   autoplay: number;
   loop: boolean;
   dots: boolean;

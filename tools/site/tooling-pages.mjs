@@ -88,6 +88,7 @@ const GLANCE = {
   backend: ['Runs a development backend (SQLite) made from the data model: list, create, read, update and delete for every entity, validation, and live events. For development only.', 'A model file (JSON)', 'A SQLite file (<code>.xoong/dev.db</code>)'],
   'check-backend': ['Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.', 'A base URL, <code>operations.json</code>', 'Nothing (the backend is never written to)'],
   model: ['Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).', 'A model file (JSON)', '<code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code>'],
+  'add widget': ['Writes a custom element that wraps a vanilla library, from the pattern of the widgets guide: it creates the library in connected(), ends it with this.signal, and maps attributes to options. marquee, split-text, chart and map are recipes; any other name gets the plain pattern. Installs nothing.', 'A name', '<code>src/widgets/&lt;tag&gt;.js</code>'],
   'add drizzle': ['Connects the model to Drizzle: the schema, drizzle-kit configuration, the db client for your driver, an .env.example, scripts, and optionally a docker-compose.yml. Installs nothing and never connects to a database.', 'The model file', 'Files in the project and scripts in package.json'],
   'model import': ['Reads the data model of an existing database from its SQL (pg_dump, drizzle-kit, MySQL or SQLite dumps) and lists what the model cannot say. It never connects to a database.', 'A SQL file', 'The model file (not replaced unless <code>--force</code>)'],
   'model add-entity': ['Adds an entity with its first fields to the model file.', 'The model file', 'The model file (unless <code>--dry-run</code>)'],
@@ -469,6 +470,15 @@ Install (xoong installs nothing):
 Next:
   1. cp .env.example .env, and set DATABASE_URL
   2. npm run db:generate, read the SQL in ./drizzle, then npm run db:migrate`)}
+
+<h3>xoong add widget</h3>
+<p>Writes a custom element around a vanilla library, from the pattern of the ${link('https://github.com/fpt-duongtx/xoong/blob/main/docs/widgets.md', 'widgets guide')}: the library is created in ${c('connected()')} and ended with ${c('this.signal')}. ${c('marquee')}, ${c('split-text')}, ${c('chart')} and ${c('map')} are recipes; any other name gets the plain pattern. It installs nothing and prints the ${c('npm install')} line.</p>
+${reference('add widget')}
+${term(`
+$ npx xoong add widget marquee
+xoong add widget marquee
+  wrote: src/widgets/app-marquee.js
+  Install (xoong installs nothing): npm install vevet`)}
 
 <h2>xoong check-backend</h2>
 <p>Asks a running backend whether it follows the ${link('backend.html', 'backend contract')}: the list shape (${c('items')}, ${c('total')}), the id of every row, ${c('limit')} and ${c('sort')}, a JSON ${c('404')}, and with ${c('--stream')} the content type and the first event of the live endpoint. It sends only ${c('GET')} requests, so it never writes to the backend. What needs a write (that a ${c('POST')} returns the changed record, that a ${c('422')} carries field messages) it cannot check, and it says so.</p>

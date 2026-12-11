@@ -46,6 +46,12 @@ export class XoElement extends HTMLElement {
   /** Resolves with the element when its children are there: at once once the document is parsed, else after the parser reached the end. Await it in `connected()`. */
   ready(): Promise<this>;
 
+  /**
+   * Aborted when the element disconnects; the next connect gives a new one. The one way to tie something to the element's lifetime:
+   * `addEventListener('resize', fn, { signal: this.signal })`, `fetch(url, { signal: this.signal })`.
+   */
+  readonly signal: AbortSignal;
+
   /** A side effect bound to this element's lifetime: disposed on disconnect. */
   effect(fn: () => void | (() => void)): void;
 

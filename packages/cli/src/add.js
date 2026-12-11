@@ -197,3 +197,73 @@ export async function writePlan(dir, plan, { dryRun = false, force = false } = {
   }
   return { written, kept, scripts, keptScripts, gitignore };
 }
+
+/**
+ * `xoong add widget <name>` (ADR-0022): a custom element that wraps a vanilla library, written from the pattern of docs/widgets.md.
+ * The recipes below know the import and the options of Vevet's Marquee and SplitText, a chart and a map; any other name gets the plain
+ * pattern with the places to fill in. Nothing is installed: the notes say what to install.
+ */
+export const WIDGETS = {
+  marquee: {
+    install: 'vevet', library: "import { Marquee } from 'vevet';",
+    attrs: '{ speed: Number, gap: Number }',
+    body: `    const marquee = new Marquee({ container: this, speed: this.speed || 1, gap: this.gap || 32 });
+    this.signal.addEventListener('abort', () => marquee.destroy());`,
+    note: 'Vevet Marquee (npm vevet v5): the content of the element scrolls. Check the option names against the Vevet version you install.',
+  },
+  'split-text': {
+    install: 'vevet', library: "import { SplitText } from 'vevet';",
+    attrs: '{ lines: Boolean, words: Boolean, letters: Boolean }',
+    body: `    const split = new SplitText({ container: this, letters: this.letters, words: this.words || !this.lines && !this.letters, lines: this.lines });
+    this.signal.addEventListener('abort', () => split.destroy());`,
+    note: 'Vevet SplitText (npm vevet v5): wraps lines, words or letters in spans so CSS can animate them (pair it with xo-inview). Check the option names against the Vevet version you install.',
+  },
+  chart: {
+    install: 'chart.js', library: "import { Chart } from 'chart.js/auto';",
+    attrs: '{ type: String, src: String }',
+    body: `    const canvas = this.appendChild(document.createElement('canvas'));
+    const chart = new Chart(canvas, { type: this.type || 'line', data: { labels: [], datasets: [] } });
+    this.signal.addEventListener('abort', () => chart.destroy());
+    if (this.src) fetch(this.src, { signal: this.signal }).then((r) => r.json()).then((data) => { chart.data = data; chart.update(); });`,
+    note: 'A Chart.js chart that loads its data from `src` (the fetch is cancelled when the element leaves). For a simple bar or line chart the built-in <xo-chart> needs no library.',
+  },
+  map: {
+    install: 'maplibre-gl', library: "import maplibregl from 'maplibre-gl';\nimport 'maplibre-gl/dist/maplibre-gl.css';",
+    attrs: '{ lat: Number, lng: Number, zoom: Number, mapStyle: String }',
+    body: `    const map = new maplibregl.Map({ container: this, style: this.mapStyle || 'https://demotiles.maplibre.org/style.json', center: [this.lng, this.lat], zoom: this.zoom || 8 });
+    this.signal.addEventListener('abort', () => map.remove());`,
+    note: 'A MapLibre map. Give the element a height in CSS. `map-style` is the map style URL; set your own, the demo style is for trying.',
+  },
+};
+
+/** Generic pattern for a name that is not a recipe. */
+const PLAIN = { install: '', library: "// import { Thing } from 'the-library';", attrs: '{ speed: Number }', body: `    // const thing = new Thing({ container: this, speed: this.speed });
+    // this.signal.addEventListener('abort', () => thing.destroy()); // or pass { signal: this.signal } where the library takes one`, note: 'The plain pattern: fill in the library.' };
+
+/**
+ * What `xoong add widget` writes, with no side effect.
+ * @param {string} name  a recipe (`marquee`, `split-text`, `chart`, `map`) or any name; without a hyphen the tag is `app-<name>`
+ * @returns {Plan}
+ */
+export function planWidget(name) {
+  if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) throw new ModelError(`"${name}" is not a usable name`, 'Use lower case letters, digits and hyphens: marquee, split-text, product-map.');
+  const recipe = /** @type {Record<string, typeof PLAIN>} */ (WIDGETS)[name] ?? PLAIN;
+  const tag = name.includes('-') && !(name in WIDGETS) ? name : `app-${name}`;
+  const cls = tag.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join('');
+  const body = recipe.body;
+  const content = `// <${tag}>: a custom element around a vanilla library (docs/widgets.md). ${recipe.note}
+import { XoElement, define } from '@xoong/core';
+${recipe.library}
+
+class ${cls} extends XoElement {
+  static props = ${recipe.attrs};
+
+  connected() {
+    // Everything started here ends when the element leaves the page: this.signal aborts on disconnect.
+${body}
+  }
+}
+define('${tag}', ${cls});
+`;
+  return { files: [{ path: `src/widgets/${tag}.js`, content }], scripts: {}, install: recipe.install ? [`npm install ${recipe.install}`] : [], notes: [recipe.note, `Import it where you use it: import './widgets/${tag}.js'. Responsive options can come from CSS custom properties: see docs/widgets.md.`], env: [] };
+}

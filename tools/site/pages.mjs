@@ -1219,6 +1219,8 @@ define('rating-stars', RatingStars);`], ['HTML', 'html', `
   <rating-stars name="rating"></rating-stars>
   <button>Save</button>
 </form>`]])}
+<h2>Tie things to the element's life</h2>
+<p><code>this.signal</code> is an <code>AbortSignal</code> that aborts when the element leaves the page: <code>addEventListener('resize', fn, { signal: this.signal })</code>, <code>fetch(url, { signal: this.signal })</code>, or a library's <code>destroy()</code> from an <code>abort</code> listener. To animate an element when it is first seen, put <code>xo-inview</code> on it and write the animation for <code>[data-inview]</code> in CSS (<code>xo-inview="toggle"</code> also removes it when the element leaves). Wrapping a vanilla library is the same pattern: see <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/widgets.md">docs/widgets.md</a>.</p>
 `,
   },
   // ------------------------------------------------------------------------------------------------------------------------------

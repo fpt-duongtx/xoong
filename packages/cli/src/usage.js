@@ -118,6 +118,13 @@ export const USAGE = [
     ],
   },
   {
+    name: 'add widget', args: '<name>', count: 1, summary: 'write a custom element that wraps a vanilla library: marquee, split-text, chart, map, or any name (installs nothing)',
+    options: [
+      { flag: '--dry-run', doc: 'Print what it would write, and write nothing.' },
+      { flag: '--force', doc: 'Replace the file when it exists.' },
+    ],
+  },
+  {
     name: 'model import', args: '<schema.sql>', count: 1, summary: 'read the data model of an existing database from its SQL (no connection)',
     options: [
       { flag: '--out', value: 'model.json', default: 'model.json', doc: 'The model file to write. It is not replaced when it exists, unless --force.' },

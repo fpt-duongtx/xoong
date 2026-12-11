@@ -1,6 +1,8 @@
 # ADR-0022: Runtime primitives for elements, and third-party widgets instead of a component set
 
-Status: Proposed.
+Status: Proposed. Implemented in 0.0.66 (`this.signal`, `@xoong/core/internals` with the shared observers and frame loop, `xo-inview`, custom properties for the carousel, `--xo-scrollbar-width`, docs/widgets.md and `xoong add widget`); it stays Proposed until accepted.
+
+Implementation notes: the carousel's attribute sets `--xo-carousel-items-attr`, which the stylesheet uses only when `--xo-carousel-items` is not set (an inline style would have beaten the author's CSS). The custom property is `--xo-carousel-items`, the name the carousel already had, not `per-view`. `--xo-scrollbar-width` is measured with a probe element, so it is right while the scroll lock hides the scrollbar. The internals are `intersect`, `resized`, `frame` and `cssNumber` in the subpath `@xoong/core/internals`.
 
 ## Context
 

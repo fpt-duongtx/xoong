@@ -131,6 +131,22 @@ try {
       console.error(`error: ${e.message}`);
       process.exitCode = 1;
     }
+  } else if (name === 'add widget') {
+    const { planWidget, writePlan } = await import('./add.js');
+    const { ModelError } = await import('./model.js');
+    try {
+      const plan = planWidget(a.args[0]);
+      const dryRun = a.has('--dry-run');
+      const done = await writePlan('.', plan, { dryRun, force: a.has('--force') });
+      console.log(`xoong add widget ${a.args[0]}${dryRun ? ' (dry run: nothing written)' : ''}`);
+      if (done.written.length) console.log(`  ${dryRun ? 'would write' : 'wrote'}: ${done.written.join(', ')}`);
+      if (done.kept.length) console.log(`  kept (it exists; --force replaces it): ${done.kept.join(', ')}`);
+      for (const line of [...plan.install.map((l) => `Install (xoong installs nothing): ${l}`), ...plan.notes]) console.log(`  ${line}`);
+    } catch (e) {
+      if (!(e instanceof ModelError)) throw e;
+      console.error(`error: ${e.message}`);
+      process.exitCode = 1;
+    }
   } else if (name === 'model import') {
     const { importSql, formatImport } = await import('./model-import.js');
     let text;

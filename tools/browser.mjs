@@ -14,6 +14,7 @@ const PAGE = `<!doctype html><meta charset=utf-8>
  "@xoong/core":"/packages/core/src/index.js",
  "@xoong/core/signals":"/packages/core/src/signals.js",
  "@xoong/core/closest":"/packages/core/src/closest.js",
+ "@xoong/core/internals":"/packages/core/src/internals.js",
  "@xoong/data":"/packages/data/src/index.js",
  "@xoong/data/view":"/packages/data/src/view.js"}}</script><body></body>`;
 
