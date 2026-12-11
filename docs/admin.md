@@ -85,6 +85,11 @@ With `base-links`, a root-relative link inside the router (`href="/users"`) is r
   current page gets `aria-current="page"`; a link to a section above it gets `aria-current="true"`. `xo-current` on a link, a nav, or the router leaves `aria-current` as written.
 * **Navigation.** After each navigation the new content gets focus (`xo-outlet` becomes focusable) and the page scrolls to the top, like a page
   load. Not for the first render. `xo-navigate` bubbles with `{ to, from }`.
+* **Transitions.** A route change runs inside `document.startViewTransition` when the browser has it, so the content cross-fades by default ([ADR-0021](decisions/0021-navigation-from-the-platform.md)).
+  Not for the first render, Back and Forward (the browser has already moved the address and restores the scroll), `<xo-router transition="none">`, or a user who asks for reduced
+  motion. The address, the content and `xo-navigate` change together inside the transition; a newer navigation skips a fade that is still running. The router adds no class names and has no
+  options: style it with plain CSS (`::view-transition-old(root)`, `::view-transition-new(root)`, `view-transition-name` on an element). `xoong.css` also has
+  `@view-transition { navigation: auto }`, so the same CSS works between the pages of a multi-page site.
 * **JavaScript.** `router.navigate(path, { replace })`, `router.current` (`path`, `params`, `query`, `url`, `route`),
   `router.guard((to, from) => true | false | '/redirect')`, `router.beforeNavigate((to, from, type) => false)` to veto leaving
   (type: `link`, `api`, `popstate`). Both return a function that removes them. Redirect loops stop after 10 with an error.

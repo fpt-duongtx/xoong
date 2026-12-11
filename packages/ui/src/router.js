@@ -42,7 +42,7 @@ function compile(pattern) {
 let active = null;
 
 class XoRouter extends XoElement {
-  static props = { base: String, baseLinks: Boolean };
+  static props = { base: String, baseLinks: Boolean, transition: String };
 
   /** @type {Route[]} */ #routes = [];
   /** @type {Map<string, { template: HTMLTemplateElement, layout: string | null }>} */ #layouts = new Map();
@@ -52,6 +52,7 @@ class XoRouter extends XoElement {
   /** @type {((to: Location, from: Location | null, type: string) => any)[]} */ #vetoes = [];
   #root = /** @type {HTMLElement | null} */ (null);
   #token = 0;
+  /** @type {{ skipTransition(): void } | null} the view transition that is running */ #animation = null;
   #started = false;
   /** In-flight or finished `src` loads, so a route is fetched once. A failure is dropped so the next visit tries again. */
   #loads = new Map();
@@ -241,6 +242,8 @@ class XoRouter extends XoElement {
    * @param {Location} to @param {'push'|'replace'} mode @param {string} type
    */
   async #go(to, mode, type, depth = 0, delta = 0, popPos = undefined) {
+    this.#animation?.skipTransition(); // a change that comes while a route is fading in takes over at once
+    this.#animation = null;
     const token = ++this.#token;
     const from = this.#current;
     // Same place as now: nothing to do (Vue Router calls this a duplicated navigation). Only the hash differs: no re-render, just
@@ -277,12 +280,22 @@ class XoRouter extends XoElement {
       for (const name of this.#chain(to.route)) await this.#load(this.#layouts.get(name)?.template);
     } catch (e) { if (token !== this.#token) return false; this.#restore(type, delta); throw e; }
     if (token !== this.#token) return false;
-    if (type === 'popstate') { if (typeof popPos === 'number') this.#pos = popPos; }
-    else if (type === 'start') this.#writeUrl(to, 'replace');
-    else this.#writeUrl(to, mode);
-    this.#current = to;
-    this.#render(to);
-    this.#afterNavigate(to, from, type);
+    if (type === 'popstate' && typeof popPos === 'number') this.#pos = popPos;
+    // The address, the current location and the new content change together, in one step: inside document.startViewTransition when the browser has it
+    // (the cross-fade; style it with ::view-transition-old(root) and view-transition-name), not for the first render, Back/Forward (the browser already moved the address and restores the scroll), `transition="none"` or reduced motion.
+    const swap = () => {
+      if (type === 'start') this.#writeUrl(to, 'replace');
+      else if (type !== 'popstate') this.#writeUrl(to, mode);
+      this.#current = to;
+      this.#render(to);
+      this.#afterNavigate(to, from, type);
+    };
+    if (type !== 'start' && type !== 'popstate' && this.transition !== 'none' && typeof document.startViewTransition === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const animation = this.#animation = document.startViewTransition(() => { if (token === this.#token) swap(); });
+      await animation.updateCallbackDone;
+      return token === this.#token;
+    }
+    swap();
     return true;
   }
 

@@ -64,7 +64,7 @@ export const ELEMENTS = {
   },
   'xo-router': {
     guide: 'arch-routing.html', events: ['xo-navigate', 'xo-error'], keywords: 'route navigation spa history links layout guard base url',
-    types: { base: 'text', 'base-links': 'flag' },
+    types: { base: 'text', 'base-links': 'flag', transition: 'text' },
     example: `
 <xo-router base="/admin" base-links>
   <template xo-layout="shell">

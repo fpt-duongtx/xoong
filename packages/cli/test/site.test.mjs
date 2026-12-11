@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { readFile, stat, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
-import { build, CSP } from '../src/build.js';
+import { build } from '../src/build.js';
 import { sync } from '../src/commands.js';
 import { launchChromium } from '../../../tools/browser.mjs';
 import { axe } from '../../../tools/axe.mjs';
@@ -22,9 +22,9 @@ let errors = [];
 beforeAll(async () => {
   out = join(await mkdtemp(join(tmpdir(), 'xoong-site-')), 'dist');
   await sync(join(repo, 'site/demo/openapi.json'), { out: join(repo, 'site/.xoong'), hints: join(repo, 'site/demo/xoong.hints.json') });
-  await build({ root: join(repo, 'site'), out, base: '/xoong', include: ['img', 'brand', 'fonts'] });
+  const built = await build({ root: join(repo, 'site'), out, base: '/xoong', include: ['img', 'brand', 'fonts'] });
   server = createServer(async (req, res) => {
-    res.setHeader('content-security-policy', CSP);
+    res.setHeader('content-security-policy', built.csp);
     const path = new URL(req.url, 'http://x').pathname.replace(/^\/xoong/, '') || '/';
     const file = join(out, path === '/' ? 'index.html' : path);
     if (!(await stat(file).then((s) => s.isFile(), () => false))) { res.writeHead(404); return res.end('not found'); }

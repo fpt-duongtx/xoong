@@ -231,7 +231,7 @@ try {
     console.log(problems.length ? `${problems.length} problems` : 'ok');
     process.exitCode = problems.length ? 1 : 0;
   } else if (cmd === 'build') {
-    const { build, CSP } = await import('./build.js');
+    const { build } = await import('./build.js');
     const r = await build({ root: a.value('--root', '.'), out: a.value('--out', 'dist'), base: a.value('--base', ''), include: a.all('--include'), exclude: a.all('--exclude'), preload: a.has('--no-preload') ? false : undefined, minify: a.has('--minify') ? true : undefined, bundle: a.has('--bundle') ? true : undefined, inlineScripts: a.value('--inline-scripts'), budget: a.value('--budget') === undefined ? undefined : Number(a.value('--budget')) });
     const total = r.files.reduce((n, f) => n + f.bytes, 0);
     const gz = r.files.reduce((n, f) => n + f.gzip, 0);
@@ -242,12 +242,12 @@ try {
       console.log('\nfirst load per page (gzip: HTML, stylesheets, scripts and their static imports):');
       for (const p of r.firstLoad) console.log(`  ${p.over ? 'OVER ' : 'ok   '} ${(p.gzip / 1024).toFixed(1).padStart(6)} KB  ${p.files} files  ${p.page}`);
     }
-    console.log(`\nruns under:  Content-Security-Policy: ${CSP}`);
+    console.log(`\nruns under:  Content-Security-Policy: ${r.csp}`);
     if (r.failed) process.exitCode = 1;
   } else if (cmd === 'dev') {
     const port = a.value('--port');
     if (port !== undefined && !(/^\d+$/.test(port) && Number(port) <= 65535)) throw new Error(`xoong dev: --port must be a number from 0 to 65535, not "${port}"`);
-    await startDev({ root: a.value('--root'), port: port ? Number(port) : undefined, proxy: parseProxyFlags(a.all('--proxy')), spa: a.has('--spa') || undefined, base: a.value('--base'), model: a.value('--model'), backendPort: a.value('--backend-port') ? Number(a.value('--backend-port')) : undefined, db: a.value('--db'), reset: a.has('--reset') });
+    await startDev({ root: a.value('--root'), port: port ? Number(port) : undefined, proxy: parseProxyFlags(a.all('--proxy')), spa: a.has('--spa') || undefined, base: a.value('--base'), model: a.value('--model'), backendPort: a.value('--backend-port') ? Number(a.value('--backend-port')) : undefined, db: a.value('--db'), reset: a.has('--reset'), reload: a.has('--no-reload') ? false : undefined });
     // keep running until interrupted
   }
 } catch (e) {

@@ -38,7 +38,14 @@ On Node, `@xoong/server/node` provides the adapters (`nodeFiles(root)`, `stripTy
 `xoong dev` serves the project folder, the installed `@xoong/*` packages (with an import map injected
 into HTML pages that have none) and strips TypeScript types from `.ts` files on request (erasable syntax
 only; the transform keeps line and column positions). Import local TypeScript with the `.ts` extension.
-Not done yet: live reload and SCSS compilation.
+Not done yet: SCSS compilation.
+
+**Live reload.** Every HTML page the dev server sends gets one small module (before `</head>`) that listens on `/_xoong/reload` (server-sent events). Save a
+`.css` file and the `<link>` is swapped in place, with no reload; save anything else in the project and the page reloads. With `--model`, a change of the model file runs
+the generator and `sync` first, then reloads; a model that does not apply is shown as an overlay with the doctor message (it closes by itself at the next change that works),
+and the last good model keeps running. It is not HMR: module state is not kept (the light DOM and the URL hold the state worth keeping). `node_modules`, `dist`,
+`generated`, dot-folders other than `.xoong` and database files never trigger it. A proxied path is not touched. `--no-reload` (or `"reload": false` in `xoong.config.json`)
+turns it off; `xoong build` never writes the module ([ADR-0021](decisions/0021-navigation-from-the-platform.md)).
 
 `--base /admin` (or `"base": "/admin"` in `xoong.config.json`) is the same prefix as `xoong build --base`. The injected import map, root-absolute `script`/`link` URLs, root-absolute CSS `url()` and `@import`, and root-absolute import specifiers are prefixed with it. A request whose path still starts with the prefix is served from the project root, so it works both when the dev server is opened at `/admin/...` and when a reverse proxy has already stripped the prefix. `X-Forwarded-Prefix` overrides `--base` for that request when the header is a safe path (`/admin`, not a scheme, `..` or `//`). `<a href>` is not rewritten.
 

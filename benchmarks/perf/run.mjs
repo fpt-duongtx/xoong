@@ -132,7 +132,7 @@ if (only.includes('flat')) {
 if (only.includes('nested')) {
   const app = join(repo, 'benchmarks/perf/nested');
   await sync(join(app, 'openapi.json'), { out: join(app, '.xoong'), hints: join(app, 'xoong.hints.json') });
-  const dist = join(tmp, 'nested'); await build({ root: app, out: dist });
+  const dist = join(tmp, 'nested'); await build({ root: app, out: dist, speculation: false });
   const data = (n) => Array.from({ length: n }, (_, a) => ({ id: a + 1, name: `Account ${a + 1}`, orders: Array.from({ length: 5 }, (_, o) => ({ id: (a + 1) * 10 + o, status: o === 3 ? 'overdue' : 'paid', items: Array.from({ length: 4 }, (_, i) => ({ id: ((a + 1) * 10 + o) * 10 + i, sku: `SKU-${a}-${o}-${i}`, qty: 1 + i })) })) }));
   const bumped = new Map();
   const handler = (req, res, url) => {
@@ -165,7 +165,7 @@ if (only.includes('nested')) {
 if (only.includes('admin')) {
   const app = join(repo, 'examples/admin');
   await sync(join(app, 'openapi.json'), { out: join(app, '.xoong'), hints: join(app, 'xoong.hints.json') });
-  const dist = join(tmp, 'admin'); await build({ root: app, out: dist });
+  const dist = join(tmp, 'admin'); await build({ root: app, out: dist, speculation: false });
   const backend = await startBackend();
   const server = await serve({ root: dist, csp: CSP, handler: async (req, res, url) => { if (!url.pathname.startsWith('/api/')) return false; const r = await fetch(backend.url + url.pathname.slice(4) + url.search, { method: req.method }); res.writeHead(r.status, { 'content-type': r.headers.get('content-type') ?? 'text/plain' }); res.end(Buffer.from(await r.arrayBuffer())); return true; } });
   await repeatSteps('admin: start-up', async () => { const o = await open(server.url); await o.page.goto(server.url + '/'); const s = await startupOf(o.page, o.cdp, o.requests, () => document.querySelector('tbody tr td')?.textContent.trim()); await o.ctx.close(); return { start: s }; });
@@ -174,7 +174,7 @@ if (only.includes('admin')) {
 if (only.includes('docs')) {
   const site = join(repo, 'site');
   await sync(join(site, 'demo/openapi.json'), { out: join(site, '.xoong'), hints: join(site, 'demo/xoong.hints.json') });
-  const dist = join(tmp, 'site'); await build({ root: site, out: dist, include: ['img', 'brand', 'fonts'] });
+  const dist = join(tmp, 'site'); await build({ root: site, out: dist, include: ['img', 'brand', 'fonts'], speculation: false });
   const server = await serve({ root: dist, csp: CSP });
   for (const page of ['index', 'cli', 'recipes', 'reference', 'controls-demo']) {
     await repeatSteps(`docs: ${page}.html start-up`, async () => { const o = await open(server.url); await o.page.goto(`${server.url}/${page}.html`); const s = await startupOf(o.page, o.cdp, o.requests, () => document.readyState === 'complete' && document.querySelector('main')); await o.ctx.close(); return { start: s }; });

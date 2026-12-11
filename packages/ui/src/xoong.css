@@ -10,6 +10,11 @@
  */
 @layer xoong.tokens, xoong.base, xoong.components;
 
+/* Multi-page sites: the browser cross-fades between two same-origin documents (ignored where unsupported; off for reduced motion).
+   Style it with ::view-transition-old(root) / view-transition-name. <xo-router> does the same for a route change. */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
 @layer xoong.tokens {
   :root {
     color-scheme: light dark;
