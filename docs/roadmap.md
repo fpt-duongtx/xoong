@@ -26,6 +26,32 @@ criteria pass.
 | [ADR-0020](decisions/0020-cache-from-the-contract.md) | Page cache tagged by API paths, invalidated by the client cache's rule; `Cache-Control`, `ETag`, stale-while-revalidate | 0.7 SSR |
 | [ADR-0021](decisions/0021-navigation-from-the-platform.md) | Speculation rules in builds, view transitions in `<xo-router>`, live reload in `xoong dev` | 0.7 perf |
 | [ADR-0022](decisions/0022-runtime-primitives-and-widgets.md) | `this.signal`, responsive settings from CSS custom properties, `xo-inview`, one frame loop, `--xo-scrollbar-width`, the widgets recipe | 0.7 perf (per-tag lazy loading) |
+| [ADR-0023](decisions/0023-auth-from-security-schemes.md) | `@xoong/auth`: cookie, bearer and OAuth PKCE sign-in from the security schemes, one shared refresh, `auth` on routes | Real apps |
+| [ADR-0024](decisions/0024-xo-can.md) | `xo-can`: show an action only when the person may call its operation (scopes or a permissions operation) | Real apps |
+| [ADR-0025](decisions/0025-offline.md) | `@xoong/offline`: service worker from the build, cached safe reads, a queue of idempotent writes | Real apps |
+| [ADR-0026](decisions/0026-mock-backend-from-any-document.md) | `xoong mock`: a model inferred from any document, seeded, on the dev backend's SQLite; multi-file `load()` | 0.2 Data basics (a start without a backend) |
+| [ADR-0027](decisions/0027-codemods.md) | Codemods per breaking change, `xoong upgrade`, the changelog rule | 0.8 Upgrades |
+
+## Next (no decision written yet)
+
+Ordered by what a real app needs first. Each gets an ADR when it is picked up.
+
+| Item | What | Where it would live |
+|---|---|---|
+| `xoong dev` re-sync of a converted source | ADR-0018 point 7, left for after the ADR-0021 dev work merges | `@xoong/cli` |
+| Deploy adapters | Wrap the `(Request) => Response` handler for Cloudflare Workers, Vercel, Deno, Bun | Subpaths of `@xoong/server` |
+| `@xoong/observe` | Web Vitals, JavaScript errors and API problems (already `problem+json`) sent to one endpoint, no dependency | New browser package |
+| CSV export from `xo-table` | The current filter and sort, all pages through the list operation | `@xoong/ui` |
+| Resumable uploads | tus protocol, client-side image resizing, progress | `@xoong/data` (multipart exists) |
+| `@xoong/content` | Markdown pages and collections for marketing pages, blogs and docs, prerendered | New package (build time only) |
+| Stream gateway | Already planned in server.md section 4 | `@xoong/server` |
+| `xoong mock --chaos` | Latency and failure injection | `@xoong/cli` |
+| HAR recording in `xoong dev` | The proxy writes the HAR that ADR-0018 converts | `@xoong/cli` |
+| CDN purge on invalidation | ADR-0020 tags sent to a CDN's purge API | `@xoong/server` |
+| Theme presets | More presets in the brand kit for the theme builder | `design/brand-kit` |
+| App studio | A visual start for a whole app; see [research/app-studio.md](research/app-studio.md) | `@xoong/cli` (`xoong studio`) |
+
+Low priority, recipes rather than packages: charts beyond `xo-chart`, maps, text and scroll effects (the widgets recipe of ADR-0022), Excel and PDF export, GraphQL (needs its own ADR first).
 
 ## Backlog (no milestone yet)
 
