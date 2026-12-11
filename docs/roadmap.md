@@ -17,6 +17,16 @@ criteria pass.
 | **0.8 Upgrades** | Codemod framework, deprecation policy in tooling | A breaking change ships with an automated migration |
 | **1.0** | Three production projects, API frozen | Stability promise published |
 
+## Proposed (decisions written, work open)
+
+| Decision | Scope | Milestone it serves |
+|---|---|---|
+| [ADR-0018](decisions/0018-other-api-descriptions.md) | Postman, HAR and annotated Protobuf converted to OpenAPI before sync; `xoong convert`; MCP `convert_api` | 0.2 Data basics (a start without OpenAPI) |
+| [ADR-0019](decisions/0019-request-time-rendering.md) | Request-time rendering in workers, path params, data in `<title>`/`<meta>`, streamed answers | 0.7 SSR |
+| [ADR-0020](decisions/0020-cache-from-the-contract.md) | Page cache tagged by API paths, invalidated by the client cache's rule; `Cache-Control`, `ETag`, stale-while-revalidate | 0.7 SSR |
+| [ADR-0021](decisions/0021-navigation-from-the-platform.md) | Speculation rules in builds, view transitions in `<xo-router>`, live reload in `xoong dev` | 0.7 perf |
+| [ADR-0022](decisions/0022-runtime-primitives-and-widgets.md) | `this.signal`, responsive settings from CSS custom properties, `xo-inview`, one frame loop, `--xo-scrollbar-width`, the widgets recipe | 0.7 perf (per-tag lazy loading) |
+
 ## Backlog (no milestone yet)
 
 * Swagger 2.0: built-in basic conversion is done (`packages/cli/src/swagger2.js`); `swagger2openapi` remains the answer for exotic documents.
