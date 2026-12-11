@@ -503,12 +503,16 @@ warning: /index.html:3: an inline &lt;script&gt; is blocked by script-src 'self'
 
 <h2 id="xoong-render">xoong render</h2>
 <p>Prerenders a page into plain HTML that already shows its data, for crawlers, for people without JavaScript and for the first paint. It runs the real <code>&lt;xo-view&gt;</code> runtime in Node and fetches the data from <code>--api</code>; in the browser the view draws again from the saved template, so nothing is hydrated. It needs <code>@xoong/ssr</code>, which is not part of <code>@xoong/xoong</code>: <code>npm install @xoong/ssr</code>. Without it the command stops and says so.</p>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong render &lt;page.html&gt; <span class="tok-a">--api</span> &lt;url&gt; [--url /users/7] [--operations .xoong/operations.json] [--out file]</code></pre>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong render &lt;page.html&gt; <span class="tok-a">--api</span> &lt;url&gt; [--url /users/7] [--pattern /products/:id] [--routes routes.json] [--from-operation listProducts] [--param id] [--operations .xoong/operations.json] [--out file]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><code>--api</code></td><td><em>required</em></td><td>The base URL of the API the page reads its data from.</td></tr>
 <tr><td><code>--url</code></td><td>none</td><td>Render the route of this URL, for a page with an &lt;xo-router&gt;.</td></tr>
+<tr><td><code>--pattern</code></td><td>none</td><td>The path pattern of the page: p-id=":id" takes its value from the URL.</td></tr>
+<tr><td><code>--routes</code></td><td>none</td><td>Render the page for every URL in this JSON list. --out is then a folder: /products/7 is written to products/7/index.html.</td></tr>
+<tr><td><code>--from-operation</code></td><td>none</td><td>Ask the API for the values (a list operation) instead of writing --routes by hand. Needs --pattern; --param names the field (default id).</td></tr>
+<tr><td><code>--param</code></td><td>none</td><td>With --from-operation: the field of each row that fills the :name of --pattern.</td></tr>
 <tr><td><code>--operations</code></td><td><code>.xoong/operations.json</code></td><td>The operations table that sync wrote.</td></tr>
 <tr><td><code>--out</code></td><td>none</td><td>Write the HTML to this file (its folders are created). Without it the HTML goes to standard output.</td></tr>
 </tbody></table></div>

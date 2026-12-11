@@ -194,9 +194,28 @@ try {
     let operations;
     try { operations = JSON.parse(await readFile(opsFile, 'utf8')); } catch { throw new Error(`xoong: cannot read ${opsFile}. Run \`xoong sync <openapi>\` first, or pass --operations <file>`); }
     const at = a.value('--url');
-    const html = await renderPage(await readFile(a.args[0], 'utf8'), { operations, baseUrl: a.value('--api'), ...(at ? { url: new URL(at, 'http://xoong.local').href } : {}) });
+    const routesFile = a.value('--routes'), fromOp = a.value('--from-operation');
+    if (routesFile || fromOp) { // many URLs of one page: --routes routes.json, or --from-operation listProducts --param id --pattern /products/:id
+      const { routesFromOperation, matchPath } = await import('@xoong/ssr');
+      const pattern = a.value('--pattern');
+      const urls = fromOp
+        ? await routesFromOperation({ operations, operation: fromOp, param: a.value('--param', 'id'), pattern: pattern ?? (() => { throw new Error('xoong: --from-operation needs --pattern, for example --pattern /products/:id'); })(), baseUrl: a.value('--api') })
+        : JSON.parse(await readFile(routesFile, 'utf8'));
+      const dir = a.value('--out');
+      if (!dir) throw new Error('xoong: --routes and --from-operation write one file per URL: pass --out <folder>');
+      const source = await readFile(a.args[0], 'utf8');
+      for (const route of urls) {
+        const path = new URL(String(route), 'http://xoong.local').pathname;
+        const out = `${dir}/${path.replace(/^\/|\/$/g, '')}${path === '/' ? '' : '/'}index.html`.replace('//', '/');
+        const rendered = await renderPage(source, { operations, baseUrl: a.value('--api'), url: new URL(String(route), 'http://xoong.local').href, ...(pattern && matchPath(pattern, path) ? { pattern } : {}) });
+        await mkdir(dirname(out), { recursive: true }); await writeFile(out, rendered);
+      }
+      console.log(`rendered ${urls.length} URL(s) of ${a.args[0]} -> ${dir}`);
+    } else {
+    const html = await renderPage(await readFile(a.args[0], 'utf8'), { operations, baseUrl: a.value('--api'), ...(at ? { url: new URL(at, 'http://xoong.local').href } : {}), ...(a.value('--pattern') ? { pattern: a.value('--pattern') } : {}) });
     const out = a.value('--out');
     if (out) { await mkdir(dirname(out), { recursive: true }); await writeFile(out, html); console.log(`rendered ${a.args[0]} -> ${out}`); } else process.stdout.write(html);
+    }
   } else if (name === 'i18n extract') {
     const { extractFrom, toCatalog } = await import('./i18n-extract.js');
     const out = a.value('--out');

@@ -14,13 +14,13 @@
  * dedicated process, not inside a server that also runs such code. (2) A page whose API calls fail still renders (its
  * `$error` branches show); pass `failOnError: true`, or collect them with `onError`, to treat that as a failure.
  */
-import { Window } from 'happy-dom';
 
 /** @type {Promise<{ configure: any }> | null} */
 let booted = null;
 let queue = Promise.resolve();
 
 async function boot() {
+  const { Window } = await import('happy-dom'); // loaded on the first render, so importing this package costs nothing in a process that only uses createRenderer
   const window = new Window({
     url: 'http://xoong.local/',
     settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true, handleDisabledFileLoadingAsSuccess: true }, // scripts and styles of the page are not run or fetched here
@@ -34,34 +34,99 @@ async function boot() {
   await import('@xoong/data/view'); // registers <xo-view>
   await import('@xoong/ui'); // registers <xo-table>, <xo-form>, ...
   await import('@xoong/ui/router'); // a prerendered page must have its <xo-router> now, not after a lazy load
-  return /** @type {{ configure: any }} */ (await import('@xoong/data'));
+  const view = await import('@xoong/data/view');
+  return /** @type {{ configure: any, setParamSource: (fn: ((name: string) => string | undefined) | null) => void }} */ ({ ...(await import('@xoong/data')), setParamSource: view.setParamSource });
+}
+
+/** Match a URL path against a pattern like `/products/:id` (a trailing `*` takes the rest). The values of the `:name` segments, or null when the path does not match. */
+export function matchPath(pattern, pathname) {
+  const want = pattern.split('/').filter(Boolean), have = pathname.split('/').filter(Boolean);
+  /** @type {Record<string, string>} */ const out = {};
+  for (let i = 0; i < want.length; i++) {
+    if (want[i] === '*') return out;
+    if (i >= have.length) return null;
+    if (want[i].startsWith(':')) { try { out[want[i].slice(1)] = decodeURIComponent(have[i]); } catch { return null; } } else if (want[i] !== have[i]) return null;
+  }
+  return want.length === have.length ? out : null;
+}
+
+/** The operations as [method, regex, id] so a request path can be named by its operationId. */
+function operationMatchers(operations) {
+  return Object.values(operations?.operations ?? {}).map((o) => ({ id: o.id, method: String(o.method).toUpperCase(), regex: new RegExp(`^${String(o.path).split(/\{[^}]+\}/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')}/?$`) }))
+    .sort((a, b) => a.regex.source.split('[^/]+').length - b.regex.source.split('[^/]+').length); // the path with fewer parameters wins
 }
 
 /**
+ * @typedef {{ operations: any, baseUrl?: string, fetch?: typeof fetch, headers?: () => Record<string,string>, timeoutMs?: number, url?: string, pattern?: string, params?: Record<string, string>, onError?: (e: any) => void, failOnError?: boolean, onShell?: (shell: string) => void }} RenderOptions
+ * @typedef {{ html: string, status: number, tags: { method: string, path: string, operationId?: string }[], tail: string | null }} Rendered
+ */
+
+/**
  * @param {string} html                     the page
- * @param {{ operations: any, baseUrl?: string, fetch?: typeof fetch, headers?: () => Record<string,string>, timeoutMs?: number, url?: string, onError?: (e: any) => void, failOnError?: boolean }} options
+ * @param {RenderOptions} options
  *   `operations`: contents of .xoong/operations.json. `baseUrl`: where the API is reachable from the server.
+ *   `pattern`: the path pattern of the page (`/products/:id`): `p-id=":id"` reads its values from the `url` (`params` gives them directly).
  * @returns {Promise<string>}
  */
 export function renderPage(html, options) {
+  return renderDocument(html, options).then((r) => r.html);
+}
+
+/**
+ * Like `renderPage`, with what a server needs besides the HTML: the `status` the page should answer with (the primary view's 404 or 401), the `tags`
+ * (every API read the views made, with its operationId) and, when `onShell` is given, the head of the page as soon as it is known (`tail` is then the rest).
+ * @param {string} html @param {RenderOptions} options @returns {Promise<Rendered>}
+ */
+export function renderDocument(html, options) {
   const run = queue.then(() => render(html, options));
   queue = run.then(() => undefined, () => undefined);
   return run;
 }
 
-async function render(html, { operations, baseUrl = '', fetch: fetchImpl, headers, timeoutMs = 10_000, url = 'http://xoong.local/', onError, failOnError = false }) {
+const escapeAttr = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
+async function render(html, { operations, baseUrl = '', fetch: fetchImpl, headers, timeoutMs = 10_000, url = 'http://xoong.local/', pattern, params, onError, failOnError = false, onShell }) {
   booted ??= boot();
   /** @type {any} */ let data;
   try { data = await booted; } catch (e) { booted = null; throw e; } // a failed boot (happy-dom missing) is not cached
   const failures = [];
+  const tags = [];
   /** @type {any} */ (globalThis).window.happyDOM.setURL(url); // so p-id="?id" sees the request's query string
-  const client = data.configure({ api: operations, baseUrl, fetch: fetchImpl, headers, retry: 0, onError: (e) => { failures.push(e); onError?.(e); } });
+  const routeParams = params ?? (pattern ? matchPath(pattern, new URL(url).pathname) ?? {} : null);
+  data.setParamSource(routeParams ? (name) => routeParams[name] : null); // p-id=":id" without a router; an <xo-router> replaces it when it connects
+  const matchers = operationMatchers(operations);
+  const apiPath = new URL(baseUrl || '/', 'http://xoong.local').pathname.replace(/\/$/, '');
+  const real = fetchImpl ?? ((u, i) => globalThis.fetch(u, i));
+  const recording = (input, init) => { // every read a view makes is a tag of the page (ADR-0020)
+    try {
+      const method = String(init?.method ?? input?.method ?? 'GET').toUpperCase();
+      const u = new URL(typeof input === 'string' ? input : input.url ?? String(input), new URL(baseUrl || 'http://xoong.local/', 'http://xoong.local'));
+      if (method === 'GET') {
+        const path = apiPath && u.pathname.startsWith(apiPath) ? u.pathname.slice(apiPath.length) || '/' : u.pathname;
+        const tag = { method, path, operationId: matchers.find((m) => m.method === method && m.regex.test(path))?.id };
+        if (!tags.some((t) => t.path === tag.path)) tags.push(tag);
+      }
+    } catch { /* an odd URL is not a tag */ }
+    return real(input, init);
+  };
+  const client = data.configure({ api: operations, baseUrl, fetch: recording, headers, retry: 0, onError: (e) => { failures.push(e); onError?.(e); } });
 
   const parsed = new /** @type {any} */ (globalThis).DOMParser().parseFromString(html, 'text/html');
   // Remember each top-level view's original markup before it renders.
   const views = [...parsed.body.querySelectorAll('xo-view')].filter((v) => !v.parentElement?.closest('xo-view'));
   views.forEach((v, i) => v.setAttribute('data-xo-ssr', String(i)));
   const originals = views.map((v) => v.innerHTML);
+  // <title xo-from="view"> and <meta xo-from="view" content="..."> use the data of a view: the text is drawn inside the view (hidden, not in its saved template) and read back.
+  const fromHead = [...parsed.head.querySelectorAll('[xo-from]')].filter((el) => ['TITLE', 'META'].includes(el.tagName));
+  const heads = fromHead.map((el, i) => {
+    const view = views.find((v) => v.getAttribute('id') === el.getAttribute('xo-from'));
+    const source = el.tagName === 'TITLE' ? el.textContent : el.getAttribute('content') ?? '';
+    if (view) { const span = parsed.createElement('span'); span.hidden = true; span.setAttribute('data-xo-meta', String(i)); span.textContent = source; view.append(span); }
+    return { el, view: view?.getAttribute('data-xo-ssr'), source, i };
+  });
+  // The head of the page is known before the data is, unless the head itself needs data or a router sets the title: it can be sent at once.
+  const shell = onShell && !fromHead.length && !parsed.querySelector('xo-router') ? headText(parsed) : null;
+  if (shell) onShell?.(shell);
 
   const body = /** @type {any} */ (globalThis).document.body;
   body.innerHTML = parsed.body.innerHTML;
@@ -72,6 +137,17 @@ async function render(html, { operations, baseUrl = '', fetch: fetchImpl, header
       calm = client.pending === 0 ? calm + 1 : 0;
       if (Date.now() > deadline) throw new Error(`xoong ssr: the page did not finish loading its data within ${timeoutMs} ms`);
     }
+    const primary = body.querySelector('xo-view[data-xo-ssr][xo-primary]') ?? (views.length === 1 ? body.querySelector('xo-view[data-xo-ssr]') : null);
+    const code = primary?.error?.status;
+    const status = code === 404 || code === 401 ? code : 200; // other failures show the view's $error branch and the page still answers 200
+    for (const m of heads) { // resolve the metadata of the head
+      const text = m.view != null ? body.querySelector(`xo-view[data-xo-ssr="${m.view}"]`)?.querySelector(`[data-xo-meta="${m.i}"]`)?.textContent : undefined;
+      const failed = m.view == null || body.querySelector(`xo-view[data-xo-ssr="${m.view}"]`)?.error;
+      const value = (failed || text === undefined ? m.source.replace(/\{[^}]*\}/g, '') : text).replace(/\s+/g, ' ').trim();
+      m.el.setAttribute('data-xo-source', m.source);
+      if (m.el.tagName === 'TITLE') m.el.textContent = value; else m.el.setAttribute('content', value);
+    }
+    body.querySelectorAll('[data-xo-meta]').forEach((n) => n.remove());
     if (failOnError && failures.length) throw Object.assign(new Error(`xoong ssr: ${failures.length} API call(s) failed: ${failures.map((e) => e.operation ?? e.message).join(', ')}`), { errors: failures });
     originals.forEach((markup, i) => {
       const view = body.querySelector(`xo-view[data-xo-ssr="${i}"]`);
@@ -90,10 +166,13 @@ async function render(html, { operations, baseUrl = '', fetch: fetchImpl, header
       if (!meta) { meta = parsed.createElement('meta'); meta.setAttribute('name', 'description'); parsed.head.append(meta); }
       meta.setAttribute('content', description);
     }
-    const root = parsed.documentElement;
-    const attrs = (el) => [...el.attributes].map((a) => ` ${a.name}="${a.value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`).join('');
-    return `<!doctype html>\n<html${attrs(root)}>\n<head>${parsed.head.innerHTML}</head>\n<body${attrs(parsed.body)}>${body.innerHTML}</body>\n</html>\n`;
+    const head = headText(parsed);
+    return { html: head + bodyText(parsed, body.innerHTML), status, tags, tail: shell && head === shell ? bodyText(parsed, body.innerHTML) : null };
   } finally {
     body.innerHTML = ''; // disconnect the views so nothing keeps running
   }
 }
+
+const attrsOf = (el) => [...el.attributes].map((a) => ` ${a.name}="${escapeAttr(a.value)}"`).join('');
+const headText = (parsed) => `<!doctype html>\n<html${attrsOf(parsed.documentElement)}>\n<head>${parsed.head.innerHTML}</head>\n`;
+const bodyText = (parsed, bodyHtml) => `<body${attrsOf(parsed.body)}>${bodyHtml}</body>\n</html>\n`;

@@ -179,3 +179,16 @@ export function serve(handler, { port = 5173, host = '127.0.0.1', allowedHosts =
     });
   });
 }
+
+/**
+ * The `render` option of `createHandler` for Node: a pool of worker threads from @xoong/ssr (needs that package), each with its own DOM.
+ *
+ *   createHandler({ ..., render: await nodeRender({ operations, baseUrl: 'http://backend', pages: ['/account', '/products/:id'], forward: ['cookie'] }) })
+ *
+ * @param {{ operations: any, baseUrl?: string, workers?: number, timeoutMs?: number, pages?: any, forward?: string[], cache?: { maxAge: number, staleWhileRevalidate?: number }, invalidate?: Record<string, string[]>, secret?: string, store?: any }} options
+ */
+export async function nodeRender({ operations, baseUrl, workers, timeoutMs, ...rest }) {
+  let createRenderer;
+  try { ({ createRenderer } = await import('@xoong/ssr')); } catch { throw new Error('xoong server: request-time rendering needs the @xoong/ssr package: npm install @xoong/ssr'); }
+  return { operations, ...rest, renderer: createRenderer({ operations, baseUrl, workers, timeoutMs }) };
+}

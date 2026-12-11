@@ -10,7 +10,8 @@
       "default": "./src/index.js"
     },
     "./view": "./src/view.js",
-    "./format": "./src/format.js"
+    "./format": "./src/format.js",
+    "./invalidate": "./src/invalidate.js"
   },
   "sideEffects": [
     "./src/view.js",

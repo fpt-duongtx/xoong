@@ -1,6 +1,6 @@
 # ADR-0019: Rendering a page at request time, still without hydration
 
-Status: Proposed. Extends [ADR-0005](0005-optional-server.md) (the server is optional) and the prerendering of `@xoong/ssr` ([server.md](../server.md) section 3).
+Status: Accepted, implemented in 0.0.66 (`createRenderer`, `render` in `createHandler`, `xo-from` titles, `--routes`). Differences: the renderer is injected (`render.renderer`; `nodeRender()` builds the worker pool), so the handler stays portable; the head is streamed only for pages marked `stream: true`, because the status of the primary view must be known before any byte is sent; `xoong check` does not check `xo-from` yet; the router does not update `xo-from` metadata on navigation. Extends [ADR-0005](0005-optional-server.md) (the server is optional) and the prerendering of `@xoong/ssr` ([server.md](../server.md) section 3).
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR-0020: Caching rendered pages, with invalidation derived from the OpenAPI document
 
-Status: Proposed. Builds on [ADR-0019](0019-request-time-rendering.md) (request-time rendering) and [ADR-0003](0003-openapi-driven-data.md).
+Status: Accepted, implemented in 0.0.66 (memory store, tags from reads, invalidation on proxied mutations, stale-while-revalidate, `/_xoong/revalidate`). Differences: the store port is `get`, `set`, `delete(key)`, `entries()` (an invalidated entry is kept, marked stale, so it can be served while it renders again); not done: `revalidate: { stream }` and `dist/_xoong/tags.json`. Builds on [ADR-0019](0019-request-time-rendering.md) (request-time rendering) and [ADR-0003](0003-openapi-driven-data.md).
 
 ## Context
 
