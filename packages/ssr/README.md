@@ -15,7 +15,7 @@ npm install @xoong/ssr
 ```bash
 npx xoong render page.html --api https://api.example.org --out page.prerendered.html
 ```
-Public pages only: a page that needs the visitor's session is rendered in the browser.
+`createRenderer({ operations, baseUrl, workers, timeoutMs })` renders at request time in worker threads (each with its own DOM), for `@xoong/server`'s `render` option: pages with the visitor's data, path parameters and `<title xo-from>`. See [docs/server.md](https://github.com/fpt-duongtx/xoong/blob/main/docs/server.md#3-ssr-prerendering-and-request-time-rendering).
 
 ## More
 

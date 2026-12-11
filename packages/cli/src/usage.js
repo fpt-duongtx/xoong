@@ -170,6 +170,10 @@ export const USAGE = [
     options: [
       { flag: '--api', value: '<url>', required: true, doc: 'The base URL of the API the page reads its data from.' },
       { flag: '--url', value: '/users/7', doc: 'Render the route of this URL, for a page with an <xo-router>.' },
+      { flag: '--pattern', value: '/products/:id', doc: 'The path pattern of the page: p-id=":id" takes its value from the URL.' },
+      { flag: '--routes', value: 'routes.json', doc: 'Render the page for every URL in this JSON list. --out is then a folder: /products/7 is written to products/7/index.html.' },
+      { flag: '--from-operation', value: 'listProducts', doc: 'Ask the API for the values (a list operation) instead of writing --routes by hand. Needs --pattern; --param names the field (default id).' },
+      { flag: '--param', value: 'id', doc: 'With --from-operation: the field of each row that fills the :name of --pattern.' },
       { flag: '--operations', value: OPERATIONS, default: OPERATIONS, doc: 'The operations table that sync wrote.' },
       { flag: '--out', value: 'file', doc: 'Write the HTML to this file (its folders are created). Without it the HTML goes to standard output.' },
     ],

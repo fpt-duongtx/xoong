@@ -33,6 +33,17 @@ Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'
 | Prerendering (`xoong render`) | Text and attribute values come out escaped by the DOM serializer; scripts of the page are not run or fetched while rendering. |
 | Dev server and proxy | Serves files under its root only (paths that escape it are refused); proxies only the prefixes in `xoong.config.json`; checks the `Host` header against `allowedHosts`. |
 
+## Rendering with the visitor's credentials
+
+Request-time rendering ([server.md](server.md#3-ssr-prerendering-and-request-time-rendering)) calls the API on behalf of the visitor, so it handles their credentials.
+
+* `forward` is an explicit list of request headers (`['cookie']`). Nothing else is passed to the API, and nothing at all when the list is empty. The API decides what the visitor may see, as it does for the browser.
+* One render uses one worker thread with its own DOM and sends only that request's headers; a visitor's headers never reach another render.
+* A page rendered with forwarded credentials is `Cache-Control: private`, has `Vary` on the forwarded headers, and is **never stored** in the server's page cache, whatever its `cache` policy says. A personalised page in a shared cache shows one person's data to another, which is the most common bug of server-rendered apps; here it needs `forward: []` to cache a page, and such a page is rendered with no credentials.
+* The rendered HTML contains what the API returned to that visitor: serve it over HTTPS and do not put a CDN that ignores `private` in front of it.
+* `POST /_xoong/revalidate` exists only when a `secret` is configured and compares it without stopping at the first difference. Keep it out of the browser's reach (a private network or a reverse-proxy rule) all the same.
+* If the render fails or is too slow, the visitor gets the client-rendered page, which makes the same API calls from the browser with the visitor's own credentials.
+
 ## What is yours
 
 * The server's own checks: authentication, authorisation, CSRF, validation. The client-side schema rules are for the person's convenience,
