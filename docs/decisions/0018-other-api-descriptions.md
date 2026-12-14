@@ -1,6 +1,6 @@
 # ADR-0018: Other API descriptions become OpenAPI before sync
 
-Status: Accepted, built except one point: `xoong sync` and `xoong doctor` convert a Postman collection, a HAR file, a .proto file and a Swagger 2 document, write `.xoong/openapi.json` with `x-xoong-converted-from`, and print XO180 to XO184; `xoong convert` and the MCP tool `convert_api` exist; the hints `paths` and `operationIds` work. Not built yet: point 7, `xoong dev` re-syncing when the `spec` source changes (it needs a change in `dev.js`). Guide: [converting.md](../converting.md). Extends [ADR-0003](0003-openapi-driven-data.md) (OpenAPI is the contract) without changing it.
+Status: Accepted, built: `xoong sync` and `xoong doctor` convert a Postman collection, a HAR file, a .proto file and a Swagger 2 document, write `.xoong/openapi.json` with `x-xoong-converted-from`, and print XO180 to XO184; `xoong convert` and the MCP tool `convert_api` exist; the hints `paths` and `operationIds` work. Point 7 is built too ([ADR-0026](0026-mock-backend-from-any-document.md) shares its code): `xoong dev` follows `"spec"` of `xoong.config.json` (and `"hints"`), converts and syncs it again when it, or a file it is made of, changes, and reloads the pages; a document that does not apply is shown as an overlay and the last good sync stays. Guide: [converting.md](../converting.md). Extends [ADR-0003](0003-openapi-driven-data.md) (OpenAPI is the contract) without changing it.
 
 ## Context
 

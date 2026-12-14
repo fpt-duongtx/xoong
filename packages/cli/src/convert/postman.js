@@ -95,7 +95,7 @@ export const postman = {
     };
     walk(collection.item, undefined);
     if (scripts) problems.push({ level: 'warn', code: 'XO184', where: 'scripts', message: 'pre-request or test scripts in the collection are not converted', fix: 'Nothing is lost for the API shape; move any logic that matters into the app' });
-    const built = buildDocument({ title: collection.info.name ?? 'API', description: typeof collection.info.description === 'string' ? collection.info.description : undefined, operations, hints: options.hints });
+    const built = buildDocument({ title: collection.info.name ?? 'API', description: typeof collection.info.description === 'string' ? collection.info.description : undefined, operations, hints: options.hints, keepExamples: options.keepExamples });
     return { document: built.document, problems: [...problems, ...built.problems] };
   },
 };

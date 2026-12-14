@@ -20,6 +20,10 @@ swagger 2.0  ─┘
 OpenAPI 3 documents are not converted: `xoong sync` reads them as it always did. GraphQL, AsyncAPI, RAML, API Blueprint and reading routes from backend
 source code are not converted (ADR-0018 says why).
 
+## Keep it in step
+
+Name the source in `xoong.config.json` (`"spec": "api.postman.json"`, and `"hints"` for its hints file) and `xoong dev` converts and syncs it when it starts and again when it changes, then reloads the pages. A source that does not convert is shown as an overlay and the last good sync stays. `xoong mock` (see [mock.md](mock.md)) makes a backend with data from any of these sources.
+
 ## Use it
 
 ```bash

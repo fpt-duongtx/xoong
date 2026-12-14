@@ -38,7 +38,6 @@ Ordered by what a real app needs first. Each gets an ADR when it is picked up.
 
 | Item | What | Where it would live |
 |---|---|---|
-| `xoong dev` re-sync of a converted source | ADR-0018 point 7, left for after the ADR-0021 dev work merges | `@xoong/cli` |
 | Deploy adapters | Wrap the `(Request) => Response` handler for Cloudflare Workers, Vercel, Deno, Bun | Subpaths of `@xoong/server` |
 | `@xoong/observe` | Web Vitals, JavaScript errors and API problems (already `problem+json`) sent to one endpoint, no dependency | New browser package |
 | CSV export from `xo-table` | The current filter and sort, all pages through the list operation | `@xoong/ui` |

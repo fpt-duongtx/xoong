@@ -244,6 +244,13 @@ signOutButton.onclick = async () => { await offline.clear(); client.reset(); }; 
 ${html('Offline banner', `
 <xo-offline-status></xo-offline-status>
 <p xo-if="$stale">Showing what you saw last.</p>   <!-- inside an <xo-view>: its data is the last saved answer -->`)}
+<h2>Development</h2>
+<h3>Try the app before the backend exists</h3>
+<p>Give <code>xoong mock</code> the API document (OpenAPI, a folder of files, a Postman collection, a HAR file) and the app has a backend with a database: a create, an edit or a delete changes the data and survives a reload. Tables are inferred from the document, filled from its examples and then generated rows (the same with the same <code>--seed</code>), and the data is a SQLite file you can edit. <code>--export-model</code> keeps the inferred model as your own; <code>xoong check-backend</code> later tells you whether the real backend behaves like the mock. The findings <code>XO293</code> to <code>XO296</code> say what was not a table. The whole story is in <code>docs/mock.md</code>.</p>
+${tabs('Mock', [['Terminal', 'bash', `
+xoong mock openapi.json --rows 20            # http://127.0.0.1:8787, data in .xoong/mock.db
+xoong mock openapi.json --export-model model.json`], ['xoong.config.json', 'json', `
+{ "spec": "openapi.json", "proxy": {} }      // then: xoong dev --mock  (/api goes to the mock)`]])}
 
 <h2>Deployment</h2>
 <h3>Caching</h3>

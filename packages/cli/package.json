@@ -16,7 +16,8 @@
     "./convert": "./src/convert/index.js",
     "./commands": "./src/commands.js",
     "./backend": "./src/backend-handler.js",
-    "./upgrade": "./src/upgrade.js"
+    "./upgrade": "./src/upgrade.js",
+    "./mock": "./src/mock.js"
   },
   "license": "MIT",
   "dependencies": {

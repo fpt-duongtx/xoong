@@ -62,6 +62,7 @@ export const CODE_FAMILIES = [
   { tool: 'doctor', prefix: 'XO15', title: 'References', text: 'A $ref that points nowhere, or outside the document.' },
   { tool: 'doctor', prefix: 'XO16', title: 'Unions', text: 'Members of a union that cannot be told apart, in a response or in a request body.' },
   { tool: 'doctor', prefix: 'XO18', title: 'Converted descriptions', text: 'A Postman collection, HAR file, proto file or Swagger 2 document that was not recognised, that gave shapes from examples, paths that cannot be told apart, made-up operation ids, or something left out of the conversion.' },
+  { tool: 'doctor', prefix: 'XO29', title: 'Files and the mock', text: 'A $ref to another file that cannot be followed, YAML merge keys that would expand too far, a folder with no entry file, and what xoong mock could not make a table of (no id, a composite id, a path that is not a table name), what differs from the document, and the operations it answers from examples.' },
   { tool: 'doctor', prefix: 'XO17', title: 'The hints file', text: 'A key of xoong.hints.json that does nothing, or a hint that names something the document does not have.' },
 ];
 const codesOf = (family) => Object.keys(EXPLANATIONS).filter((k) => k.startsWith(family.prefix) && (!family.only || family.only.test(k))).sort(); // `only`: a family that shares its tens digit with another tool's (XO19)
@@ -105,6 +106,7 @@ const GLANCE = {
   build: ['Writes static files that run under a strict Content-Security-Policy.', 'Every page under the root and what they reference', '<code>dist/</code> and <code>dist/build-report.json</code>'],
   'i18n extract': ['Lists the translatable texts (<code>xo-t</code>) with their source text.', 'HTML and JavaScript files', 'A catalog (JSON): a file, or standard output'],
   'i18n check': ['Compares a translation with the source catalog.', 'Two catalog files', 'Nothing'],
+  mock: ['Runs a development backend with a real SQLite database made from any API document (OpenAPI, a folder of files, a Postman collection, a HAR file, a .proto file, a JSON Schema): tables are inferred, filled from the examples and then generated rows, and what is not a table is answered from the document\'s examples.', 'An API document, a hints file (optional)', 'A SQLite file (<code>.xoong/mock.db</code>) and the inferred model (<code>.xoong/mock.model.json</code>); with <code>--export-model</code>, a model file'],
   dev: ['Serves the app while you work: static files, an API proxy, TypeScript. With <code>--model</code> it also runs the development backend and follows the model file.', 'The project folder, a model file (optional)', 'With <code>--model</code>: <code>generated/openapi.json</code>, <code>.xoong/</code>, the SQLite file'],
 };
 for (const command of USAGE) if (!GLANCE[command.name]) throw new Error(`tooling-pages: the command "${command.name}" has no entry in GLANCE`);
@@ -137,6 +139,8 @@ const CONFIG_KEYS = [
   ['build.minify', 'build', 'false', '<code>true</code> minifies scripts, stylesheets and JSON with the esbuild the project has installed, like <code>--minify</code>; without esbuild the build warns and does not minify.'],
   ['build.bundle', 'build', 'false', '<code>true</code> bundles scripts into CSP-clean ESM with that esbuild, like <code>--bundle</code>. A dynamic <code>import()</code> stays its own chunk. Without esbuild the build warns and copies every module.'],
   ['build.inlineScripts', 'build', 'remove', '<code>error</code> makes the build exit 1 when it removes an inline script, like <code>--inline-scripts error</code>. JSON and JSON-LD scripts stay either way.'],
+  ['spec', 'dev', 'none', 'The API document <code>xoong dev</code> follows: OpenAPI, a folder of files, or a Postman, HAR or proto source. It is synced when <code>dev</code> starts and again when it (or a file it is made of) changes. With <code>--mock</code> the document is also the source of the mock backend.'],
+  ['hints', 'dev', 'none', 'The hints file of <code>spec</code>, used when it is synced and when the mock is inferred.'],
   ['check.exclude', 'check', '[]', 'Globs of files and folders that <code>check</code> skips. They add to its <code>--exclude</code> flags.'],
 ];
 
@@ -150,6 +154,7 @@ const HINT_DOCS = {
   paths: ['{ "/users/me": "literal", "/users/{id}": "/users/{userId}" }', 'For a HAR file that is converted: a path as it was seen, or as it was inferred, is kept as it is (<code>"literal"</code>) or becomes the path template you give.'],
   auth: ['{ "login": "login", "refresh": "refreshToken", "logout": "logout", "me": "getMe", "permissions": "getMyPermissions" }', 'Which operations sign the person in, renew, sign out, read who they are, and list what they may call (<code>@xoong/auth</code>, <code>xo-can</code>). Each value is an operationId.'],
   offline: ['{ "exclude": ["getBalance"] }', 'For <code>xoong build --offline</code>: GET operations that are never answered from a saved copy (balances, stock). All other GETs fall back to the last answer when there is no network.'],
+  mock: ['{ "archiveProduct": { "set": { "status": "archived" } } }', 'For <code>xoong mock</code>: turns an operation that is not a table\'s into a named write of one record, by its operationId. It must be a <code>POST</code> on the item path of a table and one more word (<code>POST /products/{id}/archive</code>); the write is <code>set</code>, <code>copy</code> or <code>delete</code> as in the model, and it changes the database.'],
   operationIds: ['{ "getUsersById": "getUser" }', 'For a converted description: renames an operationId that was made up, by that id or by <code>"METHOD /path"</code>.'],
 };
 for (const key of HINT_KEYS) if (!HINT_DOCS[key]) throw new Error(`tooling-pages: the hint "${key}" has no entry in HINT_DOCS`);
@@ -342,6 +347,20 @@ ${tabbed('Check a screen', [
 <p>The rules come in families. Each code is explained on the ${link('codes.html', 'Error codes')} page, and the MCP tool ${link('mcp.html', c('explain_error'))} gives the same text to an assistant.</p>
 ${table(['Codes', 'What they find'], CODE_FAMILIES.filter((f) => f.tool === 'check').map((f) => [codesOf(f).map(codeLink).join(', '), `<strong>${esc(f.title)}.</strong> ${esc(f.text)}`]))}
 
+<h2>xoong mock</h2>
+<p>Runs a development backend with a real database from any API document: an OpenAPI file, a folder of files, a Postman collection, a HAR file, a .proto file or a JSON Schema. It is ${c('xoong backend')} on a model that xoong infers: a schema with an id behind ${c('/products')} and ${c('/products/{id}')} is a table. The tables are filled from the document's examples, then from the recorded responses of a HAR or Postman source, then with generated rows (the same ones for the same ${c('--seed')}). What is not a table (${c('POST /products/{id}/archive')}, ${c('GET /reports/sales')}) is answered with the document's example. The data is the SQLite file ${c('.xoong/mock.db')}: a create, an edit or a delete is still there after a reload, and you can edit the file or delete it. ${c('--export-model')} keeps the inferred model as ${c('model.json')}, which ${c('xoong model')} and ${c('xoong backend')} then own. The findings ${c('XO293')} to ${c('XO296')} say what was not a table; the guide is ${c('docs/mock.md')}.</p>
+${reference('mock')}
+${term(`
+$ npx xoong mock openapi.json
+warning XO295 GET /reports/sales
+  GET /reports/sales is not a read or a write of a table, so the mock answers a sample made from the response schema and changes nothing
+  fix: Nothing to do: to change the answer, put an example in the response of the document.
+xoong mock (development only: no authentication, any origin, data in .xoong/mock.db)
+  http://127.0.0.1:8787  live events: http://127.0.0.1:8787/_events
+  2 tables, 2 operations answered from examples; model: .xoong/mock.model.json
+  seeded: Category 2 rows (2 from the document); Product 10 rows
+  make it yours: xoong mock openapi.json --export-model model.json`)}
+
 <h2>xoong dev</h2>
 <p>Serves the app while you work. It needs no bundler and no configuration beyond the proxy:</p>
 <ul>
@@ -349,6 +368,7 @@ ${table(['Codes', 'What they find'], CODE_FAMILIES.filter((f) => f.tool === 'che
 <li><strong>An import map.</strong> An HTML page that has none gets one before its first script, listing the installed xoong packages (and those named in ${c('packages')}), so ${c("import '@xoong/data'")} works as it is.</li>
 <li><strong>TypeScript.</strong> A ${c('.ts')} file is served as JavaScript, with its types stripped (erasable syntax only: no ${c('enum')}, ${c('namespace')} or parameter properties; lines and columns stay the same). Import your own files with the ${c('.ts')} extension.</li>
 <li><strong>A data model</strong>, with ${c('--model model.json')} (or ${c('"model"')} in ${c('xoong.config.json')}): it writes ${c('generated/openapi.json')} and runs ${c('sync')}, runs ${link('#xoong-backend', c('xoong backend'))} (port 8787, ${c('--backend-port')}) and proxies ${c('/api')} to it, and watches the model file. After a valid change (for example ${c('xoong model add-field')}) it writes everything again and restarts the backend, and a new column is added to the database by itself; a change that is not valid is printed and the last good model keeps running. One terminal, no proxy flags.</li>
+<li><strong>An API document</strong>, with ${c('"spec"')} in ${c('xoong.config.json')} (an OpenAPI file or folder, or a Postman, HAR or proto source, and ${c('"hints"')}): it is synced when the server starts and again, with a page reload, when it or a file it is made of changes; with ${c('--mock')} the backend of ${link('#xoong-mock', c('xoong mock'))} runs on it behind ${c('/api')} and restarts when it changes.</li>
 <li><strong>A proxy</strong> for every prefix you give. ${c('/api/people')} reaches ${c('http://localhost:8080')} as ${c('/people')}: the prefix is removed, so put it in the target (${c('/api=http://localhost:8080/api')}) to keep it. Whole path segments only (${c('/api')} does not match ${c('/apix')}), the longest prefix first, bodies streamed both ways (server-sent events pass through), and a backend that does not answer gives a 502 with the reason.</li>
 <li><strong>${c('--spa')}</strong> answers a path without a file extension with ${c('index.html')}, for an app with an ${c('<xo-router>')}.</li>
 <li><strong>${c('--base')}</strong> (or ${c('base')} in the config, or the ${c('X-Forwarded-Prefix')} header) prefixes the import map and root-absolute asset URLs, the same prefix as ${c('xoong build --base')}. A request that still carries the prefix is served from the root.</li>
@@ -566,6 +586,7 @@ ${see(link('mcp.html', 'MCP server'), link('editor.html', 'Editor support'), lin
 // ====================================================================================================================================
 /** What the tools do that the schema cannot say. A tool of server.js without an entry throws. */
 const TOOL_NOTES = {
+  mock_status: 'Which tables <code>xoong mock</code> infers from the API document, which operations it answers from the document\'s examples instead, and the findings (<code>XO293</code> to <code>XO296</code>). It starts nothing and writes nothing: use it to know which screens will have live data in <code>xoong dev --mock</code>.',
   convert_api: 'Turns a Postman collection, a HAR file, a .proto file with <code>google.api.http</code> or a Swagger 2 document into the project\'s API. It returns the operations and the findings (<code>XO180</code> to <code>XO184</code>), and writes nothing unless <code>apply</code> is true, which runs <code>xoong sync</code>. Then call <code>list_operations</code>.',
   upgrade_preview: 'Shows what <code>xoong upgrade</code> would change in files you give it (<code>files: [{ path, source }]</code>, and <code>from</code> and <code>to</code> versions): the diff, the new text of each changed file and the notes for what is left by hand. It writes nothing.',
   get_spec: 'Returns llms.txt, the whole public API in one short document. Read it before writing xoong code.',

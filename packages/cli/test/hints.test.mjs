@@ -21,8 +21,8 @@ describe('hints are validated', () => {
   });
 
   it('every documented key is accepted', () => {
-    expect(HINT_KEYS).toEqual(expect.arrayContaining(['idNames', 'schemas', 'unwrap', 'idempotencyKeys', 'fields', 'paths', 'operationIds', 'auth', 'offline'])); // other features add keys: this checks that these exist
-    expect(codes({ idNames: ['gid'], schemas: { Person: { id: 'gid' } }, unwrap: 'data', idempotencyKeys: { createPerson: 'clientId' }, fields: { 'Person.name': { label: 'Full name' } }, paths: { '/users/me': 'literal' }, operationIds: { getUsersById: 'getUser' } })).toEqual([]);
+    expect(HINT_KEYS).toEqual(expect.arrayContaining(['idNames', 'schemas', 'unwrap', 'idempotencyKeys', 'fields', 'paths', 'operationIds', 'auth', 'offline', 'mock'])); // other features add keys: this checks that these exist
+    expect(codes({ idNames: ['gid'], schemas: { Person: { id: 'gid' } }, unwrap: 'data', idempotencyKeys: { createPerson: 'clientId' }, fields: { 'Person.name': { label: 'Full name' } }, paths: { '/users/me': 'literal' }, operationIds: { getUsersById: 'getUser' }, mock: { archive: { set: { a: 1 } } } })).toEqual([]);
     expect(codes(undefined)).toEqual([]);
   });
 

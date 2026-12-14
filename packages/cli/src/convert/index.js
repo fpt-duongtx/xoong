@@ -24,7 +24,7 @@ const parseAny = (/** @type {string} */ text) => { try { return JSON.parse(text)
 
 /**
  * @param {string} text the description
- * @param {{ filename?: string, format?: string, origin?: string, imports?: Record<string, string>, hints?: any, source?: string }} [options]
+ * @param {{ filename?: string, format?: string, origin?: string, imports?: Record<string, string>, hints?: any, source?: string, keepExamples?: boolean }} [options]
  * @returns {{ document: any, problems: any[], format: string }} `format` is "openapi" when the text already was an OpenAPI 3 document (nothing converted)
  */
 export function convertDescription(text, options = {}) {
