@@ -112,7 +112,12 @@ describe('bearer token from the app\'s own login', () => {
     const { c } = make(s);
     await c.mutate('login', {});
     await wait();
+    const told = [];
+    const listen = (e) => told.push(e.detail.reason);
+    globalThis.addEventListener('xo-signed-out', listen);
     await auth.signOut();
+    globalThis.removeEventListener('xo-signed-out', listen);
+    expect(told).toEqual(['sign-out']); // @xoong/offline forgets what it kept for this person
     expect(s.calls.some((x) => x.startsWith('POST /logout'))).toBe(true);
     expect(auth.status.value).toBe('signed-out');
     expect(auth.user.value).toBe(null);

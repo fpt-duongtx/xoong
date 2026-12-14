@@ -17,7 +17,7 @@ criteria pass.
 | **0.8 Upgrades** | Codemod framework, deprecation policy in tooling | A breaking change ships with an automated migration |
 | **1.0** | Three production projects, API frozen | Stability promise published |
 
-## Proposed (decisions written, work open)
+## Recent decisions (implemented; each Status line says what differs)
 
 | Decision | Scope | Milestone it serves |
 |---|---|---|

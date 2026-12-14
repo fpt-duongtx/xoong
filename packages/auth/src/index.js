@@ -113,13 +113,16 @@ export function configureAuth(options) {
       const j = await res.json().catch(() => null);
       return j ? take(j, op) || cookie : cookie;
     } catch { return false; }
-  })().then((ok) => { if (!ok) lose(); return ok; }).finally(() => { refreshing = null; }));
+  })().then((ok) => { if (!ok) lose('expired'); return ok; }).finally(() => { refreshing = null; }));
   const canRefresh = () => !!opOf('refresh') || !!(oauth && token.refresh);
   /** The credential is gone: forget the person and what was loaded for them. */
-  function lose() {
+  /** @param {'sign-out' | 'expired'} reason the person signed out, or the credential could not be renewed */
+  function lose(reason) {
     token = {}; keep();
     status('signed-out');
     try { (options.client ?? getClient()).reset(); } catch { /* no client yet: nothing was loaded */ }
+    // for what keeps data outside the client (@xoong/offline clears its saved answers, and on a sign-out its queue): an event, so neither package needs the other
+    globalThis.dispatchEvent?.(new CustomEvent('xo-signed-out', { detail: { reason } }));
   }
 
   // the client's hooks
@@ -136,14 +139,14 @@ export function configureAuth(options) {
       const j = await res.clone().json().catch(() => null);
       if (j) take(j, op);
       if (op === opOf('login')) { status('signed-in'); load(); auth.afterSignIn(); }
-    } else if (res.ok && op === opOf('logout')) lose();
+    } else if (res.ok && op === opOf('logout')) lose('sign-out');
     return res;
   };
   const onUnauthorized = (err) => {
     options.onUnauthorized?.(err);
     if (refreshing || (err.operation && (err.operation === hint.login || err.operation === hint.me))) return;
     const was = auth.status.peek();
-    lose();
+    lose('expired');
     if (was !== 'signed-out' && globalThis.location?.pathname !== auth.signInPath) auth.signIn(globalThis.location?.pathname + globalThis.location?.search).catch(() => {});
   };
 
@@ -169,7 +172,7 @@ export function configureAuth(options) {
   auth.signOut = async () => {
     const op = opOf('logout');
     if (op) await call(op).catch(() => {});
-    lose();
+    lose('sign-out');
     go(auth.signInPath);
   };
   auth.enter = (returnTo) => {

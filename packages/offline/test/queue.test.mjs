@@ -141,6 +141,24 @@ describe('writes while offline', () => {
     await offline.clear();
     expect(offline.pending.value).toBe(0);
   });
+
+  it('a sign-out from @xoong/auth (the xo-signed-out event) forgets the queue; an expired session keeps it, to be sent later', async () => {
+    const page = new EventTarget(); // the window of a browser: the queue listens on it
+    const had = { add: globalThis.addEventListener, send: globalThis.dispatchEvent };
+    globalThis.addEventListener = page.addEventListener.bind(page);
+    globalThis.dispatchEvent = page.dispatchEvent.bind(page);
+    const net = world();
+    let offline, client;
+    try { ({ offline, client } = setup(net)); } finally { globalThis.addEventListener = had.add; globalThis.dispatchEvent = had.send; }
+    await client.mutate('createOrder', {}, { item: 'a' });
+    const say = (reason) => page.dispatchEvent(new CustomEvent('xo-signed-out', { detail: { reason } }));
+    say('expired');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(offline.pending.value).toBe(1);
+    say('sign-out');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(offline.pending.value).toBe(0);
+  });
 });
 
 describe('a client without the queue', () => {

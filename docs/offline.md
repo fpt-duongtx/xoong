@@ -78,8 +78,11 @@ A service worker is a deployment concern.
 * The scope is the folder of `sw.js`. With `--base /admin`, the file is `/admin/sw.js` and covers `/admin/`.
 * The worker only handles `GET`s of the same origin. A response with `Cache-Control: no-store` is not kept.
 * Reads are matched by the end of the path (`/users/{id}` matches `/api/users/7`), so a `baseUrl` of `/api` needs no setting.
-* The kept answers are not separated by person. **Sign-out clears everything:** call `await offline.clear()` (it deletes the queue and the cached answers)
-  next to `client.reset()` when someone signs out, so the next person on a shared device sees nothing.
+* The kept answers are not separated by person. **Sign-out clears everything.** With `@xoong/auth` this happens by itself: `auth.signOut()` (or the
+  logout operation) deletes the queue and the saved answers, so the next person on a shared device sees nothing. When the session only expires
+  (the credential could not be renewed), the saved answers are deleted but the queued writes are kept, because they could not be sent; they are
+  sent after the next sign-in, with that person's credential. On a shared device, sign out rather than walk away. Without `@xoong/auth`, call
+  `await offline.clear()` next to `client.reset()`.
 
 ## Not included
 

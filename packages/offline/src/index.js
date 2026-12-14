@@ -134,6 +134,12 @@ export function createOffline({ store = openStore(), sw = '/sw.js', scope, retry
     },
   };
 
+  // @xoong/auth says when the person is gone. Their saved answers always go (the next person must not see them). Their queued writes go on a
+  // sign-out; on an expired session they stay, because they could not be sent and would be lost, and are sent after the next sign-in.
+  globalThis.addEventListener?.('xo-signed-out', (/** @type {any} */ e) => {
+    if (e?.detail?.reason === 'sign-out') { void adapter.clear(); return; }
+    if (globalThis.caches) void caches.delete(DATA_CACHE);
+  });
   globalThis.addEventListener?.('online', () => { failing = false; show(); flush(); });
   globalThis.addEventListener?.('offline', show);
   return adapter;
