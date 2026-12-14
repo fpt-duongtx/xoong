@@ -134,6 +134,9 @@ xoong.hints.json: `{ "idNames": ["id","gid"], "schemas": { "SessionResponse": { 
 JSON per message: {type:"patch", entity:"User", id:42, path:"/status", value:"x", version:7} | {type:"upsert", entity, id, value, version} |
 {type:"delete", entity, id, version} | {type:"resync"}. `version` must increase per entity.
 
+## Offline (opt-in)
+`xoong build --offline`, `createClient({ api, offline })` (@xoong/offline): GETs fall back to the last answer (`$stale`); offline writes queue only with an idempotency key. `<xo-offline-status>`.
+
 ## Errors
 Failures become XoongError (problem+json, `{ error: { code, message } }`).
 

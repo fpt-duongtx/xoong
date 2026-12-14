@@ -151,6 +151,14 @@ Add it to your assistant's MCP configuration as a stdio server running \`xoong-m
 \`\`\`bash
 npx xoong-lsp
 \`\`\`` },
+  offline: { intro: 'Working offline: `xoong build --offline` writes a service worker (the app shell and the last answer of every GET), and the client keeps the writes that are safe to send twice. Only depends on `@xoong/core`.', use: `
+\`\`\`js
+import { createClient } from '@xoong/data';
+import { offline } from '@xoong/offline';
+createClient({ api, baseUrl: '/api', offline });   // a write with no network waits in IndexedDB if its operation has an idempotency key
+offline.register();                                // /sw.js, from \`npx xoong build --offline\`
+\`\`\`
+\`offline.status\` and \`offline.pending\` are signals; \`<xo-offline-status>\` shows them. Signing out: \`await offline.clear()\`. See docs/offline.md.` },
   ssr: { intro: 'Prerender xoong pages: runs the real `<xo-view>` runtime in Node (happy-dom), waits for the data and writes HTML. There is no hydration step: the browser re-renders from the saved template.', use: `
 \`\`\`bash
 npx xoong render page.html --api https://api.example.org --out page.prerendered.html

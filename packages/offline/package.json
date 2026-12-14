@@ -1,0 +1,46 @@
+{
+  "name": "@xoong/offline",
+  "version": "0.0.65",
+  "description": "xoong offline: a service worker made by `xoong build --offline` and a queue of the writes that are safe to send twice. Depends only on @xoong/core.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./worker.js": "./src/worker.js"
+  },
+  "sideEffects": [
+    "./src/index.js"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@xoong/core": "0.0.65"
+  },
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "xoong",
+    "offline",
+    "service-worker",
+    "web-framework"
+  ],
+  "author": "Duong Tran Xuan <duongtx1505@icloud.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fpt-duongtx/xoong.git",
+    "directory": "packages/offline"
+  },
+  "bugs": {
+    "url": "https://github.com/fpt-duongtx/xoong/issues"
+  },
+  "homepage": "https://fpt-duongtx.github.io/xoong/",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "xoong": {
+    "stability": "experimental"
+  }
+}

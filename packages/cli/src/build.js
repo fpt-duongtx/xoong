@@ -15,6 +15,7 @@
  *   - `--minify` and `--bundle` are opt-in and use the esbuild the project has installed (xoong does not depend on it). The default leaves every file as written.
  * HTML files that are not pages (partials, fixtures, drafts) are kept out of the start list with `--exclude <glob>` (repeatable) or `"build": { "exclude": [...] }` in
  * xoong.config.json (paths relative to the root; see exclude.js). A file that a page references is still published.
+ * `--offline` (or `"build": { "offline": true }`) writes sw.js, the service worker of @xoong/offline (see offline.js).
  * What cannot be seen (a fetch() of a data file, an image named in JavaScript) is added with `--include <file-or-folder>`.
  */
 import { readFile, writeFile, mkdir, readdir, stat, copyFile, realpath, mkdtemp, rm } from 'node:fs/promises';
@@ -28,6 +29,7 @@ import { findPackages, packagePath, stripTypes } from '@xoong/server/node';
 import { loadConfig } from './dev.js';
 import { excluder } from './exclude.js';
 import { buildImportMap } from '@xoong/server';
+import { offlineWorker } from './offline.js';
 
 const SCRIPT_EXT = new Set(['.js', '.mjs', '.ts', '.mts']);
 const toJs = (p) => p.replace(/\.m?ts$/, (m) => (m === '.mts' ? '.mjs' : '.js'));
@@ -197,7 +199,7 @@ export function addSpeculation(written, basePath, mode, noPrefetch) {
  * @param {{ root?: string, out?: string, base?: string, include?: string[], exclude?: string[], preload?: boolean, minify?: boolean, bundle?: boolean, inlineScripts?: string, budget?: number, packages?: string[], speculation?: boolean | string, noPrefetch?: string[] }} [options]
  * @returns {Promise<{ out: string, files: { path: string, bytes: number, gzip: number }[], warnings: string[], csp: string, minified: boolean, bundled: boolean, failed: boolean, preloads: number | null, firstLoad: { page: string, files: number, bytes: number, gzip: number, over?: boolean }[] }>}
  */
-export async function build({ root = '.', out = 'dist', base = '', include = [], exclude, preload, minify, bundle, inlineScripts, budget, packages: extra, speculation, noPrefetch } = {}) {
+export async function build({ root = '.', out = 'dist', base = '', include = [], exclude, preload, minify, bundle, inlineScripts, budget, packages: extra, speculation, noPrefetch, offline } = {}) {
   const rootDir = await realpath(resolve(root)); // real path: packages are found by theirs, so an app inside a symlinked package must compare equal
   // the output folder may not exist yet: resolve the part that does
   const realOut = async (p) => { try { return await realpath(p); } catch { const up = dirname(p); return up === p ? p : join(await realOut(up), basename(p)); } };
@@ -528,6 +530,13 @@ export async function build({ root = '.', out = 'dist', base = '', include = [],
   const { hash: specHash } = addSpeculation(written, basePath, mode, noPrefetch ?? config.build?.noPrefetch ?? ['/logout', '/api/*']);
   const csp = specHash ? CSP.replace("script-src 'self'", `script-src 'self' ${specHash}`) : CSP;
 
+  let worker = null;
+  if (offline ?? config.build?.offline ?? false) {
+    worker = await offlineWorker(written, basePath, publishOps ? JSON.parse(text(/** @type {any} */ (written.get('/operations.json')))) : null);
+    warnings.push(...worker.warnings);
+    written.set('/sw.js', worker.source);
+  }
+
   const limitKb = budget ?? config.build?.budget;
   if (limitKb !== undefined && !(Number(limitKb) > 0)) throw new Error(`xoong build: budget must be a number of KB above 0, not "${limitKb}"`);
   const loads = firstLoad(written, basePath).map((p) => (limitKb === undefined ? p : { ...p, over: p.gzip > Number(limitKb) * 1024 }));
@@ -543,7 +552,7 @@ export async function build({ root = '.', out = 'dist', base = '', include = [],
   report.sort((a, b) => a.path.localeCompare(b.path));
   await writeFile(join(outDir, 'build-report.json'), JSON.stringify({ csp, minified, bundled, files: report, firstLoad: loads, warnings }, null, 2) + '\n');
   void copyFile;
-  return { out: outDir, files: report, warnings, csp, minified, bundled, failed: (inlineMode === 'error' && removedInline > 0) || loads.some((p) => p.over), preloads, firstLoad: loads };
+  return { out: outDir, offline: worker ? { version: worker.version, files: worker.files } : null, files: report, warnings, csp, minified, bundled, failed: (inlineMode === 'error' && removedInline > 0) || loads.some((p) => p.over), preloads, firstLoad: loads };
 }
 
 /** esbuild as the project has it installed (xoong does not depend on it); null when it is not there. */
