@@ -9,8 +9,8 @@ export { auth };
 const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const random = () => b64(crypto.getRandomValues(new Uint8Array(32)));
 const form = (o) => new URLSearchParams(o).toString();
-/** A path that stays on this site: "/orders", never "//evil.example" or "https://...". */
-const safe = (p) => (typeof p === 'string' && /^\/(?![/\\])/.test(p) ? p : '/');
+/** A path that stays on this site: "/orders", never "//evil.example", "https://..." or "/\t/evil.example" (the URL parser drops tabs and newlines). */
+const safe = (p) => (typeof p === 'string' && /^\/(?![/\\])/.test(p) && !/[\x00-\x1f\x7f\\]/.test(p) ? p : '/');
 const claims = (jwt) => { try { return JSON.parse(atob(String(jwt).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return null; } };
 const words = (v) => (Array.isArray(v) ? v.map(String) : typeof v === 'string' ? v.split(/[\s,]+/).filter(Boolean) : []);
 const IDEMPOTENT = ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE'];
@@ -127,8 +127,9 @@ export function configureAuth(options) {
     const method = String(init.method ?? 'GET').toUpperCase();
     const op = /** @type {any} */ (find(method, url));
     const res = await base(url, init);
-    if (res.status === 401 && op && op !== opOf('login') && op !== opOf('refresh') && canRefresh() && (IDEMPOTENT.includes(method) || op.uuid) && !init.headers?.['x-xoong-retried']) {
-      if (await refresh()) return base(url, { ...init, headers: { ...init.headers, ...headers(), 'x-xoong-retried': '1' } });
+    if (res.status === 401 && op && op !== opOf('login') && op !== opOf('refresh') && canRefresh() && (IDEMPOTENT.includes(method) || op.uuid)) {
+      // the retry goes straight to `base`, not through this wrapper, so it is tried once; no marker header (it would force a CORS preflight)
+      if (await refresh()) return base(url, { ...init, headers: { ...init.headers, ...headers() } });
       return res;
     }
     if (res.ok && op && (op === opOf('login') || op === opOf('refresh'))) {

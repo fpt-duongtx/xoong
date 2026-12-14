@@ -142,6 +142,8 @@ describe('routes: auth.enter', () => {
     await wait();
     expect(auth.enter('/orders?page=2')).toBe('/signin?returnTo=%2Forders%3Fpage%3D2');
     expect(auth.enter('//evil.example')).toBe('/signin?returnTo=%2F'); // only a path of this site
+    expect(auth.enter('/\t/evil.example')).toBe('/signin?returnTo=%2F'); // the URL parser drops the tab, leaving //evil.example
+    expect(auth.enter('/\\evil.example')).toBe('/signin?returnTo=%2F');
     auth.status.value = 'signed-in';
     expect(auth.enter('/orders')).toBeUndefined();
   });

@@ -39,6 +39,7 @@ async function networkFirst(request) {
   const timer = setTimeout(() => abort.abort(), CONFIG.timeout);
   try {
     const response = await fetch(request, { signal: abort.signal });
+    clearTimeout(timer); // the network answered: a long body must not be cut off by the timeout while it is read and saved
     if (response.ok && !/no-store/i.test(response.headers.get('cache-control') ?? '')) {
       const copy = response.clone();
       await (await caches.open(DATA)).put(request, copy);
