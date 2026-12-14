@@ -375,6 +375,10 @@ export const ELEMENTS = {
     types: { label: 'text', max: 'number', half: 'flag', clearable: 'flag' }, defaults: { max: '5' },
     example: `<xo-rating name="score" label="Your rating" value="4" half clearable></xo-rating>`,
   },
+  'xo-offline-status': {
+    guide: 'recipes.html#offline', keywords: 'offline network queue service worker banner',
+    example: `<xo-offline-status></xo-offline-status>`,
+  },
 };
 
 // ---- directives -------------------------------------------------------------------------------------------------------------------
@@ -724,6 +728,17 @@ export const DIRECTIVES = {
     example: `<section xo-inview>...</section>\n<style>[xo-inview] { opacity: 0; transition: opacity .6s } [data-inview] { opacity: 1 }</style>`,
     notes: ['The element gets `data-inview` when it enters the viewport and keeps it; with `xo-inview="toggle"` the attribute follows the element in and out. The animation is CSS.', 'One shared IntersectionObserver per root margin; elements added later are found.'],
   },
+  'xo-can': {
+    category: 'Actions', package: '@xoong/auth', guide: null, keywords: 'permission role scope hide show allowed forbidden 403 authorize',
+    applies: 'Any element.', value: 'An operation (operationId or `METHOD /path`). With none, the operation of the element\'s own `xo-click`.',
+    example: `<xo-view get="getPerson" p-id="1"><button xo-click="updatePerson" xo-can>Edit</button></xo-view>\n<a href="/admin" xo-can="updatePerson" xo-can-else="disable">Admin</a>`,
+    notes: ['Decided by the scopes in the operation\'s `security`, or by the operation the hints name `auth.permissions`. No request for scopes.', 'The element is `hidden` while the person is not known; `xo-can-else="disable"` sets `disabled` and `aria-disabled` instead.', 'Presentation only: the backend still refuses. `xoong check` warns when the operation has no `security` (XO195).'],
+  },
+  'xo-can-else': {
+    category: 'Actions', package: '@xoong/auth', guide: null, keywords: 'permission disable disabled instead of hidden',
+    applies: 'An element with `xo-can`.', value: '`disable`.',
+    example: `<xo-view get="getPerson" p-id="1"><button xo-click="updatePerson" xo-can xo-can-else="disable">Edit</button></xo-view>`,
+  },
   'xo-tooltip': {
     category: 'Controls', package: '@xoong/controls', guide: 'menu.html', keywords: 'hint hover description help title',
     applies: 'Any element.', value: 'The text of the tooltip.',
@@ -756,6 +771,7 @@ export const EVENTS = {
   'xo-invalid': { from: '`<form xo-submit>`', detail: '`{ errors }`: the messages by field path.', summary: 'A form was not sent because it is invalid.', description: 'Nothing was sent; the form already shows why beside each field.', keywords: 'validation errors fields' },
   'xo-notice': { from: '`xo-notice`, `toast.show()`', detail: '`{ message, kind }`; `toast.show()` adds `action` and `timeout`.', summary: 'A message for the toast.', description: 'Fires after an action with `xo-notice` succeeded, and when you call `toast.show()`. `<xo-toast>` listens on the document.', keywords: 'toast message snackbar' },
   'xo-go': { from: '`xo-then`', detail: '`{ path }`: where to go.', summary: 'An action asked to go to another page.', description: 'Cancelable. `<xo-router>` handles it and cancels the default; without a router the page is loaded with `location.assign`.', cancelable: true, keywords: 'redirect navigate then' },
+  'xo-signed-out': { from: '`@xoong/auth` (on `window`)', detail: '`{ reason }`: `sign-out` (the person signed out) or `expired` (the credential could not be renewed).', summary: 'The signed-in person is gone.', description: 'Fires after the client was reset. `@xoong/offline` listens: it deletes the saved answers on both, and the queued writes on a sign-out. Listen to it to clear anything else you keep for the person.', keywords: 'logout sign out session expired auth' },
   'xo-navigate': { from: '`<xo-router>`', detail: '`{ to, from }`: two route locations (`path`, `params`, `query`, `url`, `route`).', summary: 'The router moved to another location.', description: 'Fires after a navigation, also when only the query or the hash changed.', keywords: 'route change page url history' },
   'xo-columns-change': { from: '`<xo-table column-picker>`', detail: '`{ visible, hidden }`: the field names that are shown and those that are hidden.', summary: 'The person showed or hid a column of the table.', description: 'Fires from the Columns picker. With `columns-key` the choice is also remembered in this browser.', keywords: 'columns show hide picker table toggle' },
   'xo-dirty': { from: '`<form xo-submit>`', detail: '`{ dirty }`: true when there are unsaved changes.', summary: 'A form gained or lost unsaved changes.', description: 'The router listens to it to ask before the page is left.', keywords: 'unsaved changes modified' },
@@ -952,6 +968,17 @@ const stop = router.guard((to) => (loggedIn() || to.path === '/login' ? true : '
   { id: 'router-current', name: 'router.current', package: '@xoong/ui', member: ['router', 'current'], sig: 'router.current', kind: 'property', guide: 'arch-routing.html',
     summary: 'The current location.', description: '`{ path, params, query, url, route }`, or null before the first navigation.', keywords: 'location path params query url',
     example: `console.log(router.current?.params.id);` },
+  // @xoong/auth
+  { id: 'configure-auth', name: 'configureAuth', package: '@xoong/auth', from: ['auth', 'configureAuth'], sig: 'configureAuth({ api, clientId?, persist?, signInPath?, callbackPath?, scopes? })', returns: '{ auth, client }', guide: null,
+    summary: 'Sign people in from the security schemes of the document.', description: 'Returns the options to give `configure()`: the credential, one shared refresh for every request that answers 401, and the sign-in redirect. A cookie session needs nothing else; OAuth needs `clientId` and uses the authorization code with PKCE; a bearer token comes from the operation the hints name `auth.login`.', params: [['api', 'object', 'The contents of `.xoong/operations.json`.'], ['clientId', 'string', 'OAuth: the client id of the app (never in the document).'], ['persist', "'memory' | 'session'", 'Where a token is kept. Default memory; never localStorage.'], ['signInPath', 'string', 'The sign-in route. Default `/login`.'], ['callbackPath', 'string', 'OAuth: the path that receives the code. Default `/auth/callback`.']], keywords: 'login oauth pkce token cookie session refresh 401 bearer',
+    example: `
+import { configure } from '@xoong/data';
+import { configureAuth } from '@xoong/auth';
+
+configure(configureAuth({ api, clientId: 'my-app' }).client);` },
+  { id: 'auth', name: 'auth', package: '@xoong/auth', from: ['auth', 'auth'], sig: 'auth', kind: 'property', guide: null,
+    summary: 'Who is signed in.', description: '`auth.status` (`unknown`, `signed-in`, `signed-out`), `auth.user` and `auth.scopes` are signals; `signIn(returnTo)`, `signOut()` and `allows(operation, record?)` are functions.', keywords: 'user status signed in out login logout scopes permissions',
+    example: `await auth.signOut();\nif (auth.status.value === 'signed-in') console.log(auth.user.value);` },
   // @xoong/i18n
   { id: 'configure-i18n', name: 'configureI18n', package: '@xoong/i18n', from: ['i18n', 'configureI18n'], sig: 'configureI18n({ locale?, fallback?, messages?, load? })', returns: 'Promise<void>', guide: 'recipes.html',
     summary: 'Set up languages.', description: 'Resolves when the catalogs of the language are loaded.', params: [['locale', 'string', 'The active language.'], ['fallback', 'string', 'The language to use for a missing message.'], ['messages', 'object', 'Catalogs by language: `{ vi: { key: \'message\' } }`.'], ['load', 'function', '`(code) => catalog`: loads a catalog on demand.']], keywords: 'language translation locale catalog messages',
@@ -1073,6 +1100,12 @@ export const TEMPLATE = [
 <xo-view get="listPeople">
   <p xo-if="$loading">Loading…</p>
   <p xo-if="$refreshing">Updating…</p>
+</xo-view>` },
+  { id: 'stale', name: '$stale', summary: 'The data is the last answer kept offline.', guide: 'recipes.html#offline', keywords: 'offline cache service worker network last answer',
+    description: 'True when the network did not answer and the view shows the last answer the service worker kept (`xoong build --offline`, @xoong/offline). The view asks again as soon as it can.',
+    example: `
+<xo-view get="listPeople">
+  <p xo-if="$stale">Showing what you saw last.</p>
 </xo-view>` },
   { id: 'error', name: '$error', summary: 'The error of the failed load.', guide: 'data-states.html', keywords: 'failure problem message detail code status',
     description: 'A `XoongError` with `status`, `code` and `detail`, or nothing when the load worked.',

@@ -15,7 +15,10 @@
     "./model": "./src/model.js",
     "./convert": "./src/convert/index.js",
     "./commands": "./src/commands.js",
-    "./backend": "./src/backend-handler.js"
+    "./backend": "./src/backend-handler.js",
+    "./upgrade": "./src/upgrade.js",
+    "./mock": "./src/mock.js",
+    "./generate": "./src/generate.js"
   },
   "license": "MIT",
   "dependencies": {
@@ -23,7 +26,8 @@
     "yaml": "^2.8.0",
     "@xoong/server": "0.0.65",
     "@xoong/core": "0.0.65",
-    "@xoong/i18n": "0.0.65"
+    "@xoong/i18n": "0.0.65",
+    "@xoong/offline": "0.0.65"
   },
   "files": [
     "src"

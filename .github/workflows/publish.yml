@@ -57,7 +57,7 @@ jobs:
         run: |
           flag=""
           if [ "$DRY" = "true" ]; then flag="--dry-run"; fi
-          for p in core icons data forms i18n ui controls richtext server cli test ssr mcp lsp xoong; do
+          for p in core icons data auth forms i18n ui controls richtext offline server cli test ssr mcp lsp xoong; do
             echo "::group::$p"
             # a run that stopped half way can be started again: a package already on npm at this version is skipped (npm never accepts the same version twice)
             name=$(node -p "require('./packages/$p/package.json').name")

@@ -179,6 +179,7 @@ class XoView extends XoElement {
         $selectedCount: () => this.selectedRefs().length,
         $selected: () => this.selectedRefs().map((r) => store.denormalize(r)), // the ticked rows, for xo-body="$selected"
         $error: () => q.value?.error.value,
+        $stale: () => !!q.value?.cached.value, // the data is the last answer kept offline, not a fresh one
         // Paging state for lists that take `limit` and `offset` and return `total`.
         $hasPrev: () => Number(this.#params.value.offset) > 0,
         $from: () => Number(this.#params.value.offset ?? 0) + 1,

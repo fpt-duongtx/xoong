@@ -112,13 +112,19 @@ function buildQuery(names = [], params = {}) {
  * @property {(e: XoongError) => void} [onError]  global error handler
  * @property {(e: XoongError) => void} [onUnauthorized]
  * @property {string} [streamUrl]  SSE endpoint for `live` views
+ * @property {OfflineAdapter} [offline]  `@xoong/offline`: a write that cannot reach the server is queued (when the operation has an idempotency key) and sent again later
+ *
+ * @typedef {object} OfflineAdapter
+ * @property {(client: any, XoongError: any) => void} attach  called once, so the queue can send through `client.mutate(..., { replay: true })`
+ * @property {() => boolean} isOffline  true when the browser knows it has no network (the call is queued without trying)
+ * @property {(entry: { operation: Operation, params: any, body: any, optimistic: any[], origin?: Element }, rollback: () => void) => void | Promise<void>} queue  keeps the call; throws a XoongError when it cannot be queued
  */
 
 /** @param {ClientOptions} options */
 export function createClient(options) {
   const {
     api, baseUrl = '', headers, credentials, staleTime = 30_000, gcTime = 300_000, evictEntities = true,
-    retry = 2, retryDelay = 300, invalidate: overrides = {}, onError, onUnauthorized,
+    retry = 2, retryDelay = 300, invalidate: overrides = {}, onError, onUnauthorized, offline,
   } = options;
   const doFetch = options.fetch ?? globalThis.fetch?.bind(globalThis);
   const store = createStore(api.entities ?? {});
@@ -158,7 +164,8 @@ export function createClient(options) {
     return out;
   }
 
-  async function request(o, params, body, abort) {
+  /** `meta.stale` is set when the answer is the last one a service worker kept (the network did not answer). */
+  async function request(o, params, body, abort, meta) {
     const url = baseUrl + fillPath(o.path, params, o.id) + buildQuery(o.query, params);
     const extra = headers ? await headers() : {};
     const init = { method: o.method.toUpperCase(), headers: { accept: 'application/json', ...extra }, signal: abort, credentials };
@@ -174,6 +181,7 @@ export function createClient(options) {
         throw new XoongError({ operation: o.id, cause });
       }
       if (res.ok) {
+        if (meta) meta.stale = res.headers?.get?.('x-xoong-stale') === '1';
         if (res.status === 204) return null;
         const text = await res.text();
         let json;
@@ -211,6 +219,8 @@ export function createClient(options) {
       this.data = computed(() => store.denormalize(this.root.value));
       this.updatedAt = 0;
       this.stale = true;
+      /** The last answer came from the offline cache, not from the server (`$stale` in a view). */
+      this.cached = signal(false);
       this.observers = 0;
       /** @type {Promise<any>|null} */ this.inflight = null;
       this.refetchAfter = false;
@@ -240,14 +250,16 @@ export function createClient(options) {
       const ctl = new AbortController();
       this.abort = ctl;
       /** @type {Promise<any>} */ let self;
-      self = request(this.op, this.params, undefined, ctl.signal)
+      const meta = { stale: false };
+      self = request(this.op, this.params, undefined, ctl.signal, meta)
         .then((json) => {
           if (ctl.signal.aborted) throw ctl.signal.reason; // cancelled (reset(), the view moved on) while a fetch that ignores the signal answered
           batch(() => {
             this.root.value = normalize(store, this.op.response, json);
             this.status.value = 'success';
+            this.cached.value = meta.stale;
             this.updatedAt = Date.now();
-            this.stale = false;
+            this.stale = !!meta.stale; // an answer from the offline cache is shown, but is asked for again as soon as something looks
           });
           return this.data.peek();
         })
@@ -340,22 +352,30 @@ export function createClient(options) {
      * affected queries (path-prefix rule + overrides from `options.invalidate`).
      * `options.optimistic`: [{ $ref: 'User#1', patch: { status: 'disabled' } }] applies a provisional change to loaded entities
      * until the call finishes, and undoes it if the call fails.
+     * With `options.offline` (see ClientOptions) a call that gets no answer is kept for later when the operation has an idempotency key, and
+     * resolves with undefined; its optimistic change stays. `origin` is the element that made the call (an error of the replay is told there);
+     * `replay` is the queue sending a kept call.
      */
-    async mutate(ref, params = {}, body, { optimistic } = {}) {
+    async mutate(ref, params = {}, body, { optimistic, origin, replay } = {}) {
       const o = op(ref);
       if (o.method.toUpperCase() === 'GET') throw new Error(`xoong: "${o.id}" is a GET operation; use query()/load()`);
       let json;
       mutating++;
       // Optimistic updates: show the expected result at once; take it back if the call fails.
       const undo = (optimistic ?? []).map((u) => store.optimistic(u.$ref, u.patch));
+      const sent = withKeys(o, body);
       try {
-        json = await request(o, params, withKeys(o, body));
+        if (offline && !replay && offline.isOffline()) throw new XoongError({ operation: o.id, detail: 'no network' });
+        json = await request(o, params, sent);
       } catch (err) {
+        if (offline && !replay && err instanceof XoongError && !err.status) { // no answer: keep the call for later if the operation can be sent twice
+          try { await offline.queue({ operation: o, params, body: sent, optimistic: optimistic ?? [], origin }, () => undo.reverse().forEach((u) => u())); return undefined; } catch (queueError) { err = queueError; }
+        }
         undo.reverse().forEach((u) => u());
         // A failed request is already a XoongError (a fetch failure is "Network error", a bad status carries the server's answer). Anything
         // else is a mistake in the caller's code (a `headers()` callback that throws, a body that cannot be serialised): pass it on as it is.
         if (!(err instanceof XoongError)) throw err;
-        fail(err);
+        if (!replay) fail(err); // a replayed call reports to the queue, which decides what the person sees
         throw err;
       } finally {
         mutating--;
@@ -454,6 +474,7 @@ export function createClient(options) {
     /** Number of cached queries (diagnostics). */
     get size() { return queries.size; },
   };
+  offline?.attach(client, XoongError);
   return client;
 }
 

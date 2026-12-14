@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { analyze, generateDts, runtimeTable } from './openapi.js';
 import { convertDescription, detectFormat, resolveImports } from './convert/index.js';
 import { htmlData } from './html-data.js';
+import { readLocal } from './load-files.js';
 
 /** The text of a description: a file or an http(s) URL. */
 async function readSource(source) {
@@ -19,28 +20,33 @@ async function readSource(source) {
  * Read a description of an API (OpenAPI, or any format the converters know: ADR-0018) and return it as an OpenAPI document.
  * `problems` holds what the conversion found (XO180 to XO184); `document` is undefined when the format was not recognised (XO180).
  * @param {string} source a file path or an http(s) URL
- * @param {{ format?: string, origin?: string, protoPath?: string[], hints?: any }} [options]
- * @returns {Promise<{ document: any, problems: any[], format: string }>}
+ * @param {{ format?: string, origin?: string, protoPath?: string[], hints?: any, keepExamples?: boolean }} [options]  `keepExamples`: a converted HAR or Postman source keeps its recorded responses as examples (for `xoong mock`)
+ * @returns {Promise<{ document: any, problems: any[], format: string, files?: string[] }>}  `files`: every local file the document was read from
  */
-export async function loadSource(source, { format, origin, protoPath = [], hints } = {}) {
-  const text = await readSource(source);
-  const filename = source.replace(/[?#].*$/, '');
+export async function loadSource(source, { format, origin, protoPath = [], hints, keepExamples } = {}) {
+  const remote = /^https?:\/\//.test(source);
+  // A local OpenAPI document may be a folder, point to other files and use YAML merge keys (ADR-0026): it is read into one document first.
+  const local = remote ? undefined : await readLocal(source);
+  if (local && local.text === undefined) return { document: undefined, problems: local.problems, format: 'unknown', files: local.files };
+  const text = local ? /** @type {string} */ (local.text) : await readSource(source);
+  const filename = (local ? local.filename : source).replace(/[?#].*$/, '');
   const name = format ?? detectFormat(text, filename);
-  const imports = name === 'proto' && !/^https?:\/\//.test(source) ? await resolveImports(text, filename, protoPath) : {};
-  return convertDescription(text, { filename, source, format: name, origin, imports, hints });
+  const imports = name === 'proto' && !remote ? await resolveImports(text, filename, protoPath) : {};
+  const done = convertDescription(text, { filename, source, format: name, origin, imports, hints, keepExamples });
+  return { ...done, problems: [...(local?.problems ?? []), ...done.problems], files: local?.files ?? [] };
 }
 
 /** Read an OpenAPI 3 document from a file path or an http(s) URL; a description in another format is converted first. */
 export async function load(source, options) {
   const { document, problems } = await loadSource(source, options);
   if (!document) {
-    const p = problems.find((x) => x.code === 'XO180');
+    const p = problems.find((x) => x.level === 'error') ?? problems[0];
     throw new Error(`xoong: ${p?.message ?? `could not read ${source}`}. ${p?.fix ?? ''}`.trim());
   }
   return document;
 }
 
-const readHints = async (hints) => (hints ? JSON.parse(await readFile(hints, 'utf8')) : undefined);
+export const readHints = async (hints) => (hints ? JSON.parse(await readFile(hints, 'utf8')) : undefined);
 
 /**
  * What a description would give, without writing anything: the format, the operations (id and call) and the findings. For `convert_api` of the MCP server.

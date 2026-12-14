@@ -1,6 +1,6 @@
 # ADR-0027: Codemods for every breaking change, `xoong upgrade`
 
-Status: Proposed. Implements principle 9 of [design-principles.md](../design-principles.md) ("every breaking change ships with a codemod") and
+Status: Accepted, implemented in 0.0.66 (`xoong upgrade`, three codemods, the changelog rule, `upgrade_preview`). Differences: `--to` stops at a version, and `--operations` names the table the result is checked against; the lockfile names the new version after `npm update`, so the command is run before the update (or with `--from`), see [upgrading.md](../upgrading.md); `breaking: none` lines need no marker; the changelog rule applies to every `breaking:` line, and the eight old ones that were real breaks carry theirs (`codemod: none` for the five before 0.0.50 and the two behaviour changes); `transform` also gets no `operations`, the check runs after it instead (in memory, so a dry run reports too); `upgrade_preview` takes files as text and `from`/`to`; the `fix` of a `check` finding does not name a codemod yet, because `check` has no finding for removed syntax. Implements principle 9 of [design-principles.md](../design-principles.md) ("every breaking change ships with a codemod") and
 milestone 0.8 of the roadmap.
 
 ## Context

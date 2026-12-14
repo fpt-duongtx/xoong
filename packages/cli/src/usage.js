@@ -57,6 +57,20 @@ export const USAGE = [
     ],
   },
   {
+    name: 'mock', args: '<description>', count: 1, summary: 'run a development backend with a real database (SQLite) made from any API document, filled with its examples and generated rows',
+    options: [
+      { flag: '--port', value: '8787', default: '8787', doc: 'The port, on 127.0.0.1 only.' },
+      { flag: '--db', value: '.xoong/mock.db', default: '.xoong/mock.db', doc: 'The SQLite file (created when missing; edit or delete it as you like), or :memory:. The inferred model is written next to it as mock.model.json.' },
+      { flag: '--reset', doc: 'Delete the database first and make it again: the model is inferred again and the tables are filled again.' },
+      { flag: '--rows', value: '10', default: '10', doc: 'How many rows a table has at least: the examples of the document count, generated rows fill up to it. Without the option, a table that has examples keeps only those.' },
+      { flag: '--seed', value: '1', default: '1', doc: 'The seed of the generated values: the same seed gives the same rows.' },
+      { flag: '--hints', value: 'hints.json', doc: 'A hints file. Its "mock" key turns an operation that is not a table\'s into a named write of one record: { "mock": { "disableUser": { "set": { "status": "disabled" } } } }.' },
+      { flag: '--export-model', value: 'model.json', doc: 'Write the inferred model as the project\'s own (see xoong model) and stop; nothing is started. From then on the model is yours.' },
+      { flag: '--force', doc: 'With --export-model: replace the file when it exists.' },
+      ...CONVERT_OPTIONS,
+    ],
+  },
+  {
     name: 'doctor', args: SPEC, count: 1, summary: 'audit the OpenAPI document (or the converted description) for xoong',
     options: [
       { flag: '--hints', value: 'hints.json', doc: 'The same hints file you give to sync, so the audit sees what sync sees.' },
@@ -73,11 +87,31 @@ export const USAGE = [
     ],
   },
   {
+    name: 'generate', args: SPEC, count: 1, summary: 'write list, detail, new and edit screens for each resource of the document, and the router (ADR-0028)',
+    options: [
+      { flag: '--hints', value: 'hints.json', doc: 'The same hints file you give to sync.' },
+      { flag: '--only', value: 'users', repeatable: true, doc: 'Generate only this resource (the last word of its collection path). Give it once per resource.' },
+      { flag: '--dry', doc: 'Print the plan and write nothing.' },
+      { flag: '--force', doc: 'Overwrite screens that exist. Without it an existing file is never changed (index.html only gets the missing routes and links).' },
+      ...CONVERT_OPTIONS,
+    ],
+  },
+  {
     name: 'check', args: '<file|folder>...', count: '+', summary: 'check HTML screens',
     options: [
       { flag: '--operations', value: OPERATIONS, default: OPERATIONS, doc: 'The operations table that sync wrote.' },
       { flag: '--format', value: 'text|json', default: 'text', choices: ['text', 'json'], doc: 'text prints one finding with its fix per line; json prints the list of findings, for tools.' },
       { flag: '--exclude', value: 'glob', repeatable: true, doc: 'Skip the files and folders that match (paths relative to the current folder). It adds to check.exclude of xoong.config.json.' },
+    ],
+  },
+  {
+    name: 'upgrade', args: '', count: 0, summary: 'apply the codemods of the breaking changes between your version and this one (a dry run unless --write)',
+    options: [
+      { flag: '--from', value: '0.0.60', default: 'the version in the lockfile', doc: 'The version you upgrade from. The lockfile already names the new one after `npm update`, so run `npx @xoong/cli@next upgrade` before updating, or pass the old version here.' },
+      { flag: '--to', value: '0.0.66', default: 'the version of this CLI', doc: 'Stop at this version: codemods of later versions are not run.' },
+      { flag: '--write', doc: 'Write the changes. Without it nothing changes and the diff is printed. Refused on a git tree with uncommitted changes unless --force.' },
+      { flag: '--force', doc: 'With --write, run on a git tree with uncommitted changes.' },
+      { flag: '--operations', value: OPERATIONS, default: OPERATIONS, doc: 'The operations table; when it exists the changed files are checked like `xoong check` does.' },
     ],
   },
   {
@@ -214,6 +248,7 @@ export const USAGE = [
       { flag: '--no-preload', doc: 'Do not add <link rel="modulepreload"> to the pages.' },
       { flag: '--minify', doc: 'Minify the scripts and stylesheets (and JSON) with the esbuild your project has installed; the output stays strict-CSP and the imports are rewritten as usual. Without esbuild installed the build warns and writes the files as they are.' },
       { flag: '--bundle', doc: 'Bundle scripts into CSP-clean ESM with the esbuild your project has installed. Static imports go into the entry; a dynamic import() stays its own chunk. Without esbuild the build warns and copies every module. CSS stays separate.' },
+      { flag: '--offline', doc: 'Write sw.js, a service worker that keeps the app shell (every file of the output, versioned by their content) and the last answer of every GET operation, so the app opens and shows what it last saw without a network. Also `"build": { "offline": true }`. See @xoong/offline.' },
       { flag: '--budget', value: 'KB', doc: 'Print the first load of every page (HTML, stylesheets, scripts and their static imports, gzip, no images or data) and exit 1 when one is above this many KB. Also `"build": { "budget": 120 }` in xoong.config.json. build-report.json always lists the sizes.' },
     ],
   },
@@ -239,9 +274,10 @@ export const USAGE = [
       { flag: '--spa', doc: 'Answer every path without a file extension with index.html, for an app with an <xo-router>.' },
       { flag: '--model', value: 'model.json', doc: 'Start from a data model (also "model" in xoong.config.json): write generated/openapi.json and run sync, run the development backend (see xoong backend), proxy /api to it, and write everything again and restart the backend when the model file changes. A change that is not valid is printed and the last good model keeps running.' },
       { flag: '--backend-port', value: '8787', default: '8787', doc: 'With --model: the port of the development backend (also "backendPort" in xoong.config.json).' },
-      { flag: '--db', value: '.xoong/dev.db', default: '.xoong/dev.db', doc: 'With --model: the SQLite file of the development backend, or :memory:.' },
+      { flag: '--db', value: '.xoong/dev.db', default: '.xoong/dev.db', doc: 'With --model: the SQLite file of the development backend, or :memory:. With --mock the default is .xoong/mock.db.' },
       { flag: '--no-reload', doc: 'No live reload. By default pages get a small module that follows /_xoong/reload (server-sent events): a changed .css file is swapped in place, any other change reloads the page, and a model that does not apply is shown as an overlay. `xoong build` never writes it.' },
-      { flag: '--reset', doc: 'With --model: delete the database first and make it again from the model.' },
+      { flag: '--reset', doc: 'With --model or --mock: delete the database first and make it again.' },
+      { flag: '--mock', doc: 'Run xoong mock on the document named by "spec" in xoong.config.json in place of a backend: /api goes to it, and it restarts when the document changes. Without it, "spec" is only followed: the document is synced again when it changes.' },
     ],
   },
 ];

@@ -100,9 +100,10 @@ const readNodeBody = (/** @type {import('node:http').IncomingMessage} */ req) =>
 });
 
 /** The handler of a model as a `node:http` listener, with the development CORS headers and the live stream. */
-function devListener(/** @type {Model} */ model, /** @type {BackendStore} */ store, /** @type {BackendHandlerOptions} */ options = {}) {
+function devListener(/** @type {Model} */ model, /** @type {BackendStore} */ store, /** @type {BackendHandlerOptions & { wrap?: (handle: (request: Request) => Promise<Response | null>) => (request: Request) => Promise<Response | null> }} */ options = {}) {
   /** @type {Set<import('node:http').ServerResponse>} */ const listeners = new Set();
-  const handle = createHandler(model, store, { ...options, onEvent: (event) => { options.onEvent?.(event); for (const res of listeners) res.write(`data: ${JSON.stringify(event)}\n\n`); } });
+  const inner = createHandler(model, store, { ...options, onEvent: (event) => { options.onEvent?.(event); for (const res of listeners) res.write(`data: ${JSON.stringify(event)}\n\n`); } });
+  const handle = options.wrap ? options.wrap(inner) : inner; // `xoong mock` answers the operations that are not a table's before the rules do
   /** @type {http.RequestListener} */
   const handler = async (req, res) => {
     const method = (req.method ?? 'GET').toUpperCase();
@@ -135,7 +136,7 @@ function devListener(/** @type {Model} */ model, /** @type {BackendStore} */ sto
       await reply(err instanceof BackendError ? problem(err.status, problemTitle(err.status), err.detail) : problem(500, problemTitle(500), 'Something went wrong in the development backend; see its console.'));
     }
   };
-  return { handler, close() { for (const res of listeners) res.end(); listeners.clear(); } };
+  return { handler, handle, close() { for (const res of listeners) res.end(); listeners.clear(); } };
 }
 
 let warnedOldSignature = false;
@@ -162,17 +163,22 @@ export function createBackendHandler(model, store, options) {
 /**
  * Starts the development backend of a model over SQLite.
  * @param {Model} model
- * @param {{ port?: number, host?: string, db?: string, reset?: boolean }} [options]
+ * @param {{ port?: number, host?: string, db?: string, reset?: boolean, handler?: BackendHandlerOptions & { wrap?: (handle: (request: Request) => Promise<Response | null>) => (request: Request) => Promise<Response | null> }, beforeListen?: (info: { handle: (request: Request) => Promise<Response | null> }) => Promise<void> }} [options]
+ *   `handler`: options of the backend rules (`basePath`, `hooks`) and `wrap`, a function that takes the handler and returns the one to use.
+ *   `beforeListen`: called with the handler once the database is open and before the port is, to put data in (`xoong mock` seeds there).
  * @returns {Promise<{ url: string, port: number, db: string, close: () => Promise<void> }>}
  */
-export async function startBackend(model, { port = 8787, host = '127.0.0.1', db: file = '.xoong/dev.db', reset = false } = {}) {
+export async function startBackend(model, { port = 8787, host = '127.0.0.1', db: file = '.xoong/dev.db', reset = false, handler: handlerOptions, beforeListen } = {}) {
   if (reset && file !== ':memory:') {
     const { rm } = await import('node:fs/promises');
     await Promise.all([file, `${file}-wal`, `${file}-shm`].map((f) => rm(f, { force: true })));
   }
   const database = await openDatabase(model, file);
   /** @type {ReturnType<typeof devListener>} */ let listener;
-  try { listener = devListener(model, createSqliteStore(model, database)); } catch (e) { database.close(); throw e; }
+  try {
+    listener = devListener(model, createSqliteStore(model, database), handlerOptions);
+    await beforeListen?.({ handle: listener.handle });
+  } catch (e) { database.close(); throw e; }
   const server = http.createServer(listener.handler);
   try {
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, () => resolve(undefined)); });

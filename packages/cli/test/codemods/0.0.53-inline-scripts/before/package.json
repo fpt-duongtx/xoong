@@ -1,0 +1,7 @@
+{
+  "scripts": {
+    "build": "xoong build --out dist --inline-scripts warn",
+    "build:ci": "xoong build --inline-scripts=copy",
+    "strict": "xoong build --inline-scripts error"
+  }
+}

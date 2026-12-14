@@ -46,7 +46,7 @@ describe('cli.html (the command line)', () => {
 
   it('documents every key of xoong.config.json that the code reads, and every key of the hints file', () => {
     const readBy = [read('packages/cli/src/dev.js'), read('packages/cli/src/build.js'), read('packages/cli/src/cli.js')].join('\n');
-    const keys = ['root', 'port', 'proxy', 'spa', 'base', 'allowedHosts', 'packages', 'build.exclude', 'build.preload', 'build.bundle', 'build.inlineScripts', 'check.exclude'];
+    const keys = ['root', 'port', 'proxy', 'spa', 'base', 'allowedHosts', 'packages', 'build.exclude', 'build.preload', 'build.bundle', 'build.inlineScripts', 'check.exclude', 'spec', 'hints'];
     for (const key of keys) {
       expect(text, `config key ${key}`).toContain(key);
       const [head, tail] = key.split('.');
@@ -87,7 +87,7 @@ describe('mcp.html (the MCP server)', () => {
   it('documents every option of xoong-mcp, and what it does not do', () => {
     const cli = read('packages/mcp/src/cli.js');
     for (const flag of ['--operations', '--llms', '--docs']) { expect(cli, `${flag} is not an option of xoong-mcp any more`).toContain(`'${flag}'`); expect(text, flag).toContain(flag); }
-    expect(text).toContain('No scaffold tool');
+    expect(text).toContain('generate_screens'); // the screens an assistant used to write by hand: the plan of xoong generate (ADR-0028)
     expect(text).toContain('No resources and no prompts');
   });
 

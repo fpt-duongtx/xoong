@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync, mkdtempSync, mkdirSync, symlinkSync, cpSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync, mkdtempSync, mkdirSync, symlinkSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer, EXPLANATIONS } from '../src/server.js';
@@ -25,7 +25,7 @@ test('initialize announces tools; notifications get no reply; unknown methods ar
   assert.equal((await server.handle({ jsonrpc: '2.0', id: 2, method: 'nope' })).error.code, -32601);
   assert.equal((await server.handle({ nonsense: true })).error.code, -32600);
   const list = await server.handle({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.deepEqual(list.result.tools.map((t) => t.name), ['get_spec', 'list_operations', 'check', 'explain_error', 'explain_syntax', 'get_model', 'change_model', 'convert_api', 'search_docs']);
+  assert.deepEqual(list.result.tools.map((t) => t.name), ['get_spec', 'list_operations', 'check', 'explain_error', 'explain_syntax', 'get_model', 'change_model', 'convert_api', 'upgrade_preview', 'generate_screens', 'mock_status', 'search_docs']);
 });
 
 test('get_spec and list_operations', async () => {
@@ -48,7 +48,7 @@ test('check returns structured findings with the fix, and "No findings." for a c
 test('explain_error knows every code `xoong check`, `xoong doctor` and `xoong sync` can print, and says so for unknown ones', async () => {
   const codesIn = (file) => [...new Set(readFileSync(new URL(file, import.meta.url), 'utf8').match(/\bXO\d{3}\b/g))];
   const check = codesIn('../../cli/src/check.js');
-  const doctor = [...new Set([...codesIn('../../cli/src/openapi.js'), ...readdirSync(new URL('../../cli/src/convert/', import.meta.url)).flatMap((f) => codesIn(`../../cli/src/convert/${f}`))])];
+  const doctor = [...new Set([...codesIn('../../cli/src/openapi.js'), ...codesIn('../../cli/src/security.js'), ...codesIn('../../cli/src/load-files.js'), ...codesIn('../../cli/src/model-from-openapi.js'), ...readdirSync(new URL('../../cli/src/convert/', import.meta.url)).flatMap((f) => codesIn(`../../cli/src/convert/${f}`))])];
   assert.ok(check.length >= 30 && doctor.length >= 12, `found ${check.length} check codes and ${doctor.length} doctor codes`);
   for (const code of [...check, ...doctor]) assert.ok(EXPLANATIONS[code], `${code} has no explanation in the MCP server`);
   for (const code of Object.keys(EXPLANATIONS)) assert.ok([...check, ...doctor].includes(code), `${code} is explained but nothing prints it`);
@@ -185,6 +185,36 @@ test('get_model and change_model: preview by default, write only with apply, ref
   assert.equal((await run('change_model', { action: 'explode' })).isError, true);
   const none = createServer({ llms: async () => '', operations: async () => ({ operations: {} }) });
   assert.equal((await none.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_model', arguments: {} } })).result.isError, true);
+});
+
+test('generate_screens returns the screens xoong generate would write, checked, and writes nothing', async () => {
+  const source = new URL('../../../examples/admin/openapi.json', import.meta.url).pathname;
+  const s = createServer({ llms: async () => '', operations: async () => ({ operations: {} }) });
+  const callTool = async (args) => (await s.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'generate_screens', arguments: args } })).result;
+  const plan = JSON.parse((await callTool({ path: source })).content[0].text);
+  assert.deepEqual(plan.resources.map((r) => r.slug), ['users']);
+  assert.ok(plan.files.some((f) => f.path === 'screens/users/list.html' && f.content.includes('<xo-table')));
+  assert.deepEqual(plan.findings, []);
+  assert.equal(existsSync(new URL('../../../screens', import.meta.url)), false);
+  assert.equal((await callTool({})).isError, true);
+  assert.match((await callTool({ path: source, only: ['nope'] })).content[0].text, /no resource named nope/);
+});
+
+test('mock_status lists the tables xoong mock infers, the operations it answers from examples and the findings, and writes nothing', async () => {
+  const project = mkdtempSync(join(tmpdir(), 'xoong-mcp-mock-'));
+  const source = new URL('../../cli/test/convert/har/recording.har', import.meta.url).pathname;
+  const s = createServer({ llms: async () => '', operations: async () => ({ operations: {} }) });
+  const callTool = async (args) => (await s.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'mock_status', arguments: args } })).result;
+  const status = JSON.parse((await callTool({ path: source })).content[0].text);
+  assert.deepEqual(status.entities.map((e) => [e.name, e.path, e.examples]), [['User', '/users', 5]]);
+  assert.deepEqual(status.entities[0].writes, ['create', 'delete']);
+  assert.ok(status.staticOperations.some((o) => o.call === 'GET /users/me' && o.answers === 'example'));
+  assert.ok(status.findings.some((f) => f.code === 'XO295'));
+  assert.equal(status.database.exists, false);
+  assert.equal((await callTool({})).isError, true);
+  writeFileSync(join(project, 'notes.txt'), 'hello');
+  assert.match((await callTool({ path: join(project, 'notes.txt') })).content[0].text, /XO180|not recognised/);
+  assert.match((await s.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'explain_error', arguments: { code: 'xo295' } } })).result.content[0].text, /^XO295:/);
 });
 
 test('convert_api previews the operations and the findings, writes nothing until apply is true, and then the operations are listed', async () => {

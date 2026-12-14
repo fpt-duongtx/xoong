@@ -54,7 +54,8 @@ describe('packages are ready for npm', () => {
       expect(names.some((n) => /\.(test|spec)\./.test(n)), 'no tests in the tarball').toBe(false);
       expect(names).toContain('README.md');
       expect(names).toContain('LICENSE');
-      expect(pack.unpackedSize, `${m.name} unpacked size`).toBeLessThan(600 * 1024);
+      // cli 700 KB (from 600): converters, mock, codemods and generate (ADR-0018 to ADR-0028) are all CLI-side, unminified source; no single file is over 50 KB
+      expect(pack.unpackedSize, `${m.name} unpacked size`).toBeLessThan((dir === 'cli' ? 700 : 600) * 1024);
     });
   }
 });

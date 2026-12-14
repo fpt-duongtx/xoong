@@ -232,9 +232,12 @@ npx xoong <span class="tok-a">--help</span></code></pre></section>
 <tbody>
 <tr><td><a href="#xoong-sync"><code>xoong&nbsp;sync</code></a></td><td>Turns an OpenAPI document into the files the runtime and the editor read.</td><td>An OpenAPI 3 document, or a Postman collection, a HAR file, a .proto file or a Swagger 2 document that is converted first (a file or a URL), a hints file</td><td><code>.xoong/operations.json</code>, <code>api.d.ts</code>, <code>xoong.html-data.json</code>, and <code>openapi.json</code> for a converted description</td></tr>
 <tr><td><a href="#xoong-convert"><code>xoong&nbsp;convert</code></a></td><td>Turns a Postman collection, a HAR file, a .proto file with <code>google.api.http</code> or a Swagger 2 document into an OpenAPI 3.1 file to keep.</td><td>The description, nothing else</td><td>An OpenAPI file (<code>openapi.json</code> or YAML)</td></tr>
+<tr><td><a href="#xoong-mock"><code>xoong&nbsp;mock</code></a></td><td>Runs a development backend with a real SQLite database made from any API document (OpenAPI, a folder of files, a Postman collection, a HAR file, a .proto file, a JSON Schema): tables are inferred, filled from the examples and then generated rows, and what is not a table is answered from the document's examples.</td><td>An API document, a hints file (optional)</td><td>A SQLite file (<code>.xoong/mock.db</code>) and the inferred model (<code>.xoong/mock.model.json</code>); with <code>--export-model</code>, a model file</td></tr>
 <tr><td><a href="#xoong-doctor"><code>xoong&nbsp;doctor</code></a></td><td>Audits the document and says what limits xoong, with a fix for each finding.</td><td>The document, a hints file</td><td>Nothing</td></tr>
 <tr><td><a href="#xoong-new"><code>xoong&nbsp;new</code></a></td><td>Creates a project with a first list screen.</td><td>The document</td><td>A project folder</td></tr>
+<tr><td><a href="#xoong-generate"><code>xoong&nbsp;generate</code></a></td><td>Writes list, detail, new and edit screens for each resource of the API document, and the router page that joins them. An existing file is never changed (an existing page only gets the missing routes and links), and every file passes <code>xoong check</code>.</td><td>An API document, a hints file (optional), your <code>index.html</code></td><td>Route files in <code>screens/&lt;resource&gt;/</code>, and <code>index.html</code></td></tr>
 <tr><td><a href="#xoong-check"><code>xoong&nbsp;check</code></a></td><td>Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.</td><td>HTML, JavaScript and TypeScript files, <code>operations.json</code></td><td>Nothing</td></tr>
+<tr><td><a href="#xoong-upgrade"><code>xoong&nbsp;upgrade</code></a></td><td>Runs the codemods of the breaking changes between your version and this one, and shows the diff.</td><td>Your HTML, JavaScript, <code>package.json</code> and <code>xoong.config.json</code>, the lockfile</td><td>The same files, only with <code>--write</code></td></tr>
 <tr><td><a href="#xoong-check-backend"><code>xoong&nbsp;check-backend</code></a></td><td>Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.</td><td>A base URL, <code>operations.json</code></td><td>Nothing (the backend is never written to)</td></tr>
 <tr><td><a href="#xoong-backend"><code>xoong&nbsp;backend</code></a></td><td>Runs a development backend (SQLite) made from the data model: list, create, read, update and delete for every entity, validation, and live events. For development only.</td><td>A model file (JSON)</td><td>A SQLite file (<code>.xoong/dev.db</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model</code></a></td><td>Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).</td><td>A model file (JSON)</td><td><code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code></td></tr>
@@ -334,7 +337,7 @@ warn XO113 #/paths (parameters in: header)
 1 operations, 0 entities, 1 errors, 1 warnings</code></pre>
 
 <h2 id="xoong-new">xoong new</h2>
-<p>Creates a project folder from an OpenAPI document: a page with a table of the first list the API offers (the first GET operation without path parameters whose response is, or contains, a list of objects), a test for it, the configuration and the generated files. It refuses to run in a folder that already has a <code>package.json</code>.</p>
+<p>Creates a project folder from an OpenAPI document: the screens of every resource (it runs <a href="#xoong-generate"><code>xoong generate</code></a>), a test for the first list, the configuration and the generated files. A document without a resource gets a page with a table of the first list it offers. It refuses to run in a folder that already has a <code>package.json</code>.</p>
 <pre class="plain" data-lang="bash" tabindex="0"><code>xoong new &lt;folder&gt; <span class="tok-a">--spec</span> &lt;openapi.json|yaml|url&gt; [--title <span class="tok-s">"My app"</span>] [--link &lt;xoong checkout&gt;]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
@@ -343,7 +346,7 @@ warn XO113 #/paths (parameters in: header)
 <tr><td><code>--title</code></td><td>the title of the OpenAPI document</td><td>The heading of the first screen.</td></tr>
 <tr><td><code>--link</code></td><td>none</td><td>A checkout of the xoong repository: the project then uses its packages by path instead of from npm.</td></tr>
 </tbody></table></div>
-<p>It writes <code>package.json</code> (with the scripts <code>dev</code>, <code>sync</code>, <code>check</code> and <code>test</code>), <code>xoong.config.json</code>, <code>xoong.hints.json</code>, <code>index.html</code>, <code>src/main.ts</code>, <code>src/app.css</code>, <code>vitest.config.mjs</code>, <code>test/index.spec.mjs</code>, <code>README.md</code>, a copy of the document as <code>openapi.json</code>, and <code>.xoong/</code> as <code>sync</code> would.</p>
+<p>It writes <code>package.json</code> (with the scripts <code>dev</code>, <code>sync</code>, <code>check</code> and <code>test</code>), <code>xoong.config.json</code>, <code>xoong.hints.json</code> (with <code>"spa": true</code>), <code>index.html</code>, <code>screens/</code>, <code>src/main.ts</code>, <code>src/app.css</code>, <code>vitest.config.mjs</code>, <code>test/index.spec.mjs</code>, <code>README.md</code>, a copy of the document as <code>openapi.json</code>, and <code>.xoong/</code> as <code>sync</code> would.</p>
 <pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong new people-app <span class="tok-a">--spec</span> openapi.json
 created /home/you/people-app
   first screen: GET /api/people
@@ -351,6 +354,26 @@ created /home/you/people-app
   (the @xoong/* packages come from npm; to use a checkout of the xoong repository instead, run again with --link &lt;path to the xoong repository&gt;)</code></pre>
 <aside class="notice warn"><span class="ic" data-ic="warning" aria-hidden="true"></span><p>The generated <code>package.json</code> asks for the version of the CLI you ran for every <code>@xoong</code> package (they are released together), so <code>npx @xoong/cli@next new</code> gives a project on the same release. See <a href="install.html">Install</a>.</p></aside>
 
+
+<h2 id="xoong-generate">xoong generate</h2>
+<p>Writes the screens of a CRUD app from the API document (<a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/generate.md">docs/generate.md</a>): for each resource, a collection with a list operation, a list, a detail, a new and an edit screen as route files in <code>screens/&lt;resource&gt;/</code>, and the <code>index.html</code> whose <code>&lt;xo-router&gt;</code> joins them. It writes only existing syntax (<code>&lt;xo-table&gt;</code>, <code>&lt;xo-form&gt;</code>, <code>xo-click</code> with <code>xo-confirm</code>, <code>auth="required"</code> and <code>xo-can</code> where the document asks for a credential), and every file passes <code>xoong check</code>. An existing file is never changed without <code>--force</code>; an existing page gets only the routes and nav links that are missing.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong generate &lt;openapi.json|yaml|url&gt; [--hints hints.json] [--only users]... [--dry] [--force] [--format name] [--origin &lt;origin&gt;] [--proto-path &lt;folder&gt;]...</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--hints</code></td><td>none</td><td>The same hints file you give to sync.</td></tr>
+<tr><td><code>--only</code></td><td>none</td><td>Generate only this resource (the last word of its collection path). Give it once per resource. May be given more than once.</td></tr>
+<tr><td><code>--dry</code></td><td>off</td><td>Print the plan and write nothing.</td></tr>
+<tr><td><code>--force</code></td><td>off</td><td>Overwrite screens that exist. Without it an existing file is never changed (index.html only gets the missing routes and links).</td></tr>
+<tr><td><code>--format</code></td><td>none</td><td>The format of the description, when it is not found by its content or its file name: postman, har, proto or swagger2. One of <code>postman</code> or <code>har</code> or <code>proto</code> or <code>swagger2</code>.</td></tr>
+<tr><td><code>--origin</code></td><td>the most common one</td><td>For a HAR file: the origin (https://api.example.com) whose requests are described. Requests to other origins are left out.</td></tr>
+<tr><td><code>--proto-path</code></td><td>none</td><td>For a .proto file: a folder where its imported files are looked for (the folder of the file itself is always searched). May be given more than once.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong generate openapi.json <span class="tok-a">--hints</span> xoong.hints.json
+wrote   screens/users/list.html
+wrote   screens/users/detail.html
+wrote   screens/users/new.html
+wrote   index.html</code></pre>
 <h2 id="xoong-check">xoong check</h2>
 <p>Finds the mistakes that would otherwise show up as a button that does nothing, before you open a browser. It reads HTML files and, in <code>.js</code>, <code>.mjs</code>, <code>.ts</code> and <code>.mts</code> files, the HTML inside <code>html`...`</code> templates and the operation named in a <code>client.load</code>, <code>query</code>, <code>mutate</code> or <code>stream</code> call. It compares what it finds with <code>operations.json</code>. Give it files and folders; folders are walked without <code>node_modules</code>, <code>dist</code>, <code>build</code>, <code>coverage</code> and folders that start with a dot.</p>
 <pre class="plain" data-lang="bash" tabindex="0"><code>xoong check &lt;file|folder&gt;... [--operations .xoong/operations.json] [--format text|json] [--exclude glob]...</code></pre>
@@ -409,7 +432,36 @@ screens/people.html:2:34  error XO270  xo-confirm-kind does nothing without xo-c
 <tr><td><a href="codes.html#xo260">XO260</a>, <a href="codes.html#xo261">XO261</a>, <a href="codes.html#xo262">XO262</a>, <a href="codes.html#xo263">XO263</a></td><td><strong>Routes and layouts.</strong> A route path that is missing, malformed or repeated, a layout that is not declared or has no outlet, a route parameter that the route does not have.</td></tr>
 <tr><td><a href="codes.html#xo270">XO270</a>, <a href="codes.html#xo271">XO271</a>, <a href="codes.html#xo272">XO272</a>, <a href="codes.html#xo273">XO273</a>, <a href="codes.html#xo274">XO274</a>, <a href="codes.html#xo275">XO275</a>, <a href="codes.html#xo276">XO276</a>, <a href="codes.html#xo277">XO277</a>, <a href="codes.html#xo278">XO278</a>, <a href="codes.html#xo279">XO279</a></td><td><strong>Attributes in the wrong place.</strong> An attribute that does nothing where it stands, a value outside its set or malformed, a name that the operation does not have, an attribute outside the element that gives it meaning.</td></tr>
 <tr><td><a href="codes.html#xo280">XO280</a>, <a href="codes.html#xo281">XO281</a>, <a href="codes.html#xo282">XO282</a></td><td><strong>Where the data of a screen reaches.</strong> A form that edits a record but sits in a view that does not load it, so it has neither the record nor the id; xo-use naming a template that does not exist, and xo-define in the wrong place or twice.</td></tr>
+<tr><td><a href="codes.html#xo194">XO194</a>, <a href="codes.html#xo195">XO195</a>, <a href="codes.html#xo196">XO196</a></td><td><strong>Signed-in screens and xo-can.</strong> A screen of a route open to everyone that calls an operation which needs a credential, xo-can on an operation with no security (it always shows), and xo-can with no operation.</td></tr>
 </tbody></table></div>
+
+<h2 id="xoong-mock">xoong mock</h2>
+<p>Runs a development backend with a real database from any API document: an OpenAPI file, a folder of files, a Postman collection, a HAR file, a .proto file or a JSON Schema. It is <code>xoong backend</code> on a model that xoong infers: a schema with an id behind <code>/products</code> and <code>/products/{id}</code> is a table. The tables are filled from the document's examples, then from the recorded responses of a HAR or Postman source, then with generated rows (the same ones for the same <code>--seed</code>). What is not a table (<code>POST /products/{id}/archive</code>, <code>GET /reports/sales</code>) is answered with the document's example. The data is the SQLite file <code>.xoong/mock.db</code>: a create, an edit or a delete is still there after a reload, and you can edit the file or delete it. <code>--export-model</code> keeps the inferred model as <code>model.json</code>, which <code>xoong model</code> and <code>xoong backend</code> then own. The findings <code>XO293</code> to <code>XO296</code> say what was not a table; the guide is <code>docs/mock.md</code>.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong mock &lt;description&gt; [--port 8787] [--db .xoong/mock.db] [--reset] [--rows 10] [--seed 1] [--hints hints.json] [--export-model model.json] [--force] [--format name] [--origin &lt;origin&gt;] [--proto-path &lt;folder&gt;]...</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--port</code></td><td><code>8787</code></td><td>The port, on 127.0.0.1 only.</td></tr>
+<tr><td><code>--db</code></td><td><code>.xoong/mock.db</code></td><td>The SQLite file (created when missing; edit or delete it as you like), or :memory:. The inferred model is written next to it as mock.model.json.</td></tr>
+<tr><td><code>--reset</code></td><td>off</td><td>Delete the database first and make it again: the model is inferred again and the tables are filled again.</td></tr>
+<tr><td><code>--rows</code></td><td><code>10</code></td><td>How many rows a table has at least: the examples of the document count, generated rows fill up to it. Without the option, a table that has examples keeps only those.</td></tr>
+<tr><td><code>--seed</code></td><td><code>1</code></td><td>The seed of the generated values: the same seed gives the same rows.</td></tr>
+<tr><td><code>--hints</code></td><td>none</td><td>A hints file. Its "mock" key turns an operation that is not a table's into a named write of one record: { "mock": { "disableUser": { "set": { "status": "disabled" } } } }.</td></tr>
+<tr><td><code>--export-model</code></td><td>none</td><td>Write the inferred model as the project's own (see xoong model) and stop; nothing is started. From then on the model is yours.</td></tr>
+<tr><td><code>--force</code></td><td>off</td><td>With --export-model: replace the file when it exists.</td></tr>
+<tr><td><code>--format</code></td><td>none</td><td>The format of the description, when it is not found by its content or its file name: postman, har, proto or swagger2. One of <code>postman</code> or <code>har</code> or <code>proto</code> or <code>swagger2</code>.</td></tr>
+<tr><td><code>--origin</code></td><td>the most common one</td><td>For a HAR file: the origin (https://api.example.com) whose requests are described. Requests to other origins are left out.</td></tr>
+<tr><td><code>--proto-path</code></td><td>none</td><td>For a .proto file: a folder where its imported files are looked for (the folder of the file itself is always searched). May be given more than once.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong mock openapi.json
+warning XO295 GET /reports/sales
+  GET /reports/sales is not a read or a write of a table, so the mock answers a sample made from the response schema and changes nothing
+  fix: Nothing to do: to change the answer, put an example in the response of the document.
+xoong mock (development only: no authentication, any origin, data in .xoong/mock.db)
+  http://127.0.0.1:8787  live events: http://127.0.0.1:8787/_events
+  2 tables, 2 operations answered from examples; model: .xoong/mock.model.json
+  seeded: Category 2 rows (2 from the document); Product 10 rows
+  make it yours: xoong mock openapi.json --export-model model.json</code></pre>
 
 <h2 id="xoong-dev">xoong dev</h2>
 <p>Serves the app while you work. It needs no bundler and no configuration beyond the proxy:</p>
@@ -418,12 +470,13 @@ screens/people.html:2:34  error XO270  xo-confirm-kind does nothing without xo-c
 <li><strong>An import map.</strong> An HTML page that has none gets one before its first script, listing the installed xoong packages (and those named in <code>packages</code>), so <code>import '@xoong/data'</code> works as it is.</li>
 <li><strong>TypeScript.</strong> A <code>.ts</code> file is served as JavaScript, with its types stripped (erasable syntax only: no <code>enum</code>, <code>namespace</code> or parameter properties; lines and columns stay the same). Import your own files with the <code>.ts</code> extension.</li>
 <li><strong>A data model</strong>, with <code>--model model.json</code> (or <code>"model"</code> in <code>xoong.config.json</code>): it writes <code>generated/openapi.json</code> and runs <code>sync</code>, runs <a href="#xoong-backend"><code>xoong backend</code></a> (port 8787, <code>--backend-port</code>) and proxies <code>/api</code> to it, and watches the model file. After a valid change (for example <code>xoong model add-field</code>) it writes everything again and restarts the backend, and a new column is added to the database by itself; a change that is not valid is printed and the last good model keeps running. One terminal, no proxy flags.</li>
+<li><strong>An API document</strong>, with <code>"spec"</code> in <code>xoong.config.json</code> (an OpenAPI file or folder, or a Postman, HAR or proto source, and <code>"hints"</code>): it is synced when the server starts and again, with a page reload, when it or a file it is made of changes; with <code>--mock</code> the backend of <a href="#xoong-mock"><code>xoong mock</code></a> runs on it behind <code>/api</code> and restarts when it changes.</li>
 <li><strong>A proxy</strong> for every prefix you give. <code>/api/people</code> reaches <code>http://localhost:8080</code> as <code>/people</code>: the prefix is removed, so put it in the target (<code>/api=http://localhost:8080/api</code>) to keep it. Whole path segments only (<code>/api</code> does not match <code>/apix</code>), the longest prefix first, bodies streamed both ways (server-sent events pass through), and a backend that does not answer gives a 502 with the reason.</li>
 <li><strong><code>--spa</code></strong> answers a path without a file extension with <code>index.html</code>, for an app with an <code>&lt;xo-router&gt;</code>.</li>
 <li><strong><code>--base</code></strong> (or <code>base</code> in the config, or the <code>X-Forwarded-Prefix</code> header) prefixes the import map and root-absolute asset URLs, the same prefix as <code>xoong build --base</code>. A request that still carries the prefix is served from the root.</li>
 <li><strong>Safe on a shared network.</strong> It listens on 127.0.0.1 only, serves nothing outside the root, hides folders that start with a dot (except <code>.xoong</code> and <code>.well-known</code>) and refuses a <code>Host</code> that is not local (<code>allowedHosts</code> adds names; <code>"*"</code> turns the check off).</li>
 </ul>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong dev [--root .] [--base /admin] [--port 5173] [--proxy /api=http://localhost:8080]... [--spa] [--model model.json] [--backend-port 8787] [--db .xoong/dev.db] [--no-reload] [--reset]</code></pre>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong dev [--root .] [--base /admin] [--port 5173] [--proxy /api=http://localhost:8080]... [--spa] [--model model.json] [--backend-port 8787] [--db .xoong/dev.db] [--no-reload] [--reset] [--mock]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
@@ -434,9 +487,10 @@ screens/people.html:2:34  error XO270  xo-confirm-kind does nothing without xo-c
 <tr><td><code>--spa</code></td><td>off</td><td>Answer every path without a file extension with index.html, for an app with an &lt;xo-router&gt;.</td></tr>
 <tr><td><code>--model</code></td><td>none</td><td>Start from a data model (also "model" in xoong.config.json): write generated/openapi.json and run sync, run the development backend (see xoong backend), proxy /api to it, and write everything again and restart the backend when the model file changes. A change that is not valid is printed and the last good model keeps running.</td></tr>
 <tr><td><code>--backend-port</code></td><td><code>8787</code></td><td>With --model: the port of the development backend (also "backendPort" in xoong.config.json).</td></tr>
-<tr><td><code>--db</code></td><td><code>.xoong/dev.db</code></td><td>With --model: the SQLite file of the development backend, or :memory:.</td></tr>
+<tr><td><code>--db</code></td><td><code>.xoong/dev.db</code></td><td>With --model: the SQLite file of the development backend, or :memory:. With --mock the default is .xoong/mock.db.</td></tr>
 <tr><td><code>--no-reload</code></td><td>off</td><td>No live reload. By default pages get a small module that follows /_xoong/reload (server-sent events): a changed .css file is swapped in place, any other change reloads the page, and a model that does not apply is shown as an overlay. <code>xoong build</code> never writes it.</td></tr>
-<tr><td><code>--reset</code></td><td>off</td><td>With --model: delete the database first and make it again from the model.</td></tr>
+<tr><td><code>--reset</code></td><td>off</td><td>With --model or --mock: delete the database first and make it again.</td></tr>
+<tr><td><code>--mock</code></td><td>off</td><td>Run xoong mock on the document named by "spec" in xoong.config.json in place of a backend: /api goes to it, and it restarts when the document changes. Without it, "spec" is only followed: the document is synced again when it changes.</td></tr>
 </tbody></table></div>
 <pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong dev
 xoong dev  http://127.0.0.1:5173   (root: /home/you/people-app)
@@ -455,7 +509,7 @@ xoong dev  http://127.0.0.1:5173   (root: /home/you/people-app)
 <li>an inline <code>&lt;script&gt;</code> is removed (it cannot run under <code>script-src 'self'</code>). <code>--inline-scripts error</code> also exits 1. JSON and JSON-LD stay. When <code>.xoong/operations.json</code> exists it is also written at <code>/operations.json</code>, and an import of the dot path is rewritten to that.</li>
 <li>the default still writes the files you wrote: nothing is minified or bundled unless you ask.</li>
 </ul>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong build [--root .] [--out dist] [--base /admin] [--include path]... [--exclude glob]... [--inline-scripts remove|error] [--no-preload] [--minify] [--bundle] [--budget KB]</code></pre>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong build [--root .] [--out dist] [--base /admin] [--include path]... [--exclude glob]... [--inline-scripts remove|error] [--no-preload] [--minify] [--bundle] [--offline] [--budget KB]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
@@ -468,6 +522,7 @@ xoong dev  http://127.0.0.1:5173   (root: /home/you/people-app)
 <tr><td><code>--no-preload</code></td><td>off</td><td>Do not add &lt;link rel="modulepreload"&gt; to the pages.</td></tr>
 <tr><td><code>--minify</code></td><td>off</td><td>Minify the scripts and stylesheets (and JSON) with the esbuild your project has installed; the output stays strict-CSP and the imports are rewritten as usual. Without esbuild installed the build warns and writes the files as they are.</td></tr>
 <tr><td><code>--bundle</code></td><td>off</td><td>Bundle scripts into CSP-clean ESM with the esbuild your project has installed. Static imports go into the entry; a dynamic import() stays its own chunk. Without esbuild the build warns and copies every module. CSS stays separate.</td></tr>
+<tr><td><code>--offline</code></td><td>off</td><td>Write sw.js, a service worker that keeps the app shell (every file of the output, versioned by their content) and the last answer of every GET operation, so the app opens and shows what it last saw without a network. Also <code>"build": { "offline": true }</code>. See @xoong/offline.</td></tr>
 <tr><td><code>--budget</code></td><td>none</td><td>Print the first load of every page (HTML, stylesheets, scripts and their static imports, gzip, no images or data) and exit 1 when one is above this many KB. Also <code>"build": { "budget": 120 }</code> in xoong.config.json. build-report.json always lists the sizes.</td></tr>
 </tbody></table></div>
 <p>HTML that is not a page (a partial, a fixture, a draft) is kept out with <code>--exclude</code>; a file that a page references is still published. What the build cannot see, such as a <code>fetch()</code> of a data file or an image named in JavaScript, is added with <code>--include</code>.</p>
@@ -698,6 +753,28 @@ xoong add widget marquee
 5 requests (GET only), 0 errors, 0 warnings</code></pre>
 <p>Findings have the codes <code>XB01</code> to <code>XB34</code>, each with its fix. The exit code is 1 when there is an error.</p>
 
+<h2 id="xoong-upgrade">xoong upgrade</h2>
+<p>Every breaking change ships a codemod. <code>xoong upgrade</code> runs the ones between the version you came from (the lockfile, or <code>--from</code>) and this CLI, prints the diff and the notes for what it could not change, and writes only with <code>--write</code>. Run it before updating the packages, so the lockfile still names the old version. The codemods and how to write one are in <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/upgrading.md">the upgrading guide</a>.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong upgrade [--from 0.0.60] [--to 0.0.66] [--write] [--force] [--operations .xoong/operations.json]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--from</code></td><td>the version in the lockfile</td><td>The version you upgrade from. The lockfile already names the new one after <code>npm update</code>, so run <code>npx @xoong/cli@next upgrade</code> before updating, or pass the old version here.</td></tr>
+<tr><td><code>--to</code></td><td>the version of this CLI</td><td>Stop at this version: codemods of later versions are not run.</td></tr>
+<tr><td><code>--write</code></td><td>off</td><td>Write the changes. Without it nothing changes and the diff is printed. Refused on a git tree with uncommitted changes unless --force.</td></tr>
+<tr><td><code>--force</code></td><td>off</td><td>With --write, run on a git tree with uncommitted changes.</td></tr>
+<tr><td><code>--operations</code></td><td><code>.xoong/operations.json</code></td><td>The operations table; when it exists the changed files are checked like <code>xoong check</code> does.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx @xoong/cli@next upgrade
+xoong upgrade 0.0.60 -&gt; 0.0.65 (version from package-lock.json (@xoong/cli))
+--- a/package.json
++++ b/package.json
+-    "build": "xoong build --inline-scripts warn"
++    "build": "xoong build --inline-scripts remove"
+
+1 file would change.
+Nothing was written. Review the diff, then run again with --write.</code></pre>
+
 <h2 id="xoong-i18n">xoong i18n</h2>
 <p>Two sub-commands keep translations honest. The text written in the HTML is the default of a key (<a href="how-it-works.html#language">Language</a>), so a catalog for the source language can be made from the pages themselves.</p>
 <h3>i18n extract</h3>
@@ -743,6 +820,8 @@ catalogs/vi.json: "extra.key" is not used by the source
 <tr><td><code>build.minify</code></td><td>build</td><td><code>false</code></td><td><code>true</code> minifies scripts, stylesheets and JSON with the esbuild the project has installed, like <code>--minify</code>; without esbuild the build warns and does not minify.</td></tr>
 <tr><td><code>build.bundle</code></td><td>build</td><td><code>false</code></td><td><code>true</code> bundles scripts into CSP-clean ESM with that esbuild, like <code>--bundle</code>. A dynamic <code>import()</code> stays its own chunk. Without esbuild the build warns and copies every module.</td></tr>
 <tr><td><code>build.inlineScripts</code></td><td>build</td><td><code>remove</code></td><td><code>error</code> makes the build exit 1 when it removes an inline script, like <code>--inline-scripts error</code>. JSON and JSON-LD scripts stay either way.</td></tr>
+<tr><td><code>spec</code></td><td>dev</td><td>none</td><td>The API document <code>xoong dev</code> follows: OpenAPI, a folder of files, or a Postman, HAR or proto source. It is synced when <code>dev</code> starts and again when it (or a file it is made of) changes. With <code>--mock</code> the document is also the source of the mock backend.</td></tr>
+<tr><td><code>hints</code></td><td>dev</td><td>none</td><td>The hints file of <code>spec</code>, used when it is synced and when the mock is inferred.</td></tr>
 <tr><td><code>check.exclude</code></td><td>check</td><td><code>[]</code></td><td>Globs of files and folders that <code>check</code> skips. They add to its <code>--exclude</code> flags.</td></tr>
 </tbody></table></div>
 <xo-tabs label="Example" class="example">
@@ -769,6 +848,9 @@ catalogs/vi.json: "extra.key" is not used by the source
 <tr><td><code>fields</code></td><td><code>{ "Person.email": { "label": "E-mail", "order": 2 } }</code></td><td>How a generated form draws a field, keyed by <code>Schema.property</code>: <code>label</code>, <code>hint</code>, <code>placeholder</code>, <code>order</code>, <code>group</code>, <code>hidden</code>, <code>readOnly</code> and <code>widget</code>. See <a href="forms.html">Forms</a>.</td></tr>
 <tr><td><code>paths</code></td><td><code>{ "/users/me": "literal", "/users/{id}": "/users/{userId}" }</code></td><td>For a HAR file that is converted: a path as it was seen, or as it was inferred, is kept as it is (<code>"literal"</code>) or becomes the path template you give.</td></tr>
 <tr><td><code>operationIds</code></td><td><code>{ "getUsersById": "getUser" }</code></td><td>For a converted description: renames an operationId that was made up, by that id or by <code>"METHOD /path"</code>.</td></tr>
+<tr><td><code>auth</code></td><td><code>{ "login": "login", "refresh": "refreshToken", "logout": "logout", "me": "getMe", "permissions": "getMyPermissions" }</code></td><td>Which operations sign the person in, renew, sign out, read who they are, and list what they may call (<code>@xoong/auth</code>, <code>xo-can</code>). Each value is an operationId.</td></tr>
+<tr><td><code>offline</code></td><td><code>{ "exclude": ["getBalance"] }</code></td><td>For <code>xoong build --offline</code>: GET operations that are never answered from a saved copy (balances, stock). All other GETs fall back to the last answer when there is no network.</td></tr>
+<tr><td><code>mock</code></td><td><code>{ "archiveProduct": { "set": { "status": "archived" } } }</code></td><td>For <code>xoong mock</code>: turns an operation that is not a table's into a named write of one record, by its operationId. It must be a <code>POST</code> on the item path of a table and one more word (<code>POST /products/{id}/archive</code>); the write is <code>set</code>, <code>copy</code> or <code>delete</code> as in the model, and it changes the database.</td></tr>
 </tbody></table></div>
 
 <h2 id="in-ci">In CI</h2>
@@ -814,7 +896,7 @@ jobs:
     </main>
     <aside class="rail" aria-label="On this page">
       <h2>On this page</h2>
-      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-convert">xoong convert</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-model">xoong model</a></li><li><a href="#xoong-backend">xoong backend</a></li><li><a href="#xoong-add">xoong add drizzle</a></li><li><a href="#xoong-check-backend">xoong check-backend</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
+      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-convert">xoong convert</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-generate">xoong generate</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-mock">xoong mock</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-model">xoong model</a></li><li><a href="#xoong-backend">xoong backend</a></li><li><a href="#xoong-add">xoong add drizzle</a></li><li><a href="#xoong-check-backend">xoong check-backend</a></li><li><a href="#xoong-upgrade">xoong upgrade</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
     </aside>
   </div>
   <footer class="foot">

@@ -25,7 +25,7 @@ const resourceOf = (/** @type {string} */ path) => pascal(singular([...path.spli
  * @param {{ title: string, description?: string, operations: any[], hints?: any }} input
  * @returns {{ document: any, problems: any[] }}
  */
-export function buildDocument({ title, description, operations, hints }) {
+export function buildDocument({ title, description, operations, hints, keepExamples = false }) {
   /** @type {any[]} */
   const problems = [];
   /** @type {Map<string, any>} */
@@ -111,6 +111,8 @@ export function buildDocument({ title, description, operations, hints }) {
       if (r.examples.length) {
         const schema = schemaFromExamples(r.examples);
         res.content = { 'application/json': { schema: /^2/.test(status) ? liftResponse(schema, op, id) : schema } };
+        // The recorded bodies are only kept on request (`xoong mock` seeds its data from them); a converted document never holds them otherwise.
+        if (keepExamples && /^2/.test(status)) res.content['application/json'].examples = Object.fromEntries(r.examples.map((e, i) => [`recorded${i + 1}`, { value: e }]));
         if (/^2/.test(status) && r.examples.reduce((n, e) => n + (Array.isArray(e) ? e.length : 1), 0) === 1 && (isObject(schema) || schema?.type === 'array')) problems.push({ level: 'warn', code: 'XO181', where: key, message: `the ${status} response of ${key} was inferred from one example, so every field is required`, fix: `Save a second example response to the request in the source, or loosen the fields in the converted document (xoong convert, then edit)` });
       }
       if (/^2/.test(status)) { success = true; if (!r.examples.length && status !== '204') problems.push({ level: 'warn', code: 'XO181', where: key, message: `no example JSON response is saved for the ${status} response of ${key}, so its shape is unknown`, fix: 'Save an example response for this request in the source, then convert again' }); }

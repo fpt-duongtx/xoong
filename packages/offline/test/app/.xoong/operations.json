@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "operations": {
+    "listItems": { "id": "listItems", "method": "GET", "path": "/items", "response": { "type": "array" } },
+    "createItem": { "id": "createItem", "method": "POST", "path": "/items", "body": true, "uuid": ["client_id"] },
+    "getBalance": { "id": "getBalance", "method": "GET", "path": "/balance", "offline": false },
+    "deleteItem": { "id": "deleteItem", "method": "DELETE", "path": "/items/{id}" }
+  },
+  "entities": {}
+}

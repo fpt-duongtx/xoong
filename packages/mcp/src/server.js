@@ -12,6 +12,9 @@
  *   get_model         the data model file of the project (only when the server is given one)
  *   change_model      add, rename, change or remove entities and fields of the model, the same operations as `xoong model add-field` and the others (preview unless apply is true)
  *   convert_api       turn a Postman collection, a HAR file, a .proto file with google.api.http or a Swagger 2 document into the project's API (preview unless apply is true)
+ *   upgrade_preview   the diff and notes the codemods of the breaking changes make on given files (nothing is written)
+ *   generate_screens  the list, detail, new and edit screens `xoong generate` would write for each resource of the API document (nothing is written)
+ *   mock_status       which tables `xoong mock` infers from the API document, which operations it answers from examples, and the findings (reads only)
  *   search_docs       find a term in the docs (the ones that ship with this package, and the project's own folder when one is given)
  */
 import { readFileSync } from 'node:fs';
@@ -21,6 +24,9 @@ import { checkHtml, checkScript, describeResponse } from '@xoong/cli/check';
 import { SYNTAX, explainSyntax } from '@xoong/cli/html-data';
 import { previewConversion, sync } from '@xoong/cli/commands';
 import { FORMAT_NAMES } from '@xoong/cli/convert';
+import { upgrade } from '@xoong/cli/upgrade';
+import { generate } from '@xoong/cli/generate';
+import { inferMock, describeMock, readHintsFile } from '@xoong/cli/mock';
 import { MODEL_ACTIONS, ModelError, parseModel, formatModel, applyModelEdit } from '@xoong/cli/model';
 
 export const PROTOCOL_VERSION = '2024-11-05';
@@ -71,8 +77,23 @@ export const EXPLANATIONS = {
   XO181: 'A response or request shape was inferred from the examples of a Postman collection or a HAR file, or there is no example at all. Every field seen in all examples is required, the others are optional. Save more example responses for the request in the source, or run `xoong convert` once and edit the shapes in the OpenAPI document.',
   XO182: 'A path such as /users/me was seen next to /users/{id}, and xoong cannot tell whether "me" is a value of the parameter. It is kept as its own path. In the hints file, "paths": { "/users/me": "literal" } confirms it and "paths": { "/users/me": "/users/{id}" } makes it one operation.',
   XO183: 'The source has no operationId, so xoong made one (from the request name in Postman, from the method and the path in a HAR file). Rename it with "operationIds": { "getUsersById": "getUser" } in the hints file, or run `xoong convert` and edit the document.',
+  XO190: 'An operation names a security scheme (in its security, or in the document\'s) that components.securitySchemes does not define. Define the scheme, or fix the name (the closest defined one is suggested).',
+  XO191: 'Some operations need a credential, and nothing tells the client how to get one: there is no cookie session (apiKey in a cookie), no OAuth authorization code flow, and no "auth.login" hint. Use one of them, or send the credential yourself with headers().',
+  XO192: 'An OAuth scheme has no authorization code flow, or also offers implicit or password flows. xoong signs in with the authorization code and PKCE only; add that flow, or use a cookie session.',
+  XO193: 'The "auth" hint has a key that is not login, refresh, logout, me or permissions, or names an operationId the document does not have.',
+  XO194: 'A screen of a route that is open to everyone calls an operation that needs a signed-in person (it has security). Put auth="required" on the route, or on <xo-router> for all of them; auth="none" marks a route that is meant to be open (the sign-in page).',
+  XO195: 'xo-can names an operation that has no security in the document, so it would always show the element. Add security (the scopes it needs) to the operation, or name an operation with the "auth.permissions" hint. xo-can is presentation: the backend still refuses.',
+  XO196: 'xo-can needs an operation: write xo-can="operationId", or put xo-can on an element that has xo-click, xo-submit or op. xo-can-else only works beside xo-can.',
   XO184: 'Something of the source was left out of the converted document: scripts and auth helpers of Postman, requests of a HAR file to other origins or that are not JSON, RPCs of a proto file that are streaming or have no google.api.http annotation, or types that could not be found (pass --proto-path). The message says which, and what to do instead.',
   // `xoong doctor` and `xoong sync` (the API document and the hints file)
+  // reading a document from files, and `xoong mock` (ADR-0026)
+  XO290: 'A $ref to another file of the document could not be followed: the file is missing, it is outside the folder of the entry file, the part after "#" does not exist, or it is a cycle that is not between schemas. Fix the path or add the file; xoong reads no files outside the folder of the entry file and never fetches a remote $ref.',
+  XO291: 'The merge keys (<<) of a YAML document would create more than 250000 values, so it is refused (a crafted document can make a YAML reader build billions). Write the shared part once as a schema and use $ref instead of merging it.',
+  XO292: 'A folder was given instead of a file, and it has no OpenAPI file, or several that could be the one. Give the file itself.',
+  XO293: 'A path of the document is not a table of the mock: no id on its schema (add "id", x-xoong-id, or hints.idNames), a composite id, a path that is not one lower-case word, a prefix that differs from the others, or a model the backend rejects. It is answered like any other operation (XO295).',
+  XO294: 'The mock differs from the document in a way that may matter: a list and a record that return different schemas, an id that is text where the mock uses numbers, or a key the client has to send. The message says which.',
+  XO295: 'An operation that is not a read or a write of a table: the mock answers its example (or a sample made from the response schema) and changes nothing. To make a POST on /things/{id}/word change a record, add "mock": { "operationId": { "set": { "field": "value" } } } to the hints file.',
+  XO296: 'A field or reference the model cannot hold: a field name that is not camelCase letters and digits (first_name), or an x-xoong-ref that names no table or whose type does not fit. The field is left out of the mock.',
   XO100: 'The OpenAPI document has no "paths". Add a paths object (or declare webhooks/components only if that is intended).',
   XO101: 'x-xoong-id names a property that the schema does not have. Name existing properties or remove it.',
   XO102: 'Two schemas that are one entity (a hint or x-xoong-entity maps them together) use different id properties. Use the same id property for every schema of one entity.',
@@ -122,6 +143,20 @@ export const TOOLS = [
     protoPath: { type: 'array', items: { type: 'string' }, description: 'For a .proto file: folders where its imports are looked for.' },
     hints: { type: 'string', description: 'The path of a hints file (xoong.hints.json); it can name paths and operationIds for a converted document.' },
     apply: { type: 'boolean', description: 'true runs the sync and writes .xoong (operations.json, api.d.ts and the converted openapi.json). The default previews only.' },
+  }, required: ['path'] } },
+  { name: 'upgrade_preview', description: 'Show what `xoong upgrade` would change in files you are about to edit: the codemods of the breaking changes between the project\'s xoong version (from) and the installed one (to), run on the given files. Returns the unified diff, the new text of each changed file, and notes for what a codemod could not change. Writes nothing: apply the "after" text yourself.', inputSchema: { type: 'object', properties: {
+    files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string', description: 'The path relative to the project (it decides which codemods look at the file).' }, source: { type: 'string' } }, required: ['path', 'source'] } },
+    from: { type: 'string', description: 'The version the project was written for, such as 0.0.60. Default: the version in the lockfile.' },
+    to: { type: 'string', description: 'The version to upgrade to. Default: the version of @xoong/cli.' },
+  }, required: ['files'] } },
+  { name: 'generate_screens', description: 'The screens `xoong generate` would write from the API document: for each resource (a collection with a list operation) a list, a detail, a new and an edit screen as route files, and the router page that joins them, with auth="required" and xo-can where the document asks for a credential. Nothing is written: show the plan to the person, adapt it, then write the files or run `xoong generate`. Every file has passed `check`; findings would mean a bug of the generator.', inputSchema: { type: 'object', properties: {
+    path: { type: 'string', description: 'The API document (relative to the project folder), as given to `xoong sync`.' },
+    hints: { type: 'string', description: 'The path of the hints file given to sync.' },
+    only: { type: 'array', items: { type: 'string' }, description: 'Only these resources (the last word of the collection path, such as "users").' },
+  }, required: ['path'] } },
+  { name: 'mock_status', description: 'Which tables `xoong mock` infers from the API document (the OpenAPI document, or a converted Postman, HAR or proto source), which operations it answers from the document\'s examples instead, and the findings (XO293 to XO296: explain_error says what each means). It starts nothing and writes nothing. Use it to know which screens will have live data in `xoong dev --mock`.', inputSchema: { type: 'object', properties: {
+    path: { type: 'string', description: 'The document (relative to the project folder): a file, or a folder with an openapi file. Default: the "spec" of xoong.config.json is not read here, so name it.' },
+    hints: { type: 'string', description: 'The path of a hints file; its "mock" key turns an operation into a named write of one record.' },
   }, required: ['path'] } },
   { name: 'search_docs', description: 'Search the xoong documentation for a term and return matching lines with file names.', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
 ];
@@ -185,6 +220,28 @@ export function createServer(ctx) {
           if (!preview.operations.length && preview.problems.some((p) => p.level === 'error')) return text(JSON.stringify({ applied: false, ...preview }, null, 2), true);
           if (args.apply === true) await sync(args.path, { ...options, out: ctx.outDir ?? '.xoong' });
           return text(JSON.stringify({ applied: args.apply === true, ...preview, ...(args.apply === true ? { next: 'call list_operations' } : { next: 'show this to the person, then call again with apply: true' }) }, null, 2));
+        } catch (e) { return text(`${e instanceof Error ? e.message : e}`, true); }
+      }
+      case 'upgrade_preview': {
+        const files = Array.isArray(args.files) ? args.files.filter((f) => f && typeof f.path === 'string' && typeof f.source === 'string') : [];
+        if (!files.length) return text('upgrade_preview needs "files": [{ path, source }]', true);
+        try {
+          const r = await upgrade({ from: typeof args.from === 'string' ? args.from : undefined, to: typeof args.to === 'string' ? args.to : undefined, only: Object.fromEntries(files.map((f) => [f.path, f.source])), operations: await ctx.operations().catch(() => undefined) });
+          return text(JSON.stringify({ from: r.from, to: r.to, codemods: r.codemods.map((c) => c.id), changed: r.files.map((f) => ({ path: f.path, applied: f.applied, diff: f.diff, after: f.after })), notes: r.notes, check: { errors: r.check.errors, findings: r.check.findings }, next: r.files.length ? 'apply the "after" text of each file, then call check' : 'nothing to change in these files' }, null, 2));
+        } catch (e) { return text(`${e instanceof Error ? e.message : e}`, true); }
+      }
+      case 'generate_screens': {
+        if (typeof args.path !== 'string' || !args.path.trim()) return text('generate_screens needs the "path" of the API document', true);
+        try {
+          const r = await generate(args.path, { dry: true, hints: typeof args.hints === 'string' ? args.hints : undefined, only: Array.isArray(args.only) ? args.only.map(String) : [] });
+          return text(JSON.stringify({ resources: r.resources, files: r.files.map((f) => ({ path: f.path, action: f.action, content: f.content })), notes: r.notes, notDrawn: r.notDrawn.map((o) => `${o.method} ${o.path} (${o.id})`), findings: r.findings, next: 'show the plan, then run `xoong generate` (it keeps existing files) or write the files yourself' }, null, 2));
+        } catch (e) { return text(`${e instanceof Error ? e.message : e}`, true); }
+      }
+      case 'mock_status': {
+        if (typeof args.path !== 'string' || !args.path.trim()) return text('mock_status needs the "path" of the API document', true);
+        try {
+          const { inference, findings } = await inferMock(args.path, { hints: await readHintsFile(typeof args.hints === 'string' ? args.hints : undefined) });
+          return text(JSON.stringify(describeMock(inference, findings), null, 2));
         } catch (e) { return text(`${e instanceof Error ? e.message : e}`, true); }
       }
       case 'search_docs': {

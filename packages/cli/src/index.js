@@ -7,3 +7,5 @@ export { startBackend, createBackendHandler, createSqliteStore, createMemoryStor
 export { importSql, formatImport } from './model-import.js';
 export { generateDrizzle } from './model-drizzle.js';
 export { planDrizzle, writePlan, DRIZZLE, DRIZZLE_DATABASES, DRIZZLE_CLIENTS, usesTypeScript } from './add.js';
+export { startMock, inferMock, describeMock } from './mock.js';
+export { modelFromOpenApi } from './model-from-openapi.js';

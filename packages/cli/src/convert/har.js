@@ -154,7 +154,7 @@ export const har = {
       const { pathValues, queryRuns, ...rest } = op;
       return { ...rest, query, pathTypes };
     });
-    const built = buildDocument({ title: `API recorded from ${origin}`, description: `Converted from a HAR file; the requests were sent to ${origin}.`, operations: ops, hints: options.hints });
+    const built = buildDocument({ title: `API recorded from ${origin}`, description: `Converted from a HAR file; the requests were sent to ${origin}.`, operations: ops, hints: options.hints, keepExamples: options.keepExamples });
     return { document: built.document, problems: [...problems, ...built.problems] };
   },
 };

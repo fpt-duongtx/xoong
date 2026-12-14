@@ -60,6 +60,14 @@ try {
   } else if (cmd === 'new') {
     const result = await scaffold(a.args[0], { spec: a.value('--spec'), title: a.value('--title'), link: a.value('--link') });
     console.log(`created ${result.dir}\n  first screen: ${result.screen ?? 'none (no list operation found)'}\n  next: cd ${a.args[0]} && npm install && npm run dev\n  ${a.value('--link') ? '(packages linked from ' + a.value('--link') + ')' : '(the @xoong/* packages come from npm; to use a checkout of the xoong repository instead, run again with --link <path to the xoong repository>)'}`);
+  } else if (cmd === 'generate') {
+    const { generate } = await import('./generate.js');
+    const r = await generate(a.args[0], { hints: a.value('--hints'), only: a.all('--only'), dry: a.has('--dry'), force: a.has('--force'), ...convertOptions(a) });
+    for (const f of r.files) console.log(`${r.written ? '' : '(dry) '}${f.action === 'skip' ? 'kept   ' : f.action === 'update' ? 'updated' : 'wrote  '} ${f.path}`);
+    for (const n of r.notes) console.warn(`note: ${n}`);
+    if (r.notDrawn.length) console.log(`not drawn (not CRUD-shaped): ${r.notDrawn.map((o) => o.id).join(', ')}`);
+    for (const f of r.findings) console.error(`error ${f.code} ${f.file}:${f.line}  ${f.message}`);
+    process.exitCode = r.findings.length ? 1 : 0;
   } else if (cmd === 'check') {
     const opsFile = a.value('--operations', '.xoong/operations.json');
     let table;
@@ -68,6 +76,12 @@ try {
     const { findings, files } = await checkFiles(a.args, table, { exclude });
     console.log(a.value('--format', 'text') === 'json' ? JSON.stringify(findings, null, 2) : formatFindings(findings, { files }));
     process.exitCode = findings.some((f) => f.level === 'error') ? 1 : 0;
+  } else if (cmd === 'upgrade') {
+    const { upgrade, formatUpgrade } = await import('./upgrade.js');
+    const operations = await readFile(a.value('--operations', '.xoong/operations.json'), 'utf8').then(JSON.parse, () => undefined);
+    const result = await upgrade({ from: a.value('--from'), to: a.value('--to'), write: a.has('--write'), force: a.has('--force'), operations });
+    console.log(formatUpgrade(result, { write: a.has('--write') }));
+    process.exitCode = result.check.errors ? 1 : 0;
   } else if (cmd === 'check-backend') {
     const { checkBackend, formatBackendFindings } = await import('./check-backend.js');
     const opsFile = a.value('--operations', '.xoong/operations.json');
@@ -77,6 +91,8 @@ try {
     const { findings, checked } = await checkBackend(a.args[0], table, { headers, stream: a.value('--stream') });
     console.log(a.value('--format', 'text') === 'json' ? JSON.stringify(findings, null, 2) : formatBackendFindings(findings, checked));
     process.exitCode = findings.some((f) => f.level === 'error') ? 1 : 0;
+  } else if (cmd === 'mock') {
+    await (await import('./mock-cli.js')).runMock(a);
   } else if (cmd === 'backend') {
     const { startBackend } = await import('./backend.js');
     const { parseModel, ModelError } = await import('./model.js');
@@ -248,12 +264,13 @@ try {
     process.exitCode = problems.length ? 1 : 0;
   } else if (cmd === 'build') {
     const { build } = await import('./build.js');
-    const r = await build({ root: a.value('--root', '.'), out: a.value('--out', 'dist'), base: a.value('--base', ''), include: a.all('--include'), exclude: a.all('--exclude'), preload: a.has('--no-preload') ? false : undefined, minify: a.has('--minify') ? true : undefined, bundle: a.has('--bundle') ? true : undefined, inlineScripts: a.value('--inline-scripts'), budget: a.value('--budget') === undefined ? undefined : Number(a.value('--budget')) });
+    const r = await build({ root: a.value('--root', '.'), out: a.value('--out', 'dist'), base: a.value('--base', ''), include: a.all('--include'), exclude: a.all('--exclude'), preload: a.has('--no-preload') ? false : undefined, minify: a.has('--minify') ? true : undefined, bundle: a.has('--bundle') ? true : undefined, inlineScripts: a.value('--inline-scripts'), offline: a.has('--offline') ? true : undefined, budget: a.value('--budget') === undefined ? undefined : Number(a.value('--budget')) });
     const total = r.files.reduce((n, f) => n + f.bytes, 0);
     const gz = r.files.reduce((n, f) => n + f.gzip, 0);
     console.log(`built ${r.files.length} files into ${r.out}${r.minified ? ' (minified)' : ''}${r.bundled ? ' (bundled)' : ''} (${(total / 1024).toFixed(1)} KB, ${(gz / 1024).toFixed(1)} KB gzip)`);
     for (const w of r.warnings) console.warn(`warning: ${w}`);
     if (r.preloads != null) console.log(`${r.preloads} modulepreload links; pass --no-preload to omit`);
+    if (r.offline) console.log(`offline: sw.js keeps ${r.offline.files} URLs (version ${r.offline.version}); register it with offline.register() from @xoong/offline`);
     if (r.firstLoad.some((p) => p.over !== undefined)) {
       console.log('\nfirst load per page (gzip: HTML, stylesheets, scripts and their static imports):');
       for (const p of r.firstLoad) console.log(`  ${p.over ? 'OVER ' : 'ok   '} ${(p.gzip / 1024).toFixed(1).padStart(6)} KB  ${p.files} files  ${p.page}`);
@@ -263,7 +280,7 @@ try {
   } else if (cmd === 'dev') {
     const port = a.value('--port');
     if (port !== undefined && !(/^\d+$/.test(port) && Number(port) <= 65535)) throw new Error(`xoong dev: --port must be a number from 0 to 65535, not "${port}"`);
-    await startDev({ root: a.value('--root'), port: port ? Number(port) : undefined, proxy: parseProxyFlags(a.all('--proxy')), spa: a.has('--spa') || undefined, base: a.value('--base'), model: a.value('--model'), backendPort: a.value('--backend-port') ? Number(a.value('--backend-port')) : undefined, db: a.value('--db'), reset: a.has('--reset'), reload: a.has('--no-reload') ? false : undefined });
+    await startDev({ root: a.value('--root'), port: port ? Number(port) : undefined, proxy: parseProxyFlags(a.all('--proxy')), spa: a.has('--spa') || undefined, base: a.value('--base'), model: a.value('--model'), backendPort: a.value('--backend-port') ? Number(a.value('--backend-port')) : undefined, db: a.value('--db'), reset: a.has('--reset'), mock: a.has('--mock'), reload: a.has('--no-reload') ? false : undefined });
     // keep running until interrupted
   }
 } catch (e) {
