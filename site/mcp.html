@@ -348,7 +348,6 @@ claude mcp list</code></pre></section>
 
 <h2 id="what-it-does-not-do-yet">What it does not do yet</h2>
 <ul>
-<li><strong>No <code>scaffold</code> tool.</strong> The assistant writes the screens; a tool that generates a view, form or admin screen for an operation is planned.</li>
 <li><strong>No resources and no prompts.</strong> It declares the <code>tools</code> capability only. The spec and the docs are reached through the tools <code>get_spec</code> and <code>search_docs</code>.</li>
 <li><strong>It reads, and does not run or write.</strong> It never runs <code>sync</code>, <code>doctor</code>, <code>build</code> or <code>dev</code>, and never writes a file. Run <code>xoong sync</code> yourself when the API changes.</li>
 <li><strong><code>check</code> takes text, not file names.</strong> To check files, run <a href="cli.html#xoong-check"><code>xoong check</code></a>.</li>

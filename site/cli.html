@@ -337,7 +337,7 @@ warn XO113 #/paths (parameters in: header)
 1 operations, 0 entities, 1 errors, 1 warnings</code></pre>
 
 <h2 id="xoong-new">xoong new</h2>
-<p>Creates a project folder from an OpenAPI document: a page with a table of the first list the API offers (the first GET operation without path parameters whose response is, or contains, a list of objects), a test for it, the configuration and the generated files. It refuses to run in a folder that already has a <code>package.json</code>.</p>
+<p>Creates a project folder from an OpenAPI document: the screens of every resource (it runs <a href="#xoong-generate"><code>xoong generate</code></a>), a test for the first list, the configuration and the generated files. A document without a resource gets a page with a table of the first list it offers. It refuses to run in a folder that already has a <code>package.json</code>.</p>
 <pre class="plain" data-lang="bash" tabindex="0"><code>xoong new &lt;folder&gt; <span class="tok-a">--spec</span> &lt;openapi.json|yaml|url&gt; [--title <span class="tok-s">"My app"</span>] [--link &lt;xoong checkout&gt;]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
@@ -346,7 +346,7 @@ warn XO113 #/paths (parameters in: header)
 <tr><td><code>--title</code></td><td>the title of the OpenAPI document</td><td>The heading of the first screen.</td></tr>
 <tr><td><code>--link</code></td><td>none</td><td>A checkout of the xoong repository: the project then uses its packages by path instead of from npm.</td></tr>
 </tbody></table></div>
-<p>It writes <code>package.json</code> (with the scripts <code>dev</code>, <code>sync</code>, <code>check</code> and <code>test</code>), <code>xoong.config.json</code>, <code>xoong.hints.json</code>, <code>index.html</code>, <code>src/main.ts</code>, <code>src/app.css</code>, <code>vitest.config.mjs</code>, <code>test/index.spec.mjs</code>, <code>README.md</code>, a copy of the document as <code>openapi.json</code>, and <code>.xoong/</code> as <code>sync</code> would.</p>
+<p>It writes <code>package.json</code> (with the scripts <code>dev</code>, <code>sync</code>, <code>check</code> and <code>test</code>), <code>xoong.config.json</code>, <code>xoong.hints.json</code> (with <code>"spa": true</code>), <code>index.html</code>, <code>screens/</code>, <code>src/main.ts</code>, <code>src/app.css</code>, <code>vitest.config.mjs</code>, <code>test/index.spec.mjs</code>, <code>README.md</code>, a copy of the document as <code>openapi.json</code>, and <code>.xoong/</code> as <code>sync</code> would.</p>
 <pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong new people-app <span class="tok-a">--spec</span> openapi.json
 created /home/you/people-app
   first screen: GET /api/people
@@ -354,6 +354,26 @@ created /home/you/people-app
   (the @xoong/* packages come from npm; to use a checkout of the xoong repository instead, run again with --link &lt;path to the xoong repository&gt;)</code></pre>
 <aside class="notice warn"><span class="ic" data-ic="warning" aria-hidden="true"></span><p>The generated <code>package.json</code> asks for the version of the CLI you ran for every <code>@xoong</code> package (they are released together), so <code>npx @xoong/cli@next new</code> gives a project on the same release. See <a href="install.html">Install</a>.</p></aside>
 
+
+<h2 id="xoong-generate">xoong generate</h2>
+<p>Writes the screens of a CRUD app from the API document (<a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/generate.md">docs/generate.md</a>): for each resource, a collection with a list operation, a list, a detail, a new and an edit screen as route files in <code>screens/&lt;resource&gt;/</code>, and the <code>index.html</code> whose <code>&lt;xo-router&gt;</code> joins them. It writes only existing syntax (<code>&lt;xo-table&gt;</code>, <code>&lt;xo-form&gt;</code>, <code>xo-click</code> with <code>xo-confirm</code>, <code>auth="required"</code> and <code>xo-can</code> where the document asks for a credential), and every file passes <code>xoong check</code>. An existing file is never changed without <code>--force</code>; an existing page gets only the routes and nav links that are missing.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong generate &lt;openapi.json|yaml|url&gt; [--hints hints.json] [--only users]... [--dry] [--force] [--format name] [--origin &lt;origin&gt;] [--proto-path &lt;folder&gt;]...</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--hints</code></td><td>none</td><td>The same hints file you give to sync.</td></tr>
+<tr><td><code>--only</code></td><td>none</td><td>Generate only this resource (the last word of its collection path). Give it once per resource. May be given more than once.</td></tr>
+<tr><td><code>--dry</code></td><td>off</td><td>Print the plan and write nothing.</td></tr>
+<tr><td><code>--force</code></td><td>off</td><td>Overwrite screens that exist. Without it an existing file is never changed (index.html only gets the missing routes and links).</td></tr>
+<tr><td><code>--format</code></td><td>none</td><td>The format of the description, when it is not found by its content or its file name: postman, har, proto or swagger2. One of <code>postman</code> or <code>har</code> or <code>proto</code> or <code>swagger2</code>.</td></tr>
+<tr><td><code>--origin</code></td><td>the most common one</td><td>For a HAR file: the origin (https://api.example.com) whose requests are described. Requests to other origins are left out.</td></tr>
+<tr><td><code>--proto-path</code></td><td>none</td><td>For a .proto file: a folder where its imported files are looked for (the folder of the file itself is always searched). May be given more than once.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx xoong generate openapi.json <span class="tok-a">--hints</span> xoong.hints.json
+wrote   screens/users/list.html
+wrote   screens/users/detail.html
+wrote   screens/users/new.html
+wrote   index.html</code></pre>
 <h2 id="xoong-check">xoong check</h2>
 <p>Finds the mistakes that would otherwise show up as a button that does nothing, before you open a browser. It reads HTML files and, in <code>.js</code>, <code>.mjs</code>, <code>.ts</code> and <code>.mts</code> files, the HTML inside <code>html`...`</code> templates and the operation named in a <code>client.load</code>, <code>query</code>, <code>mutate</code> or <code>stream</code> call. It compares what it finds with <code>operations.json</code>. Give it files and folders; folders are walked without <code>node_modules</code>, <code>dist</code>, <code>build</code>, <code>coverage</code> and folders that start with a dot.</p>
 <pre class="plain" data-lang="bash" tabindex="0"><code>xoong check &lt;file|folder&gt;... [--operations .xoong/operations.json] [--format text|json] [--exclude glob]...</code></pre>
@@ -876,7 +896,7 @@ jobs:
     </main>
     <aside class="rail" aria-label="On this page">
       <h2>On this page</h2>
-      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-convert">xoong convert</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-mock">xoong mock</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-model">xoong model</a></li><li><a href="#xoong-backend">xoong backend</a></li><li><a href="#xoong-add">xoong add drizzle</a></li><li><a href="#xoong-check-backend">xoong check-backend</a></li><li><a href="#xoong-upgrade">xoong upgrade</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
+      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-convert">xoong convert</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-generate">xoong generate</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-mock">xoong mock</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-model">xoong model</a></li><li><a href="#xoong-backend">xoong backend</a></li><li><a href="#xoong-add">xoong add drizzle</a></li><li><a href="#xoong-check-backend">xoong check-backend</a></li><li><a href="#xoong-upgrade">xoong upgrade</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
     </aside>
   </div>
   <footer class="foot">

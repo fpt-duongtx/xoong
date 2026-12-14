@@ -4017,7 +4017,7 @@
    "id": "events",
    "label": "Events",
    "summary": "The events xoong elements fire, what is in `detail`, and who listens.",
-   "count": 36,
+   "count": 37,
    "entries": [
     {
      "id": "event-xo-done",
@@ -4116,6 +4116,23 @@
      "example": {
       "lang": "js",
       "code": "document.addEventListener('xo-go', (event) => console.log(event.detail));"
+     }
+    },
+    {
+     "id": "event-xo-signed-out",
+     "name": "xo-signed-out",
+     "kind": "event",
+     "summary": "The signed-in person is gone.",
+     "description": "The signed-in person is gone. Fires after the client was reset. `@xoong/offline` listens: it deletes the saved answers on both, and the queued writes on a sign-out. Listen to it to clear anything else you keep for the person.",
+     "from": "`@xoong/auth` (on `window`)",
+     "detail": "`{ reason }`: `sign-out` (the person signed out) or `expired` (the credential could not be renewed).",
+     "bubbles": true,
+     "cancelable": false,
+     "firedBy": [],
+     "keywords": "logout sign out session expired auth",
+     "example": {
+      "lang": "js",
+      "code": "document.addEventListener('xo-signed-out', (event) => console.log(event.detail));"
      }
     },
     {

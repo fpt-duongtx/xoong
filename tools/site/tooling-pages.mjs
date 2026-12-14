@@ -325,9 +325,9 @@ warn XO113 #/paths (parameters in: header)
 1 operations, 0 entities, 1 errors, 1 warnings`)}
 
 <h2>xoong new</h2>
-<p>Creates a project folder from an OpenAPI document: a page with a table of the first list the API offers (the first GET operation without path parameters whose response is, or contains, a list of objects), a test for it, the configuration and the generated files. It refuses to run in a folder that already has a ${c('package.json')}.</p>
+<p>Creates a project folder from an OpenAPI document: the screens of every resource (it runs ${link('#xoong-generate', c('xoong generate'))}), a test for the first list, the configuration and the generated files. A document without a resource gets a page with a table of the first list it offers. It refuses to run in a folder that already has a ${c('package.json')}.</p>
 ${reference('new')}
-<p>It writes ${c('package.json')} (with the scripts ${c('dev')}, ${c('sync')}, ${c('check')} and ${c('test')}), ${c('xoong.config.json')}, ${c('xoong.hints.json')}, ${c('index.html')}, ${c('src/main.ts')}, ${c('src/app.css')}, ${c('vitest.config.mjs')}, ${c('test/index.spec.mjs')}, ${c('README.md')}, a copy of the document as ${c('openapi.json')}, and ${c('.xoong/')} as ${c('sync')} would.</p>
+<p>It writes ${c('package.json')} (with the scripts ${c('dev')}, ${c('sync')}, ${c('check')} and ${c('test')}), ${c('xoong.config.json')}, ${c('xoong.hints.json')} (with ${c('"spa": true')}), ${c('index.html')}, ${c('screens/')}, ${c('src/main.ts')}, ${c('src/app.css')}, ${c('vitest.config.mjs')}, ${c('test/index.spec.mjs')}, ${c('README.md')}, a copy of the document as ${c('openapi.json')}, and ${c('.xoong/')} as ${c('sync')} would.</p>
 ${term(`
 $ npx xoong new people-app --spec openapi.json
 created /home/you/people-app
@@ -336,6 +336,16 @@ created /home/you/people-app
   (the @xoong/* packages come from npm; to use a checkout of the xoong repository instead, run again with --link <path to the xoong repository>)`)}
 ${callout('note', 'The generated <code>package.json</code> asks for the version of the CLI you ran for every <code>@xoong</code> package (they are released together), so <code>npx @xoong/cli@next new</code> gives a project on the same release. See ' + link('install.html', 'Install') + '.')}
 
+
+<h2>xoong generate</h2>
+<p>Writes the screens of a CRUD app from the API document (${link('https://github.com/fpt-duongtx/xoong/blob/main/docs/generate.md', 'docs/generate.md')}): for each resource, a collection with a list operation, a list, a detail, a new and an edit screen as route files in ${c('screens/<resource>/')}, and the ${c('index.html')} whose ${c('<xo-router>')} joins them. It writes only existing syntax (${c('<xo-table>')}, ${c('<xo-form>')}, ${c('xo-click')} with ${c('xo-confirm')}, ${c('auth="required"')} and ${c('xo-can')} where the document asks for a credential), and every file passes ${c('xoong check')}. An existing file is never changed without ${c('--force')}; an existing page gets only the routes and nav links that are missing.</p>
+${reference('generate')}
+${term(`
+$ npx xoong generate openapi.json --hints xoong.hints.json
+wrote   screens/users/list.html
+wrote   screens/users/detail.html
+wrote   screens/users/new.html
+wrote   index.html`)}
 <h2>xoong check</h2>
 <p>Finds the mistakes that would otherwise show up as a button that does nothing, before you open a browser. It reads HTML files and, in ${c('.js')}, ${c('.mjs')}, ${c('.ts')} and ${c('.mts')} files, the HTML inside ${c('html`...`')} templates and the operation named in a ${c('client.load')}, ${c('query')}, ${c('mutate')} or ${c('stream')} call. It compares what it finds with ${c('operations.json')}. Give it files and folders; folders are walked without ${c('node_modules')}, ${c('dist')}, ${c('build')}, ${c('coverage')} and folders that start with a dot.</p>
 ${reference('check')}
@@ -733,7 +743,6 @@ ${exchangeBlock(TRANSCRIPT)}
 
 <h2>What it does not do yet</h2>
 <ul>
-<li><strong>No ${c('scaffold')} tool.</strong> The assistant writes the screens; a tool that generates a view, form or admin screen for an operation is planned.</li>
 <li><strong>No resources and no prompts.</strong> It declares the ${c('tools')} capability only. The spec and the docs are reached through the tools ${c('get_spec')} and ${c('search_docs')}.</li>
 <li><strong>It reads, and does not run or write.</strong> It never runs ${c('sync')}, ${c('doctor')}, ${c('build')} or ${c('dev')}, and never writes a file. Run ${c('xoong sync')} yourself when the API changes.</li>
 <li><strong>${c('check')} takes text, not file names.</strong> To check files, run ${link('cli.html#xoong-check', c('xoong check'))}.</li>

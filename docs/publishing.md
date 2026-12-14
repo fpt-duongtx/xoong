@@ -10,7 +10,7 @@ This page is the runbook; the checks it relies on are in `test/publish.test.mjs`
 * 14 packages, one shared version, each depending on the others by that **exact** version (`node tools/set-version.mjs 0.0.30` sets all of it).
 * Every package has a `LICENSE`, a `README.md` (the npm page), `publishConfig: { access: "public" }`, `engines.node >=22.12`, `repository.directory`, and a tarball of `src` only (no tests, no docs).
   `node tools/package-files.mjs` writes the READMEs, licences and descriptions from one place.
-* `npm pack --dry-run` of every package is checked by the test suite: only `src/`, `package.json`, `README.md`, `LICENSE`; every export and bin target exists; under 600 KB.
+* `npm pack --dry-run` of every package is checked by the test suite: only `src/`, `package.json`, `README.md`, `LICENSE`; every export and bin target exists; under 600 KB (700 KB for `@xoong/cli`).
 * All 14 names were free on 2026-11-08 (`xoong`, `@xoong/core`, …). A scope needs an owner: see step 1.
 
 ## Steps for the first release (by the owner of the npm account)
