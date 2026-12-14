@@ -25,7 +25,7 @@ test('initialize announces tools; notifications get no reply; unknown methods ar
   assert.equal((await server.handle({ jsonrpc: '2.0', id: 2, method: 'nope' })).error.code, -32601);
   assert.equal((await server.handle({ nonsense: true })).error.code, -32600);
   const list = await server.handle({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.deepEqual(list.result.tools.map((t) => t.name), ['get_spec', 'list_operations', 'check', 'explain_error', 'explain_syntax', 'get_model', 'change_model', 'convert_api', 'search_docs']);
+  assert.deepEqual(list.result.tools.map((t) => t.name), ['get_spec', 'list_operations', 'check', 'explain_error', 'explain_syntax', 'get_model', 'change_model', 'convert_api', 'upgrade_preview', 'search_docs']);
 });
 
 test('get_spec and list_operations', async () => {

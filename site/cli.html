@@ -235,6 +235,7 @@ npx xoong <span class="tok-a">--help</span></code></pre></section>
 <tr><td><a href="#xoong-doctor"><code>xoong&nbsp;doctor</code></a></td><td>Audits the document and says what limits xoong, with a fix for each finding.</td><td>The document, a hints file</td><td>Nothing</td></tr>
 <tr><td><a href="#xoong-new"><code>xoong&nbsp;new</code></a></td><td>Creates a project with a first list screen.</td><td>The document</td><td>A project folder</td></tr>
 <tr><td><a href="#xoong-check"><code>xoong&nbsp;check</code></a></td><td>Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.</td><td>HTML, JavaScript and TypeScript files, <code>operations.json</code></td><td>Nothing</td></tr>
+<tr><td><a href="#xoong-upgrade"><code>xoong&nbsp;upgrade</code></a></td><td>Runs the codemods of the breaking changes between your version and this one, and shows the diff.</td><td>Your HTML, JavaScript, <code>package.json</code> and <code>xoong.config.json</code>, the lockfile</td><td>The same files, only with <code>--write</code></td></tr>
 <tr><td><a href="#xoong-check-backend"><code>xoong&nbsp;check-backend</code></a></td><td>Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.</td><td>A base URL, <code>operations.json</code></td><td>Nothing (the backend is never written to)</td></tr>
 <tr><td><a href="#xoong-backend"><code>xoong&nbsp;backend</code></a></td><td>Runs a development backend (SQLite) made from the data model: list, create, read, update and delete for every entity, validation, and live events. For development only.</td><td>A model file (JSON)</td><td>A SQLite file (<code>.xoong/dev.db</code>)</td></tr>
 <tr><td><a href="#xoong-model"><code>xoong&nbsp;model</code></a></td><td>Makes the OpenAPI document and the SQL (SQLite, PostgreSQL or MySQL) from a small data model. The first step of the model-first start (ADR-0015).</td><td>A model file (JSON)</td><td><code>generated/openapi.json</code>, <code>generated/schema.&lt;dialect&gt;.sql</code></td></tr>
@@ -698,6 +699,28 @@ xoong add widget marquee
 5 requests (GET only), 0 errors, 0 warnings</code></pre>
 <p>Findings have the codes <code>XB01</code> to <code>XB34</code>, each with its fix. The exit code is 1 when there is an error.</p>
 
+<h2 id="xoong-upgrade">xoong upgrade</h2>
+<p>Every breaking change ships a codemod. <code>xoong upgrade</code> runs the ones between the version you came from (the lockfile, or <code>--from</code>) and this CLI, prints the diff and the notes for what it could not change, and writes only with <code>--write</code>. Run it before updating the packages, so the lockfile still names the old version. The codemods and how to write one are in <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/upgrading.md">the upgrading guide</a>.</p>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong upgrade [--from 0.0.60] [--to 0.0.66] [--write] [--force] [--operations .xoong/operations.json]</code></pre>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>--from</code></td><td>the version in the lockfile</td><td>The version you upgrade from. The lockfile already names the new one after <code>npm update</code>, so run <code>npx @xoong/cli@next upgrade</code> before updating, or pass the old version here.</td></tr>
+<tr><td><code>--to</code></td><td>the version of this CLI</td><td>Stop at this version: codemods of later versions are not run.</td></tr>
+<tr><td><code>--write</code></td><td>off</td><td>Write the changes. Without it nothing changes and the diff is printed. Refused on a git tree with uncommitted changes unless --force.</td></tr>
+<tr><td><code>--force</code></td><td>off</td><td>With --write, run on a git tree with uncommitted changes.</td></tr>
+<tr><td><code>--operations</code></td><td><code>.xoong/operations.json</code></td><td>The operations table; when it exists the changed files are checked like <code>xoong check</code> does.</td></tr>
+</tbody></table></div>
+<pre class="plain" data-lang="bash" tabindex="0"><code><span class="tok-c">$</span> npx @xoong/cli@next upgrade
+xoong upgrade 0.0.60 -&gt; 0.0.65 (version from package-lock.json (@xoong/cli))
+--- a/package.json
++++ b/package.json
+-    "build": "xoong build --inline-scripts warn"
++    "build": "xoong build --inline-scripts remove"
+
+1 file would change.
+Nothing was written. Review the diff, then run again with --write.</code></pre>
+
 <h2 id="xoong-i18n">xoong i18n</h2>
 <p>Two sub-commands keep translations honest. The text written in the HTML is the default of a key (<a href="how-it-works.html#language">Language</a>), so a catalog for the source language can be made from the pages themselves.</p>
 <h3>i18n extract</h3>
@@ -814,7 +837,7 @@ jobs:
     </main>
     <aside class="rail" aria-label="On this page">
       <h2>On this page</h2>
-      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-convert">xoong convert</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-model">xoong model</a></li><li><a href="#xoong-backend">xoong backend</a></li><li><a href="#xoong-add">xoong add drizzle</a></li><li><a href="#xoong-check-backend">xoong check-backend</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
+      <ol><li><a href="#install-and-run" aria-current="true">Install and run</a></li><li><a href="#the-commands-at-a-glance">The commands at a glance</a></li><li><a href="#xoong-sync">xoong sync</a></li><li><a href="#xoong-convert">xoong convert</a></li><li><a href="#xoong-doctor">xoong doctor</a></li><li><a href="#xoong-new">xoong new</a></li><li><a href="#xoong-check">xoong check</a></li><li><a href="#xoong-dev">xoong dev</a></li><li><a href="#xoong-build">xoong build</a></li><li><a href="#xoong-render">xoong render</a></li><li><a href="#xoong-model">xoong model</a></li><li><a href="#xoong-backend">xoong backend</a></li><li><a href="#xoong-add">xoong add drizzle</a></li><li><a href="#xoong-check-backend">xoong check-backend</a></li><li><a href="#xoong-upgrade">xoong upgrade</a></li><li><a href="#xoong-i18n">xoong i18n</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#hints">Hints</a></li><li><a href="#in-ci">In CI</a></li><li><a href="#exit-codes">Exit codes</a></li></ol>
     </aside>
   </div>
   <footer class="foot">

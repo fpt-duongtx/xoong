@@ -1,0 +1,7 @@
+{
+  "scripts": {
+    "build": "xoong build --out dist --inline-scripts remove",
+    "build:ci": "xoong build --inline-scripts=remove",
+    "strict": "xoong build --inline-scripts error"
+  }
+}
