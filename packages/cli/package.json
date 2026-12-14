@@ -15,7 +15,8 @@
     "./model": "./src/model.js",
     "./convert": "./src/convert/index.js",
     "./commands": "./src/commands.js",
-    "./backend": "./src/backend-handler.js"
+    "./backend": "./src/backend-handler.js",
+    "./mock": "./src/mock.js"
   },
   "license": "MIT",
   "dependencies": {

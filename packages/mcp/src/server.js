@@ -12,6 +12,7 @@
  *   get_model         the data model file of the project (only when the server is given one)
  *   change_model      add, rename, change or remove entities and fields of the model, the same operations as `xoong model add-field` and the others (preview unless apply is true)
  *   convert_api       turn a Postman collection, a HAR file, a .proto file with google.api.http or a Swagger 2 document into the project's API (preview unless apply is true)
+ *   mock_status       which tables `xoong mock` infers from the API document, which operations it answers from examples, and the findings (reads only)
  *   search_docs       find a term in the docs (the ones that ship with this package, and the project's own folder when one is given)
  */
 import { readFileSync } from 'node:fs';
@@ -21,6 +22,7 @@ import { checkHtml, checkScript, describeResponse } from '@xoong/cli/check';
 import { SYNTAX, explainSyntax } from '@xoong/cli/html-data';
 import { previewConversion, sync } from '@xoong/cli/commands';
 import { FORMAT_NAMES } from '@xoong/cli/convert';
+import { inferMock, describeMock, readHintsFile } from '@xoong/cli/mock';
 import { MODEL_ACTIONS, ModelError, parseModel, formatModel, applyModelEdit } from '@xoong/cli/model';
 
 export const PROTOCOL_VERSION = '2024-11-05';
@@ -73,6 +75,14 @@ export const EXPLANATIONS = {
   XO183: 'The source has no operationId, so xoong made one (from the request name in Postman, from the method and the path in a HAR file). Rename it with "operationIds": { "getUsersById": "getUser" } in the hints file, or run `xoong convert` and edit the document.',
   XO184: 'Something of the source was left out of the converted document: scripts and auth helpers of Postman, requests of a HAR file to other origins or that are not JSON, RPCs of a proto file that are streaming or have no google.api.http annotation, or types that could not be found (pass --proto-path). The message says which, and what to do instead.',
   // `xoong doctor` and `xoong sync` (the API document and the hints file)
+  // reading a document from files, and `xoong mock` (ADR-0026)
+  XO190: 'A $ref to another file of the document could not be followed: the file is missing, it is outside the folder of the entry file, the part after "#" does not exist, or it is a cycle that is not between schemas. Fix the path or add the file; xoong reads no files outside the folder of the entry file and never fetches a remote $ref.',
+  XO191: 'The merge keys (<<) of a YAML document would create more than 250000 values, so it is refused (a crafted document can make a YAML reader build billions). Write the shared part once as a schema and use $ref instead of merging it.',
+  XO192: 'A folder was given instead of a file, and it has no OpenAPI file, or several that could be the one. Give the file itself.',
+  XO193: 'A path of the document is not a table of the mock: no id on its schema (add "id", x-xoong-id, or hints.idNames), a composite id, a path that is not one lower-case word, a prefix that differs from the others, or a model the backend rejects. It is answered like any other operation (XO195).',
+  XO194: 'The mock differs from the document in a way that may matter: a list and a record that return different schemas, an id that is text where the mock uses numbers, or a key the client has to send. The message says which.',
+  XO195: 'An operation that is not a read or a write of a table: the mock answers its example (or a sample made from the response schema) and changes nothing. To make a POST on /things/{id}/word change a record, add "mock": { "operationId": { "set": { "field": "value" } } } to the hints file.',
+  XO196: 'A field or reference the model cannot hold: a field name that is not camelCase letters and digits (first_name), or an x-xoong-ref that names no table or whose type does not fit. The field is left out of the mock.',
   XO100: 'The OpenAPI document has no "paths". Add a paths object (or declare webhooks/components only if that is intended).',
   XO101: 'x-xoong-id names a property that the schema does not have. Name existing properties or remove it.',
   XO102: 'Two schemas that are one entity (a hint or x-xoong-entity maps them together) use different id properties. Use the same id property for every schema of one entity.',
@@ -122,6 +132,10 @@ export const TOOLS = [
     protoPath: { type: 'array', items: { type: 'string' }, description: 'For a .proto file: folders where its imports are looked for.' },
     hints: { type: 'string', description: 'The path of a hints file (xoong.hints.json); it can name paths and operationIds for a converted document.' },
     apply: { type: 'boolean', description: 'true runs the sync and writes .xoong (operations.json, api.d.ts and the converted openapi.json). The default previews only.' },
+  }, required: ['path'] } },
+  { name: 'mock_status', description: 'Which tables `xoong mock` infers from the API document (the OpenAPI document, or a converted Postman, HAR or proto source), which operations it answers from the document\'s examples instead, and the findings (XO193 to XO196: explain_error says what each means). It starts nothing and writes nothing. Use it to know which screens will have live data in `xoong dev --mock`.', inputSchema: { type: 'object', properties: {
+    path: { type: 'string', description: 'The document (relative to the project folder): a file, or a folder with an openapi file. Default: the "spec" of xoong.config.json is not read here, so name it.' },
+    hints: { type: 'string', description: 'The path of a hints file; its "mock" key turns an operation into a named write of one record.' },
   }, required: ['path'] } },
   { name: 'search_docs', description: 'Search the xoong documentation for a term and return matching lines with file names.', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
 ];
@@ -185,6 +199,13 @@ export function createServer(ctx) {
           if (!preview.operations.length && preview.problems.some((p) => p.level === 'error')) return text(JSON.stringify({ applied: false, ...preview }, null, 2), true);
           if (args.apply === true) await sync(args.path, { ...options, out: ctx.outDir ?? '.xoong' });
           return text(JSON.stringify({ applied: args.apply === true, ...preview, ...(args.apply === true ? { next: 'call list_operations' } : { next: 'show this to the person, then call again with apply: true' }) }, null, 2));
+        } catch (e) { return text(`${e instanceof Error ? e.message : e}`, true); }
+      }
+      case 'mock_status': {
+        if (typeof args.path !== 'string' || !args.path.trim()) return text('mock_status needs the "path" of the API document', true);
+        try {
+          const { inference, findings } = await inferMock(args.path, { hints: await readHintsFile(typeof args.hints === 'string' ? args.hints : undefined) });
+          return text(JSON.stringify(describeMock(inference, findings), null, 2));
         } catch (e) { return text(`${e instanceof Error ? e.message : e}`, true); }
       }
       case 'search_docs': {

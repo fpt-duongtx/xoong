@@ -5,7 +5,8 @@ import { join, resolve, sep } from 'node:path';
 
 /**
  * Read `xoong.config.json` from `dir` (all fields optional):
- *   { "root": ".", "port": 5173, "base": "/admin", "proxy": { "/api": "http://localhost:8080" }, "spa": false, "allowedHosts": [], "packages": ["rainlet"], "model": "model.json", "backendPort": 8787 }
+ *   { "root": ".", "port": 5173, "base": "/admin", "proxy": { "/api": "http://localhost:8080" }, "spa": false, "allowedHosts": [], "packages": ["rainlet"], "model": "model.json", "backendPort": 8787, "spec": "openapi.json", "hints": "xoong.hints.json" }
+ * `spec`: the API document (OpenAPI, or any description `xoong sync` reads; a folder too): it is synced again when it changes; `hints` is its hints file.
  * `packages`: installed packages (besides xoong's own) whose browser code the app imports; served at /@name and listed in the import map.
  */
 export async function loadConfig(dir = '.') {
@@ -42,9 +43,10 @@ const quiet = (/** @type {string} */ file) => {
  * @param {string} root
  * @param {{ send(event: object): void }} hub
  * @param {string | null} model
+ * @param {() => string[]} [also]  more files that are followed by something else (the API document of `spec`)
  * @returns {() => void} stop
  */
-export function watchProject(root, hub, model) {
+export function watchProject(root, hub, model, also = () => []) {
   /** @type {Set<string>} */ let pending = new Set();
   /** @type {ReturnType<typeof setTimeout> | undefined} */ let timer;
   const flush = () => {
@@ -59,7 +61,7 @@ export function watchProject(root, hub, model) {
     watcher = watch(root, { recursive: true }, (_event, name) => {
       if (!name) return;
       const file = String(name).split(sep).join('/');
-      if (quiet(file) || (model && resolve(root, file) === model)) return;
+      if (quiet(file) || (model && resolve(root, file) === model) || also().includes(resolve(root, file))) return;
       pending.add(file);
       clearTimeout(timer);
       timer = setTimeout(flush, 60);
@@ -71,7 +73,7 @@ export function watchProject(root, hub, model) {
 
 /**
  * Start the dev server.
- * @param {{ root?: string, port?: number, host?: string, base?: string, allowedHosts?: string[], proxy?: Record<string,string>, spa?: boolean, resolveFrom?: string, quiet?: boolean, packages?: string[], model?: string, backendPort?: number, db?: string, reset?: boolean, reload?: boolean }} [options]
+ * @param {{ root?: string, port?: number, host?: string, base?: string, allowedHosts?: string[], proxy?: Record<string,string>, spa?: boolean, resolveFrom?: string, quiet?: boolean, packages?: string[], model?: string, backendPort?: number, db?: string, reset?: boolean, reload?: boolean, spec?: string, hints?: string, mock?: boolean }} [options]
  */
 export async function startDev(options = {}) {
   const config = await loadConfig(options.root ?? '.');
@@ -88,19 +90,29 @@ export async function startDev(options = {}) {
       onApplied: (problem) => hub?.send(problem === null ? { type: 'reload' } : { type: 'error', message: problem }) });
     if (!proxy['/api']) proxy['/api'] = modelDev.url;
   }
+  // The API document that "spec" names is followed: synced again when it changes, and with --mock the backend of xoong mock runs on it (ADR-0018, ADR-0026).
+  /** @type {Awaited<ReturnType<typeof import('./dev-spec.js').startSpecDev>> | undefined} */ let specDev;
+  const specFile = options.spec ?? config.spec;
+  if (specFile && !modelFile) {
+    const { startSpecDev } = await import('./dev-spec.js');
+    specDev = await startSpecDev({ root, spec: specFile, hints: options.hints ?? config.hints, quiet: options.quiet,
+      mock: options.mock ? { port: options.backendPort ?? config.backendPort ?? 8787, db: options.db ?? join(root, '.xoong', 'mock.db'), reset: options.reset } : undefined,
+      onApplied: (problem) => hub?.send(problem === null ? { type: 'reload' } : { type: 'error', message: problem }) });
+    if (specDev.url && !proxy['/api']) proxy['/api'] = specDev.url;
+  } else if (options.mock) throw new Error('xoong dev: --mock needs "spec" in xoong.config.json (the API document the mock is made from), and cannot be used with --model');
   const handler = await createDevHandler({
     root, resolveFrom: options.resolveFrom ?? root, proxy, packages: options.packages ?? config.packages ?? [], spa: options.spa ?? config.spa ?? false,
     base: options.base ?? config.base ?? '', reload: hub,
     onError: (error, request) => console.error(`xoong dev: ${request.method} ${new URL(request.url).pathname}: ${/** @type {Error} */ (error)?.message ?? error}`),
   });
   const running = await serve(handler, { port: options.port ?? config.port ?? 5173, host: options.host ?? '127.0.0.1', allowedHosts: options.allowedHosts ?? config.allowedHosts ?? [] });
-  const stopWatching = hub ? watchProject(root, hub, modelFile ? resolve(root, modelFile) : null) : () => {};
+  const stopWatching = hub ? watchProject(root, hub, modelFile ? resolve(root, modelFile) : null, () => specDev?.files() ?? []) : () => {};
   if (modelDev) {
     const closeServer = running.close.bind(running);
     running.close = async () => { await modelDev.close(); await closeServer(); };
   }
   const closeAll = running.close.bind(running);
-  running.close = async () => { stopWatching(); await closeAll(); };
+  running.close = async () => { stopWatching(); await specDev?.close(); await closeAll(); };
   if (!options.quiet) {
     console.log(`xoong dev  ${running.url}   (root: ${root}${hub ? '' : '; live reload off'})`);
     for (const [prefix, target] of Object.entries(proxy)) console.log(`  proxy ${prefix} -> ${target}`);

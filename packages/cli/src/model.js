@@ -548,3 +548,6 @@ export function applyModelEdit(model, action, input) {
     default: throw new ModelError(`"${action}" is not a model action`, `Use one of ${MODEL_ACTIONS.join(', ')}.`);
   }
 }
+
+/** The model inferred from an OpenAPI document (ADR-0026). It lives in its own file; it is a function of the model's kind, so it is exported here. */
+export { modelFromOpenApi } from './model-from-openapi.js';

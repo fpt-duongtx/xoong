@@ -57,6 +57,20 @@ export const USAGE = [
     ],
   },
   {
+    name: 'mock', args: '<description>', count: 1, summary: 'run a development backend with a real database (SQLite) made from any API document, filled with its examples and generated rows',
+    options: [
+      { flag: '--port', value: '8787', default: '8787', doc: 'The port, on 127.0.0.1 only.' },
+      { flag: '--db', value: '.xoong/mock.db', default: '.xoong/mock.db', doc: 'The SQLite file (created when missing; edit or delete it as you like), or :memory:. The inferred model is written next to it as mock.model.json.' },
+      { flag: '--reset', doc: 'Delete the database first and make it again: the model is inferred again and the tables are filled again.' },
+      { flag: '--rows', value: '10', default: '10', doc: 'How many rows a table has at least: the examples of the document count, generated rows fill up to it. Without the option, a table that has examples keeps only those.' },
+      { flag: '--seed', value: '1', default: '1', doc: 'The seed of the generated values: the same seed gives the same rows.' },
+      { flag: '--hints', value: 'hints.json', doc: 'A hints file. Its "mock" key turns an operation that is not a table\'s into a named write of one record: { "mock": { "disableUser": { "set": { "status": "disabled" } } } }.' },
+      { flag: '--export-model', value: 'model.json', doc: 'Write the inferred model as the project\'s own (see xoong model) and stop; nothing is started. From then on the model is yours.' },
+      { flag: '--force', doc: 'With --export-model: replace the file when it exists.' },
+      ...CONVERT_OPTIONS,
+    ],
+  },
+  {
     name: 'doctor', args: SPEC, count: 1, summary: 'audit the OpenAPI document (or the converted description) for xoong',
     options: [
       { flag: '--hints', value: 'hints.json', doc: 'The same hints file you give to sync, so the audit sees what sync sees.' },
@@ -239,9 +253,10 @@ export const USAGE = [
       { flag: '--spa', doc: 'Answer every path without a file extension with index.html, for an app with an <xo-router>.' },
       { flag: '--model', value: 'model.json', doc: 'Start from a data model (also "model" in xoong.config.json): write generated/openapi.json and run sync, run the development backend (see xoong backend), proxy /api to it, and write everything again and restart the backend when the model file changes. A change that is not valid is printed and the last good model keeps running.' },
       { flag: '--backend-port', value: '8787', default: '8787', doc: 'With --model: the port of the development backend (also "backendPort" in xoong.config.json).' },
-      { flag: '--db', value: '.xoong/dev.db', default: '.xoong/dev.db', doc: 'With --model: the SQLite file of the development backend, or :memory:.' },
+      { flag: '--db', value: '.xoong/dev.db', default: '.xoong/dev.db', doc: 'With --model: the SQLite file of the development backend, or :memory:. With --mock the default is .xoong/mock.db.' },
       { flag: '--no-reload', doc: 'No live reload. By default pages get a small module that follows /_xoong/reload (server-sent events): a changed .css file is swapped in place, any other change reloads the page, and a model that does not apply is shown as an overlay. `xoong build` never writes it.' },
-      { flag: '--reset', doc: 'With --model: delete the database first and make it again from the model.' },
+      { flag: '--reset', doc: 'With --model or --mock: delete the database first and make it again.' },
+      { flag: '--mock', doc: 'Run xoong mock on the document named by "spec" in xoong.config.json in place of a backend: /api goes to it, and it restarts when the document changes. Without it, "spec" is only followed: the document is synced again when it changes.' },
     ],
   },
 ];

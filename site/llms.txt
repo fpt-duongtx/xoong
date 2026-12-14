@@ -19,6 +19,7 @@ no virtual DOM, JSX, hooks or required build.
     xoong dev [--base /p]  # static server, API proxy, .ts (xoong.config.json; allowedHosts "*")
     xoong check index.html  # lint screens against the API
     xoong doctor openapi.json  # what in the OpenAPI document limits xoong
+    xoong mock openapi.json  # dev backend + SQLite from any API document; xoong dev --mock (needs "spec" in xoong.config.json)
     xoong build --out dist [--base /p --bundle --include dir --exclude glob --no-preload]  # CSP-clean files; xoong render page.html; xoong i18n extract <files> --out en.json
 
 xoong.config.json: `{ "port": 5173, "proxy": { "/api": "http://localhost:8080" } }`
