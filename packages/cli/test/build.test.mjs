@@ -308,7 +308,7 @@ describe('xoong build: options and warnings', () => {
     await writeFile(join(root, 'worker.js'), 'postMessage("worker");\n');
     await writeFile(join(root, 'extra.js'), 'export const extra = 1;\n');
     await linkedEsbuild(root);
-    for (const name of ['core', 'data', 'forms', 'ui']) {
+    for (const name of ['core', 'data', 'forms', 'auth', 'ui']) {
       const from = join(repo, 'packages', name);
       const to = join(root, 'node_modules/@xoong', name);
       if (copy) {

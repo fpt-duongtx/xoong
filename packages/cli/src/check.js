@@ -147,8 +147,15 @@ export function checkHtml(source, table, file = '<input>', { fragment = false } 
       const hint = nearest(key.startsWith('/') ? `GET ${key}` : key, known);
       report('error', 'XO201', node, name, `unknown operation "${key}"${hint ? ` (closest: "${hint}")` : ''}`, hint ? `Use "${hint}"` : 'Run `xoong sync` if the API changed, or fix the operation');
     }
+    // XO194: a screen of a route that is open to everyone calls an operation that needs a credential (ADR-0023)
+    if (op?.security && open.route && !open.noted.has(`${open.route}:${op.id}`)) {
+      open.noted.add(`${open.route}:${op.id}`);
+      report('warn', 'XO194', node, name, `${op.method} ${op.path} needs a signed-in person, but the route "${open.route}" has no auth="required"`, `Add auth="required" to the <template xo-route="${open.route}"> (or to <xo-router> for all routes), or give the route auth="none" when it is meant to be open`);
+    }
     return op;
   };
+  /** The route template being walked when it is open to everyone (no auth="required" on it or on the router): XO194. */
+  const open = { route: '', noted: new Set() };
 
   /** The rules of one attribute that depend on its element: what it needs beside it, which values it takes, what it names. */
   function attributeRules(node, tag, a, view, ctx) {
@@ -219,6 +226,16 @@ export function checkHtml(source, table, file = '<input>', { fragment = false } 
       if (id && found && found !== 'xo-dialog' && found !== 'xo-drawer') report('error', 'XO273', node, n, `xo-open="${value}" matches a <${found}>, not an <xo-dialog>`, 'Put the id on the <xo-dialog>');
       else if (id && !found && !fragment) report('warn', 'XO273', node, n, `xo-open="${value}" matches no element in this file`, `Add <xo-dialog id="${id}"> to this page (or ignore this when the dialog is in another file)`);
     }
+    // XO195 / XO196: xo-can names an operation, and only an operation with `security` (or a permissions list) can ever hide anything
+    if (n === 'xo-can') {
+      const ref = value || attr(node, 'xo-click')?.value.trim() || attr(node, 'xo-submit')?.value.trim() || attr(node, 'op')?.value.trim() || '';
+      if (!ref) report('warn', 'XO196', node, n, 'xo-can names no operation: it has no value and no xo-click, xo-submit or op on the same element', 'Write xo-can="operationId", or put xo-can on the element that has xo-click');
+      else {
+        const op = value ? lookup(node, n, value) : opOf(ref);
+        if (op && !op.security && !table.auth?.permissions) report('warn', 'XO195', node, n, `${op.method} ${op.path} has no security in the document, so xo-can always shows the element`, 'Add security to the operation in the OpenAPI document (the scopes it needs), or name an operation that lists permissions in the hints: "auth": { "permissions": "operationId" }');
+      }
+    }
+    if (n === 'xo-can-else' && !has('xo-can')) report('warn', 'XO196', node, n, 'xo-can-else does nothing without xo-can on the same element', 'Add xo-can, or remove xo-can-else');
     if (n === 'xo-close' && !fragment && !ctx.dialog) report('warn', 'XO273', node, n, 'xo-close is not inside an <xo-dialog>, so it closes nothing', 'Put the button inside the <xo-dialog> it should close');
   }
 
@@ -349,7 +366,7 @@ export function checkHtml(source, table, file = '<input>', { fragment = false } 
       if (tag === 'xo-router') {
         const templates = (node.childNodes ?? []).filter((c) => c.tagName === 'template');
         const layouts = new Set(templates.map((t) => attr(t, 'xo-layout')?.value).filter(Boolean));
-        router = { layouts };
+        router = { layouts, auth: attr(node, 'auth')?.value.trim() };
         const seen = new Set();
         const hasOutlet = (n) => (n.childNodes ?? []).some((c) => attr(c, 'xo-outlet') || hasOutlet(c)) || (n.content?.childNodes ?? []).some((c) => attr(c, 'xo-outlet') || hasOutlet(c));
         for (const t of templates) {
@@ -383,7 +400,13 @@ export function checkHtml(source, table, file = '<input>', { fragment = false } 
       }
       ctx = { view, router, route, dialog: ctx.dialog || tag === 'xo-dialog' || tag === 'xo-drawer', tabs: ctx.tabs || tag === 'xo-tabs', menu: ctx.menu || tag === 'xo-menu', form: ctx.form || (tag === 'form' && attr(node, 'xo-submit') !== undefined), inert: ctx.inert || tag === 'template', define: ctx.define || (tag === 'template' && attr(node, 'xo-define') !== undefined), each: (ctx.each && tag !== 'xo-view') || attr(node, 'xo-each') !== undefined };
     }
+    const wasOpen = open.route;
+    if (node.tagName === 'template' && attr(node, 'xo-route') && ctx.router) { // XO194: the route is open unless it, or the router, says auth="required"
+      const mode = attr(node, 'auth')?.value.trim() ?? ctx.router.auth;
+      open.route = mode === 'required' || mode === 'none' ? '' : attr(node, 'xo-route').value.trim();
+    }
     for (const child of children) walk(child, ctx);
+    open.route = wasOpen;
   }
   walk(document, {});
   findings.sort((a, b) => a.line - b.line || a.column - b.column);

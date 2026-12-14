@@ -724,6 +724,17 @@ export const DIRECTIVES = {
     example: `<section xo-inview>...</section>\n<style>[xo-inview] { opacity: 0; transition: opacity .6s } [data-inview] { opacity: 1 }</style>`,
     notes: ['The element gets `data-inview` when it enters the viewport and keeps it; with `xo-inview="toggle"` the attribute follows the element in and out. The animation is CSS.', 'One shared IntersectionObserver per root margin; elements added later are found.'],
   },
+  'xo-can': {
+    category: 'Actions', package: '@xoong/auth', guide: null, keywords: 'permission role scope hide show allowed forbidden 403 authorize',
+    applies: 'Any element.', value: 'An operation (operationId or `METHOD /path`). With none, the operation of the element\'s own `xo-click`.',
+    example: `<xo-view get="getPerson" p-id="1"><button xo-click="updatePerson" xo-can>Edit</button></xo-view>\n<a href="/admin" xo-can="updatePerson" xo-can-else="disable">Admin</a>`,
+    notes: ['Decided by the scopes in the operation\'s `security`, or by the operation the hints name `auth.permissions`. No request for scopes.', 'The element is `hidden` while the person is not known; `xo-can-else="disable"` sets `disabled` and `aria-disabled` instead.', 'Presentation only: the backend still refuses. `xoong check` warns when the operation has no `security` (XO195).'],
+  },
+  'xo-can-else': {
+    category: 'Actions', package: '@xoong/auth', guide: null, keywords: 'permission disable disabled instead of hidden',
+    applies: 'An element with `xo-can`.', value: '`disable`.',
+    example: `<xo-view get="getPerson" p-id="1"><button xo-click="updatePerson" xo-can xo-can-else="disable">Edit</button></xo-view>`,
+  },
   'xo-tooltip': {
     category: 'Controls', package: '@xoong/controls', guide: 'menu.html', keywords: 'hint hover description help title',
     applies: 'Any element.', value: 'The text of the tooltip.',
@@ -952,6 +963,17 @@ const stop = router.guard((to) => (loggedIn() || to.path === '/login' ? true : '
   { id: 'router-current', name: 'router.current', package: '@xoong/ui', member: ['router', 'current'], sig: 'router.current', kind: 'property', guide: 'arch-routing.html',
     summary: 'The current location.', description: '`{ path, params, query, url, route }`, or null before the first navigation.', keywords: 'location path params query url',
     example: `console.log(router.current?.params.id);` },
+  // @xoong/auth
+  { id: 'configure-auth', name: 'configureAuth', package: '@xoong/auth', from: ['auth', 'configureAuth'], sig: 'configureAuth({ api, clientId?, persist?, signInPath?, callbackPath?, scopes? })', returns: '{ auth, client }', guide: null,
+    summary: 'Sign people in from the security schemes of the document.', description: 'Returns the options to give `configure()`: the credential, one shared refresh for every request that answers 401, and the sign-in redirect. A cookie session needs nothing else; OAuth needs `clientId` and uses the authorization code with PKCE; a bearer token comes from the operation the hints name `auth.login`.', params: [['api', 'object', 'The contents of `.xoong/operations.json`.'], ['clientId', 'string', 'OAuth: the client id of the app (never in the document).'], ['persist', "'memory' | 'session'", 'Where a token is kept. Default memory; never localStorage.'], ['signInPath', 'string', 'The sign-in route. Default `/login`.'], ['callbackPath', 'string', 'OAuth: the path that receives the code. Default `/auth/callback`.']], keywords: 'login oauth pkce token cookie session refresh 401 bearer',
+    example: `
+import { configure } from '@xoong/data';
+import { configureAuth } from '@xoong/auth';
+
+configure(configureAuth({ api, clientId: 'my-app' }).client);` },
+  { id: 'auth', name: 'auth', package: '@xoong/auth', from: ['auth', 'auth'], sig: 'auth', kind: 'property', guide: null,
+    summary: 'Who is signed in.', description: '`auth.status` (`unknown`, `signed-in`, `signed-out`), `auth.user` and `auth.scopes` are signals; `signIn(returnTo)`, `signOut()` and `allows(operation, record?)` are functions.', keywords: 'user status signed in out login logout scopes permissions',
+    example: `await auth.signOut();\nif (auth.status.value === 'signed-in') console.log(auth.user.value);` },
   // @xoong/i18n
   { id: 'configure-i18n', name: 'configureI18n', package: '@xoong/i18n', from: ['i18n', 'configureI18n'], sig: 'configureI18n({ locale?, fallback?, messages?, load? })', returns: 'Promise<void>', guide: 'recipes.html',
     summary: 'Set up languages.', description: 'Resolves when the catalogs of the language are loaded.', params: [['locale', 'string', 'The active language.'], ['fallback', 'string', 'The language to use for a missing message.'], ['messages', 'object', 'Catalogs by language: `{ vi: { key: \'message\' } }`.'], ['load', 'function', '`(code) => catalog`: loads a catalog on demand.']], keywords: 'language translation locale catalog messages',

@@ -137,6 +137,11 @@ JSON per message: {type:"patch", entity:"User", id:42, path:"/status", value:"x"
 ## Errors
 Failures become XoongError (problem+json, `{ error: { code, message } }`).
 
+## Sign-in (`@xoong/auth`)
+    const { client } = configureAuth({ api, clientId }); configure(client);   // from the security schemes: cookie session, or OAuth with PKCE (`clientId`), or the hints' `auth: { login, refresh, logout, me, permissions }`
+    <template xo-route="/orders" auth="required">   <button xo-click="POST /orders/{id}/cancel" xo-can>Cancel</button>   <a href="/audit" xo-can="listAuditEvents" xo-can-else="disable">
+  A 401 renews the token once for all waiting requests, then signs out. `auth.user`, `auth.status`, `auth.signIn(returnTo)`, `auth.signOut()` are signals/functions. `xo-can` hides by the operation's scopes: presentation only.
+
 ## Testing (Vitest)
     const api = mockApi(operations, { listUsers: () => [{ id: 1, name: 'Ada' }] });
     const screen = await mount('<xo-view get="/users">...</xo-view>', { api });

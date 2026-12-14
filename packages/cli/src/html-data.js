@@ -50,6 +50,8 @@ export const ATTRIBUTE_DOCS = {
   'xo-tooltip-delay': 'On an element with xo-tooltip, or on any ancestor (the body for the whole page): the hover delay in milliseconds, 0 to show at once. Default 400.',
   'xo-tooltip-placement': 'On an element with xo-tooltip, or on any ancestor: top (default), bottom, left or right. It flips to the other side when there is no room.',
   'xo-inview': 'On any element: it gets `data-inview` when it enters the viewport and keeps it, so CSS can animate it in. `xo-inview="toggle"` removes it again when the element leaves. A value with a length (`0px 0px -20% 0px`) is the root margin. One shared IntersectionObserver (@xoong/core).',
+  'xo-can': 'On any element: it is shown only when the person may call an operation. The value names it (`xo-can="listAuditEvents"`); with no value it is the operation of the same element\'s xo-click. Decided by the scopes of the operation\'s `security`, or by the operation the hints mark `auth.permissions`. Hidden (`hidden`) while the person is not known. Presentation only: the backend still refuses what is not allowed (@xoong/auth).',
+  'xo-can-else': 'With xo-can: `xo-can-else="disable"` sets `disabled` and `aria-disabled` instead of hiding the element.',
   'xo-tab': 'On a section inside <xo-tabs>: the tab label. The section id is the tab key (its position when it has none).',
 };
 export const ELEMENT_DOCS = {
@@ -118,6 +120,7 @@ export const SYNTAX = {
  * silently falls back to the default for a value it does not know.
  */
 export const VALUE_SETS = {
+  'xo-can-else': ['disable'],
   'xo-confirm-kind': ['danger', 'warning', 'info', 'success'],
   'xo-stack gap': ['0', '1', '2', '3', '4'],
   'xo-stack align': ['start', 'center', 'end'],

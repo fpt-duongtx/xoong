@@ -46,6 +46,19 @@ configure({ api: operations, baseUrl: '/api' });
 </xo-view>
 \`\`\`
 Importing \`@xoong/ui\` (or \`@xoong/forms\` itself) turns every \`<form xo-submit>\` into a form with a model: \`form.model\`, \`$form.dirty\`, server errors by field.` },
+  auth: { description: 'xoong auth: sign-in from the OpenAPI security schemes (cookie session, bearer from the app\'s login, OAuth 2 with PKCE), one shared refresh, auth="required" routes and xo-can. Depends on @xoong/core and @xoong/data.', intro: 'Sign-in for xoong, configured from the `securitySchemes` of your OpenAPI document: a cookie session, a bearer token from your own login operation, or OAuth 2 with the authorization code and PKCE. One refresh at a time, whoever is waiting. `xo-can` shows only what the person may do.', use: `
+\`\`\`js
+import { configure } from '@xoong/data';
+import { configureAuth } from '@xoong/auth';
+import operations from './.xoong/operations.json' with { type: 'json' };
+
+configure(configureAuth({ api: operations, clientId: 'my-app' }).client);   // clientId only for OAuth
+\`\`\`
+\`\`\`html
+<xo-router auth="required"><template xo-route="/login" auth="none">…</template>…</xo-router>
+<button xo-click="POST /users/{id}/disable" xo-can>Disable</button>
+\`\`\`
+\`xo-can\` is presentation: the backend still refuses what the person may not do.` },
   ui: { description: 'xoong admin set: xoong.css tokens, <xo-table>, <xo-form>, <xo-dialog>, toast, confirm and a declarative History-API router. Depends on @xoong/core, @xoong/data and @xoong/forms.', intro: 'The admin set of xoong: design tokens in cascade layers, `<xo-table>`, a form generated from the request schema, `<xo-dialog>`, toasts, confirm dialogs and `<xo-router>`.', use: `
 \`\`\`js
 import '@xoong/ui';

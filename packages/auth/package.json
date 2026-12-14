@@ -1,0 +1,55 @@
+{
+  "name": "@xoong/auth",
+  "version": "0.0.65",
+  "description": "xoong auth: sign-in from the OpenAPI security schemes (cookie session, bearer from the app's login, OAuth 2 with PKCE), one shared refresh, auth=\"required\" routes and xo-can. Depends on @xoong/core and @xoong/data.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./state": {
+      "types": "./src/state.d.ts",
+      "default": "./src/state.js"
+    }
+  },
+  "sideEffects": [
+    "./src/index.js",
+    "./src/can.js"
+  ],
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "xoong",
+    "auth",
+    "oauth",
+    "pkce",
+    "openapi"
+  ],
+  "license": "MIT",
+  "author": "Duong Tran Xuan <duongtx1505@icloud.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fpt-duongtx/xoong.git",
+    "directory": "packages/auth"
+  },
+  "bugs": {
+    "url": "https://github.com/fpt-duongtx/xoong/issues"
+  },
+  "homepage": "https://fpt-duongtx.github.io/xoong/",
+  "dependencies": {
+    "@xoong/core": "0.0.65",
+    "@xoong/data": "0.0.65"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "xoong": {
+    "stability": "evolving"
+  }
+}

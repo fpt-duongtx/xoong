@@ -3103,7 +3103,7 @@
    "id": "directives",
    "label": "Directives",
    "summary": "The xo-* attributes you put on your own markup: data, actions, form rows, routing, dialogs.",
-   "count": 42,
+   "count": 44,
    "entries": [
     {
      "id": "xo-each",
@@ -3600,6 +3600,50 @@
      },
      "guide": "own-control.html",
      "keywords": "scroll reveal animate viewport visible intersection lazy"
+    },
+    {
+     "id": "xo-can",
+     "name": "xo-can",
+     "kind": "directive",
+     "category": "Actions",
+     "package": "@xoong/auth",
+     "summary": "On any element: it is shown only when the person may call an operation.",
+     "description": "On any element: it is shown only when the person may call an operation. The value names it (`xo-can=\"listAuditEvents\"`); with no value it is the operation of the same element's xo-click. Decided by the scopes of the operation's `security`, or by the operation the hints mark `auth.permissions`. Hidden (`hidden`) while the person is not known. Presentation only: the backend still refuses what is not allowed (@xoong/auth).",
+     "applies": "Any element.",
+     "value": "An operation (operationId or `METHOD /path`). With none, the operation of the element's own `xo-click`.",
+     "values": null,
+     "notes": [
+      "Decided by the scopes in the operation's `security`, or by the operation the hints name `auth.permissions`. No request for scopes.",
+      "The element is `hidden` while the person is not known; `xo-can-else=\"disable\"` sets `disabled` and `aria-disabled` instead.",
+      "Presentation only: the backend still refuses. `xoong check` warns when the operation has no `security` (XO195)."
+     ],
+     "example": {
+      "lang": "html",
+      "code": "<xo-view get=\"getPerson\" p-id=\"1\"><button xo-click=\"updatePerson\" xo-can>Edit</button></xo-view>\n<a href=\"/admin\" xo-can=\"updatePerson\" xo-can-else=\"disable\">Admin</a>"
+     },
+     "guide": null,
+     "keywords": "permission role scope hide show allowed forbidden 403 authorize"
+    },
+    {
+     "id": "xo-can-else",
+     "name": "xo-can-else",
+     "kind": "directive",
+     "category": "Actions",
+     "package": "@xoong/auth",
+     "summary": "With xo-can: `xo-can-else=\"disable\"` sets `disabled` and `aria-disabled` instead of hiding the element.",
+     "description": "With xo-can: `xo-can-else=\"disable\"` sets `disabled` and `aria-disabled` instead of hiding the element.",
+     "applies": "An element with `xo-can`.",
+     "value": "`disable`.",
+     "values": [
+      "disable"
+     ],
+     "notes": [],
+     "example": {
+      "lang": "html",
+      "code": "<xo-view get=\"getPerson\" p-id=\"1\"><button xo-click=\"updatePerson\" xo-can xo-can-else=\"disable\">Edit</button></xo-view>"
+     },
+     "guide": null,
+     "keywords": "permission disable disabled instead of hidden"
     },
     {
      "id": "xo-add",
@@ -4650,7 +4694,7 @@
    "id": "api",
    "label": "JavaScript API",
    "summary": "The functions and objects you import when HTML is not enough.",
-   "count": 47,
+   "count": 49,
    "entries": [
     {
      "id": "api-configure",
@@ -5530,6 +5574,72 @@
      },
      "guide": "arch-routing.html",
      "keywords": "location path params query url"
+    },
+    {
+     "id": "api-configure-auth",
+     "name": "configureAuth",
+     "kind": "api",
+     "package": "@xoong/auth",
+     "import": "@xoong/auth",
+     "type": "function",
+     "signature": "configureAuth({ api, clientId?, persist?, signInPath?, callbackPath?, scopes? })",
+     "returns": "{ auth, client }",
+     "declaration": "function configureAuth(options: AuthOptions): { auth: import('./state.js').Auth; client: any };",
+     "summary": "Sign people in from the security schemes of the document.",
+     "description": "Returns the options to give `configure()`: the credential, one shared refresh for every request that answers 401, and the sign-in redirect. A cookie session needs nothing else; OAuth needs `clientId` and uses the authorization code with PKCE; a bearer token comes from the operation the hints name `auth.login`.",
+     "params": [
+      {
+       "name": "api",
+       "type": "object",
+       "description": "The contents of `.xoong/operations.json`."
+      },
+      {
+       "name": "clientId",
+       "type": "string",
+       "description": "OAuth: the client id of the app (never in the document)."
+      },
+      {
+       "name": "persist",
+       "type": "'memory' | 'session'",
+       "description": "Where a token is kept. Default memory; never localStorage."
+      },
+      {
+       "name": "signInPath",
+       "type": "string",
+       "description": "The sign-in route. Default `/login`."
+      },
+      {
+       "name": "callbackPath",
+       "type": "string",
+       "description": "OAuth: the path that receives the code. Default `/auth/callback`."
+      }
+     ],
+     "example": {
+      "lang": "js",
+      "code": "import { configure } from '@xoong/data';\nimport { configureAuth } from '@xoong/auth';\n\nconfigure(configureAuth({ api, clientId: 'my-app' }).client);"
+     },
+     "guide": null,
+     "keywords": "login oauth pkce token cookie session refresh 401 bearer"
+    },
+    {
+     "id": "api-auth",
+     "name": "auth",
+     "kind": "api",
+     "package": "@xoong/auth",
+     "import": "@xoong/auth",
+     "type": "property",
+     "signature": "auth",
+     "returns": null,
+     "declaration": "const auth: Auth;",
+     "summary": "Who is signed in.",
+     "description": "`auth.status` (`unknown`, `signed-in`, `signed-out`), `auth.user` and `auth.scopes` are signals; `signIn(returnTo)`, `signOut()` and `allows(operation, record?)` are functions.",
+     "params": [],
+     "example": {
+      "lang": "js",
+      "code": "await auth.signOut();\nif (auth.status.value === 'signed-in') console.log(auth.user.value);"
+     },
+     "guide": null,
+     "keywords": "user status signed in out login logout scopes permissions"
     },
     {
      "id": "api-configure-i18n",

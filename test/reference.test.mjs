@@ -113,6 +113,7 @@ describe('reference.json', () => {
       forms: ['normalize', 'isoToLocal', 'localToIso', 'parsePath', 'pathKey', 'getAt', 'setAt', 'nodeAt', 'variant', 'coerce', 'defaults', 'validate', 'checkValue', 'resetMessages', 'message'],
       richtext: ['isSafeLink', 'isSafeImage', 'textOf', 'getRichtextProfile', 'profileAllows'],
       ui: [],
+      auth: [],
     };
     const names = new Set(group('api').flatMap((e) => [e.name, e.name.split('.')[0]]));
     for (const [dir, internal] of Object.entries(INTERNAL)) {
@@ -154,6 +155,7 @@ describe('the examples of the reference', () => {
     const out = mkdtempSync(join(tmpdir(), 'xoong-ref-'));
     await sync('site/demo/openapi.json', { out, hints: 'site/demo/xoong.hints.json' });
     table = JSON.parse(read(join(out, 'operations.json')));
+    table.operations.updatePerson.security = [{ session: [] }]; // the demo API has no security: the examples of xo-can need an operation that has
   });
   const entries = reference.groups.flatMap((g) => g.entries);
 

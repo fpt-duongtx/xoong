@@ -1,6 +1,6 @@
 # ADR-0024: `xo-can`, showing only what the person may do
 
-Status: Proposed. Builds on [ADR-0023](0023-auth-from-security-schemes.md).
+Status: Accepted. Implemented in `@xoong/auth` (see [Differences from this ADR](#differences-from-this-adr)). Builds on [ADR-0023](0023-auth-from-security-schemes.md).
 
 ## Context
 
@@ -50,3 +50,11 @@ person may call it.**
 
 Role or policy languages on the client, field-level permissions in forms (a later extension of `x-xoong-can`), and hiding whole routes (that is
 `auth` on the route, ADR-0023, or a `router.guard`).
+
+## Differences from this ADR
+
+* **Per-record answers** (`can`, `x-xoong-can` in a record) are read by `auth.allows(operation, record)` in script; the element does not find the record of its enclosing view by itself yet.
+* **`<xo-table>` columns** bound to an operation the person cannot call are not left out yet; row and bulk-action buttons with `xo-can` work like any button.
+* **`xoong check-backend` does not test the shape of the permissions operation yet.** `auth.permissions` accepts a list of operation ids or `"METHOD /path"`, `{ "permissions": [...] }`, `{ "can": [...] }` or `{ "deleteUser": true }`.
+* **The attribute is listed in `XO_CORE_ATTRIBUTES`** (`xo-can`, `xo-can-else`) so every tool knows it, and implemented in `@xoong/auth`; without `import '@xoong/auth'` it does nothing.
+* `xoong check` findings: XO195 (the operation has no `security` and no permissions hint) and XO196 (no operation, or `xo-can-else` alone); an unknown operation is XO201 and a value other than `disable` is XO271.

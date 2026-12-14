@@ -1,6 +1,6 @@
 # ADR-0023: Sign-in on the client, configured from the document's security schemes
 
-Status: Proposed.
+Status: Accepted. Implemented in `@xoong/auth`; see [Differences from this ADR](#differences-from-this-adr) and the guide [auth.md](../auth.md).
 
 ## Context
 
@@ -61,3 +61,14 @@ the **client** half only: getting a credential, attaching it, renewing it, and l
 
 Server-side sessions and permission checks (the backend's), a hosted identity service, sign-up and password-reset screens (recipes over the
 app's own operations), social-login buttons, and multi-factor flows beyond what the identity provider's own pages do.
+
+## Differences from this ADR
+
+* **`configureAuth` returns the options, it does not install itself.** `configure(configureAuth({ api, ... }).client)` (or `createClient`): the options carry `headers`, `onUnauthorized`, `credentials` and a wrapped `fetch`. The shared refresh and the single retry live in that `fetch`, because `@xoong/data` has no hook between "the answer was 401" and "the error is thrown". `@xoong/data` is unchanged. Your own `headers()` (synchronous here) and `onUnauthorized` still run.
+* **`operations.json` leaves `security` out for a public operation** (instead of `[]`), and has `securitySchemes` and `auth` (the hints) only when the document or the hints have them. An operation with an empty alternative (`security: [{}, ...]`) is public too.
+* **Retry rule:** GET, HEAD, OPTIONS, PUT and DELETE are repeated after a refresh; any other method only when its operation has an idempotency key (the `idempotencyKeys` hint).
+* **`@xoong/ui` depends on `@xoong/auth`** (only `@xoong/auth/state`, a signal and a few functions) so that `auth="required"` works without the router importing the whole package. `auth="none"` opts a route out when the router says `required`.
+* **A cookie session with no `auth.me` operation is taken as signed in** until a request answers 401, so `auth="required"` does not flash the sign-in page.
+* **Size:** 4.6 KB gzip as unminified code, above the 3 KB target (the budget in `test/architecture.test.mjs` says why).
+* **Findings:** XO190 (undefined scheme), XO191 (no way to get a credential), XO192 (an OAuth flow the client refuses), XO193 (an `auth` hint that names nothing) in `doctor`; XO194 (a secured operation on a route without `auth`, within one file) in `check`.
+* **Not done:** the ID token's claims are decoded, not verified (they are for display; the backend verifies); `openIdConnect` discovery is read at sign-in time only; no `localStorage` option at all.

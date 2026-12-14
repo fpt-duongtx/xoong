@@ -2,6 +2,7 @@
 import { swagger2ToOpenApi3 } from './swagger2.js';
 import { bodySchemaOf } from './body-schema.js';
 import { nearest } from '@xoong/core/closest';
+import { analyzeSecurity, securityProblems } from './security.js';
 /**
  * OpenAPI 3.x (JSON) -> xoong tables.
  * Produces:
@@ -14,7 +15,7 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 /** Operations a document may declare that xoong does not generate (XO113). */
 const UNGENERATED_METHODS = ['head', 'options', 'trace'];
 /** The keys of xoong.hints.json. A key that is not one of these is a typo that would silently do nothing (XO171). */
-export const HINT_KEYS = ['idNames', 'schemas', 'unwrap', 'idempotencyKeys', 'fields', 'paths', 'operationIds'];
+export const HINT_KEYS = ['idNames', 'schemas', 'unwrap', 'idempotencyKeys', 'fields', 'paths', 'operationIds', 'auth'];
 const MAX_DEPTH = 60; // schemas nest far less than this; deeper means a cycle
 const refName = (ref) => {
   const seg = ref.slice(ref.lastIndexOf('/') + 1);
@@ -264,6 +265,9 @@ export function analyze(doc, { hints } = {}) {
   // --- operations
   const operations = {};
   const used = new Set();
+  const securedIds = [];
+  const mentioned = new Map(); // scheme name -> where it is used (XO190)
+  const security = analyzeSecurity(doc, hints, Object.values(doc.paths ?? {}).flatMap((item) => METHODS.map((m) => item?.[m]?.operationId).filter(Boolean)));
   /** What the document asks for that xoong does not do, by kind: one XO113 per kind (see `unsupportedProblems`). */
   const unsupported = { header: [], cookie: [], method: [], style: [], server: [] };
   for (const [path, item] of Object.entries(doc.paths ?? {})) {
@@ -330,8 +334,12 @@ export function analyze(doc, { hints } = {}) {
       const builtBodyNode = bodySchema && !multipart ? bodySchemaOf(bodySchema, schemas, hints, lost) : undefined;
       const builtBody = () => builtBodyNode;
       for (const where of new Set(lost)) problems.push({ level: 'warn', code: 'XO161', where: `${method.toUpperCase()} ${path}`, message: `a union in ${where} cannot be told apart, so a generated form draws it as free-form`, fix: 'Add a discriminator (propertyName; inline members also need the fixed value of that property) or give each member a property with a different fixed value (const or a one-value enum)' });
+      const requirements = security.requirements(o);
+      if (requirements) securedIds.push(id);
+      for (const r of [...(o.security ?? doc.security ?? [])]) for (const name of Object.keys(r ?? {})) if (!mentioned.has(name)) mentioned.set(name, `${method.toUpperCase()} ${path}`);
       operations[id] = {
         id, method: method.toUpperCase(), path,
+        ...(requirements ? { security: requirements } : {}),
         ...(params.some((p) => p.in === 'query') ? { query: params.filter((p) => p.in === 'query').map((p) => p.name) } : {}),
         ...(hasBody ? { body: true } : {}),
         ...(multipart ? { multipart: true } : {}),
@@ -348,6 +356,7 @@ export function analyze(doc, { hints } = {}) {
   }
 
   problems.push(...unsupportedProblems(unsupported, doc.servers?.[0]?.url));
+  problems.push(...security.problems, ...securityProblems(security, securedIds, mentioned));
 
   for (const key of Object.keys(hints?.fields ?? {})) {
     const dot = key.indexOf('.');
@@ -366,7 +375,7 @@ export function analyze(doc, { hints } = {}) {
       problems.push({ level: 'warn', code: 'XO140', where: `#/components/schemas/${name}`, message: `${name} has "${candidate}" but is not treated as an entity, so it is stored inline and not shared between screens`, fix: `If instances repeat across responses, add a hint { "schemas": { "${name}": { "id": "${candidate}" } } } (or "x-xoong-id" in the document); otherwise ignore` });
     }
   }
-  return { operations, entities, schemas, problems };
+  return { operations, entities, schemas, problems, securitySchemes: security.schemes, auth: security.auth };
 }
 
 /**
@@ -553,6 +562,12 @@ export function generateDts(a) {
     out.push(`  ${ident(o.id)}: { method: ${JSON.stringify(o.method)}; path: ${JSON.stringify(o.path)}; params: ${paramsT}; body: ${t.bodySchema ? tsType(t.bodySchema, 2, names) : 'never'}; response: ${t.okSchema ? tsType(t.okSchema, 2, names) : 'void'} };`);
   }
   out.push('}\n');
+  const schemeNames = Object.keys(a.securitySchemes ?? {});
+  if (schemeNames.length) { // what the client may ask for: configureAuth({ scopes }) and xo-can read these names
+    const scopes = [...new Set(Object.values(a.operations).flatMap((o) => (o.security ?? []).flatMap((r) => Object.values(r).flat())))].sort();
+    out.push(`export type SecuritySchemeName = ${schemeNames.map((n) => JSON.stringify(n)).join(' | ')};`);
+    out.push(`export type Scope = ${scopes.length ? scopes.map((n) => JSON.stringify(n)).join(' | ') : 'never'};\n`);
+  }
   return out.join('\n');
 }
 
@@ -560,5 +575,5 @@ export function generateDts(a) {
 export function runtimeTable(a) {
   const operations = {};
   for (const [id, { _types, ...rest }] of Object.entries(a.operations)) operations[id] = rest;
-  return { version: 1, operations, entities: a.entities };
+  return { version: 1, operations, entities: a.entities, ...(Object.keys(a.securitySchemes ?? {}).length ? { securitySchemes: a.securitySchemes } : {}), ...(a.auth && Object.keys(a.auth).length ? { auth: a.auth } : {}) };
 }
