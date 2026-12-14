@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { scaffold, pickListScreen, listScreenHtml } from '../src/scaffold.js';
 import { analyze } from '../src/openapi.js';
-import { checkHtml } from '../src/check.js';
+import { checkHtml, checkFiles } from '../src/check.js';
 import { sync } from '../src/commands.js';
 
 const fixture = new URL('./fixture.json', import.meta.url).pathname;
@@ -21,17 +21,18 @@ describe('xoong new', () => {
     for (const [name, range] of wanted) expect(range, name).toBe(own);
   });
 
-  it('creates a project whose first screen passes `xoong check` against its own generated table', async () => {
+  it('creates a project with the screens of every resource (xoong generate), and they pass `xoong check` against its own table', async () => {
     const dir = join(await mkdtemp(join(tmpdir(), 'xoong-new-')), 'my-app');
     const result = await scaffold(dir, { spec: fixture });
     expect(result.screen).toBe('GET /users');
-    for (const f of ['package.json', 'index.html', 'src/main.ts', 'src/app.css', 'xoong.config.json', 'xoong.hints.json', 'openapi.json', '.xoong/operations.json', '.xoong/api.d.ts', 'test/index.spec.mjs']) await access(join(dir, f));
-    const html = await readFile(join(dir, 'index.html'), 'utf8');
-    expect(html).toContain('<xo-view get="GET /users">');
-    expect(html).toContain('<tr xo-each=".">');
-    expect(html).toMatch(/<td>\{id\}<\/td><td>\{name\}<\/td><td>\{role\}<\/td>/);
+    expect(result.resources).toEqual(['users', 'orders']);
+    for (const f of ['package.json', 'index.html', 'src/main.ts', 'src/app.css', 'xoong.config.json', 'xoong.hints.json', 'openapi.json', '.xoong/operations.json', '.xoong/api.d.ts', 'test/index.spec.mjs', 'screens/users/list.html']) await access(join(dir, f));
+    expect(await readFile(join(dir, 'index.html'), 'utf8')).toContain('<template xo-route="/users" layout="shell" title="Users" src="/screens/users/list.html"></template>');
+    expect(await readFile(join(dir, 'src/main.ts'), 'utf8')).toContain("import '@xoong/ui';");
     const table = JSON.parse(await readFile(join(dir, '.xoong/operations.json'), 'utf8'));
-    expect(checkHtml(html, table, 'index.html')).toEqual([]);
+    const cwd = process.cwd();
+    process.chdir(dir);
+    try { expect((await checkFiles(['.'], table, { exclude: ['test', 'src'] })).findings).toEqual([]); } finally { process.chdir(cwd); }
     expect(JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')).name).toBe('my-app');
   });
 

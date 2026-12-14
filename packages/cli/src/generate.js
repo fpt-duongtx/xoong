@@ -101,7 +101,10 @@ export function findResources(a) {
       if (res.path.startsWith(prefix) && !res.path.slice(prefix.length).includes('/')) { parent.children.push({ res, param: parent.param }); res.parent = parent; }
     }
   }
-  const resources = [...byPath.values()].filter((r) => !r.parent);
+  // a collection whose path has a parameter is drawn only on its parent's detail screen: on its own it would have no value for the parameter
+  const resources = [...byPath.values()].filter((r) => !r.parent && !r.path.includes('{'));
+  const orphans = new Set([...byPath.values()].filter((r) => !r.parent && r.path.includes('{')).flatMap((r) => [r.list, r.create, r.read, r.update, r.remove, ...r.actions.map((x) => x.op)]).filter(Boolean).map((o) => /** @type {Op} */ (o).id));
+  for (const id of orphans) used.delete(id);
   const slugs = new Map();
   for (const r of resources) slugs.set(r.slug, (slugs.get(r.slug) ?? 0) + 1);
   for (const r of resources) if ((slugs.get(r.slug) ?? 0) > 1) r.slug = r.path.split('/').filter((s) => s && !isParam(s)).join('-').toLowerCase().replace(/[^a-z0-9-]+/g, '-');
@@ -154,7 +157,7 @@ export function screensOf(/** @type {Resource} */ r) {
     files[`${dir}/detail.html`] = [
       `<p><a href="${route(r)}">${esc(r.title)}</a></p>`,
       `<xo-view get="${esc(r.read.id)}" p-${esc(p)}=":${esc(p)}">`, loading('  '),
-      `  <h1>${esc(words(r.one))} {${esc(r.fields.find((f) => /^(name|title|label|email)$/.test(f.name))?.name ?? p)}}</h1>`,
+      (() => { const named = r.fields.find((f) => /^(name|title|label|email)$/.test(f.name))?.name; return named ? `  <h1>{${esc(named)}}</h1>` : `  <h1>${esc(words(r.one))} {${esc(p)}}</h1>`; })(),
       '  <dl>', ...r.fields.map((f) => `    <dt>${esc(f.label)}</dt><dd>${cell(f)}</dd>`), '  </dl>',
       ...(actions.length ? ['  <p>', ...actions.map((x) => `    ${x}`), '  </p>'] : []),
       '</xo-view>', ...children, '',
@@ -274,6 +277,9 @@ export async function generate(source, { dir = '.', hints, only = [], dry = fals
     notes.push(...n);
     if (html !== before) files.push({ path: 'index.html', content: html, action: 'update' });
   }
+  // the routes are addresses of their own: the dev server must answer them with index.html (a reload, a shared link)
+  const config = await readFile(join(dir, 'xoong.config.json'), 'utf8').then(JSON.parse, () => null);
+  if (resources.length && config?.spa !== true) notes.push('xoong.config.json: set "spa": true, so `xoong dev` answers a route address such as /' + resources[0].slug + ' with index.html (reloads and shared links)');
   // every file written must pass `xoong check`: a finding here is a bug of the generator, reported rather than hidden
   const routeOf = new Map(resources.flatMap((r) => routesOf(r).map((line) => [/src="\/([^"]+)"/.exec(line)?.[1], { route: /xo-route="([^"]+)"/.exec(line)?.[1] ?? '/', auth: r.list.security ? 'required' : '' }])));
   const findings = files.filter((f) => f.action !== 'skip').flatMap((f) => {

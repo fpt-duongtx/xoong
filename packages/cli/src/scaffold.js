@@ -5,6 +5,7 @@ import { join, basename, resolve } from 'node:path';
 import { analyze, runtimeTable, generateDts } from './openapi.js';
 import { load } from './commands.js';
 import { htmlData } from './html-data.js';
+import { findResources, generate } from './generate.js';
 
 const SCALAR = new Set(['string', 'integer', 'number', 'boolean']);
 const refName = (r) => r.slice(r.lastIndexOf('/') + 1);
@@ -85,6 +86,9 @@ export async function scaffold(dir, { spec, title, link }) {
   const a = analyze(doc);
   const name = basename(target).toLowerCase().replace(/[^a-z0-9-]/g, '-') || 'xoong-app';
   const pick = pickListScreen(a);
+  // every resource gets its screens (ADR-0028); the single list screen stays for a document that has no resource
+  const first = findResources(a).resources[0];
+  const secured = Object.keys(a.securitySchemes ?? {}).length > 0;
   const heading = title ?? doc.info?.title ?? name;
   // The packages are released together under one version: the project asks for the version of this CLI, not `*` (which npm reads as `latest`, an older release than `next`)
   const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -97,20 +101,20 @@ export async function scaffold(dir, { spec, title, link }) {
     'package.json': JSON.stringify({
       name, version: '0.0.0', private: true, type: 'module',
       scripts: { dev: 'xoong dev', sync: 'xoong sync openapi.json --hints xoong.hints.json', check: 'xoong check index.html', test: 'vitest run' },
-      dependencies: { '@xoong/core': pkg('core'), '@xoong/data': pkg('data'), '@xoong/ui': pkg('ui') },
+      dependencies: { '@xoong/core': pkg('core'), '@xoong/data': pkg('data'), '@xoong/ui': pkg('ui'), ...(first && secured ? { '@xoong/auth': pkg('auth') } : {}) },
       devDependencies: { '@xoong/cli': pkg('cli'), '@xoong/test': pkg('test'), vitest: '*', 'happy-dom': '*' },
       // The packages depend on each other by name: point those names at the checkout too.
-      ...(link ? { overrides: Object.fromEntries(['core', 'data', 'forms', 'ui', 'cli', 'test', 'server'].map((n) => [`@xoong/${n}`, pkg(n)])) } : {}),
+      ...(link ? { overrides: Object.fromEntries(['core', 'data', 'forms', 'ui', 'cli', 'test', 'server', ...(first && secured ? ['auth'] : [])].map((n) => [`@xoong/${n}`, pkg(n)])) } : {}),
     }, null, 2) + '\n',
-    'xoong.config.json': JSON.stringify({ port: 5173, proxy: { '/api': 'http://localhost:8080' } }, null, 2) + '\n',
+    'xoong.config.json': JSON.stringify({ port: 5173, ...(first ? { spa: true } : {}), proxy: { '/api': 'http://localhost:8080' } }, null, 2) + '\n', // spa: the router's addresses answer with index.html
     'xoong.hints.json': JSON.stringify({ idNames: ['id'] }, null, 2) + '\n',
-    'index.html': listScreenHtml(pick, heading),
+    'index.html': first ? '' : listScreenHtml(pick, heading), // with resources, \`xoong generate\` writes it below
     'src/main.ts': `import { configure } from '@xoong/data';
 import '@xoong/data/view';
-import operations from '/.xoong/operations.json' with { type: 'json' };
+${first ? "import '@xoong/ui';\n" : ''}${first && secured ? "import { configureAuth } from '@xoong/auth';\n" : ''}import operations from '/.xoong/operations.json' with { type: 'json' };
 
 // The generated table describes every operation; requests go through the dev proxy (see xoong.config.json).
-configure({ api: operations, baseUrl: '/api' });
+${first && secured ? "configure(configureAuth({ api: operations, baseUrl: '/api' }).client);   // the security schemes of the document: see docs/auth.md" : "configure({ api: operations, baseUrl: '/api' });"}
 
 // Mutation failures arrive as bubbling events; show them however you like.
 document.addEventListener('xo-error', (event) => console.warn((event as CustomEvent).detail));
@@ -125,7 +129,23 @@ th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--border
     'vitest.config.mjs': `import { defineConfig } from 'vitest/config';
 export default defineConfig({ test: { environment: 'happy-dom', include: ['test/**/*.spec.{mjs,js,ts}'] } });
 `,
-    'test/index.spec.mjs': pick ? `import { it, expect, afterEach } from 'vitest';
+    'test/index.spec.mjs': first ? `import { it, expect, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { mount, mockApi } from '@xoong/test';
+import '@xoong/ui'; // <xo-table>, <xo-form>
+import operations from '../.xoong/operations.json';
+
+let screen;
+afterEach(() => screen?.unmount());
+
+it('shows the ${esc(first.path)} list', async () => {
+  const api = mockApi(operations, { ${JSON.stringify(first.list.id)}: () => ${first.of === '.' ? '[]' : `({ ${JSON.stringify(first.of)}: [] })`} });
+  const html = readFileSync('screens/${first.slug}/list.html', 'utf8').match(/<xo-view[\\s\\S]*<\\/xo-view>/)[0];
+  screen = await mount(html, { api });
+  expect(api.unhandled).toEqual([]);
+  expect(screen.errors).toEqual([]);
+});
+` : pick ? `import { it, expect, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { mount, mockApi } from '@xoong/test';
 import operations from '../.xoong/operations.json';
@@ -161,5 +181,7 @@ npm test
   await writeFile(join(target, '.xoong', 'operations.json'), JSON.stringify(table, null, 2) + '\n');
   await writeFile(join(target, '.xoong', 'xoong.html-data.json'), JSON.stringify(htmlData(table), null, 2) + '\n');
   await writeFile(join(target, '.xoong', 'api.d.ts'), generateDts(a));
-  return { dir: target, screen: pick ? `${pick.operation.method} ${pick.operation.path}` : null, files: Object.keys(files).filter((f) => files[f]).concat('openapi.json', '.xoong/operations.json', '.xoong/xoong.html-data.json', '.xoong/api.d.ts') };
+  const screens = first ? await generate(join(target, 'openapi.json'), { dir: target, title: heading }) : null;
+  return { dir: target, screen: first ? `GET ${first.path}` : pick ? `${pick.operation.method} ${pick.operation.path}` : null, resources: screens?.resources.map((r) => r.slug) ?? [],
+    files: Object.keys(files).filter((f) => files[f]).concat('openapi.json', '.xoong/operations.json', '.xoong/xoong.html-data.json', '.xoong/api.d.ts', ...(screens?.files.map((f) => f.path) ?? [])) };
 }
