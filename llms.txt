@@ -14,7 +14,7 @@ no virtual DOM, JSX, hooks or required build.
 7. Everything that reads or writes data lives INSIDE an `<xo-view>`: `xo-click`, `xo-submit`, `xo-param`, `<xo-form>`, `<xo-table>`, `<xo-pager>` do nothing outside one (no error either). A view without `get` is fine around an add form; an edit form goes directly inside the `<xo-view get>` that loads the record.
 
 ## Project setup
-    xoong new my-app --spec openapi.json      # scaffold + first list screen
+    xoong new my-app --spec openapi.json      # scaffold + every screen (xoong generate: list/detail/new/edit per resource, keeps your files)
     xoong sync openapi.json --hints xoong.hints.json   # writes .xoong/operations.json, api.d.ts
     xoong dev [--base /p]  # static server, API proxy, .ts (xoong.config.json; allowedHosts "*")
     xoong check index.html  # lint screens against the API

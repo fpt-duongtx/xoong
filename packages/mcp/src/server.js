@@ -13,6 +13,7 @@
  *   change_model      add, rename, change or remove entities and fields of the model, the same operations as `xoong model add-field` and the others (preview unless apply is true)
  *   convert_api       turn a Postman collection, a HAR file, a .proto file with google.api.http or a Swagger 2 document into the project's API (preview unless apply is true)
  *   upgrade_preview   the diff and notes the codemods of the breaking changes make on given files (nothing is written)
+ *   generate_screens  the list, detail, new and edit screens `xoong generate` would write for each resource of the API document (nothing is written)
  *   mock_status       which tables `xoong mock` infers from the API document, which operations it answers from examples, and the findings (reads only)
  *   search_docs       find a term in the docs (the ones that ship with this package, and the project's own folder when one is given)
  */
@@ -24,6 +25,7 @@ import { SYNTAX, explainSyntax } from '@xoong/cli/html-data';
 import { previewConversion, sync } from '@xoong/cli/commands';
 import { FORMAT_NAMES } from '@xoong/cli/convert';
 import { upgrade } from '@xoong/cli/upgrade';
+import { generate } from '@xoong/cli/generate';
 import { inferMock, describeMock, readHintsFile } from '@xoong/cli/mock';
 import { MODEL_ACTIONS, ModelError, parseModel, formatModel, applyModelEdit } from '@xoong/cli/model';
 
@@ -147,6 +149,11 @@ export const TOOLS = [
     from: { type: 'string', description: 'The version the project was written for, such as 0.0.60. Default: the version in the lockfile.' },
     to: { type: 'string', description: 'The version to upgrade to. Default: the version of @xoong/cli.' },
   }, required: ['files'] } },
+  { name: 'generate_screens', description: 'The screens `xoong generate` would write from the API document: for each resource (a collection with a list operation) a list, a detail, a new and an edit screen as route files, and the router page that joins them, with auth="required" and xo-can where the document asks for a credential. Nothing is written: show the plan to the person, adapt it, then write the files or run `xoong generate`. Every file has passed `check`; findings would mean a bug of the generator.', inputSchema: { type: 'object', properties: {
+    path: { type: 'string', description: 'The API document (relative to the project folder), as given to `xoong sync`.' },
+    hints: { type: 'string', description: 'The path of the hints file given to sync.' },
+    only: { type: 'array', items: { type: 'string' }, description: 'Only these resources (the last word of the collection path, such as "users").' },
+  }, required: ['path'] } },
   { name: 'mock_status', description: 'Which tables `xoong mock` infers from the API document (the OpenAPI document, or a converted Postman, HAR or proto source), which operations it answers from the document\'s examples instead, and the findings (XO293 to XO296: explain_error says what each means). It starts nothing and writes nothing. Use it to know which screens will have live data in `xoong dev --mock`.', inputSchema: { type: 'object', properties: {
     path: { type: 'string', description: 'The document (relative to the project folder): a file, or a folder with an openapi file. Default: the "spec" of xoong.config.json is not read here, so name it.' },
     hints: { type: 'string', description: 'The path of a hints file; its "mock" key turns an operation into a named write of one record.' },
@@ -221,6 +228,13 @@ export function createServer(ctx) {
         try {
           const r = await upgrade({ from: typeof args.from === 'string' ? args.from : undefined, to: typeof args.to === 'string' ? args.to : undefined, only: Object.fromEntries(files.map((f) => [f.path, f.source])), operations: await ctx.operations().catch(() => undefined) });
           return text(JSON.stringify({ from: r.from, to: r.to, codemods: r.codemods.map((c) => c.id), changed: r.files.map((f) => ({ path: f.path, applied: f.applied, diff: f.diff, after: f.after })), notes: r.notes, check: { errors: r.check.errors, findings: r.check.findings }, next: r.files.length ? 'apply the "after" text of each file, then call check' : 'nothing to change in these files' }, null, 2));
+        } catch (e) { return text(`${e instanceof Error ? e.message : e}`, true); }
+      }
+      case 'generate_screens': {
+        if (typeof args.path !== 'string' || !args.path.trim()) return text('generate_screens needs the "path" of the API document', true);
+        try {
+          const r = await generate(args.path, { dry: true, hints: typeof args.hints === 'string' ? args.hints : undefined, only: Array.isArray(args.only) ? args.only.map(String) : [] });
+          return text(JSON.stringify({ resources: r.resources, files: r.files.map((f) => ({ path: f.path, action: f.action, content: f.content })), notes: r.notes, notDrawn: r.notDrawn.map((o) => `${o.method} ${o.path} (${o.id})`), findings: r.findings, next: 'show the plan, then run `xoong generate` (it keeps existing files) or write the files yourself' }, null, 2));
         } catch (e) { return text(`${e instanceof Error ? e.message : e}`, true); }
       }
       case 'mock_status': {

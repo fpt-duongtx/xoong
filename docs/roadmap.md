@@ -31,6 +31,7 @@ criteria pass.
 | [ADR-0025](decisions/0025-offline.md) | `@xoong/offline`: service worker from the build, cached safe reads, a queue of idempotent writes | Real apps |
 | [ADR-0026](decisions/0026-mock-backend-from-any-document.md) | `xoong mock`: a model inferred from any document, seeded, on the dev backend's SQLite; multi-file `load()` | 0.2 Data basics (a start without a backend) |
 | [ADR-0027](decisions/0027-codemods.md) | Codemods per breaking change, `xoong upgrade`, the changelog rule | 0.8 Upgrades |
+| [ADR-0028](decisions/0028-generate-screens.md) | `xoong generate`: list, detail, new and edit screens per resource; `xoong new` uses it | 0.5 Admin (a whole app from the document) |
 
 ## Next (no decision written yet)
 
@@ -48,7 +49,7 @@ Ordered by what a real app needs first. Each gets an ADR when it is picked up.
 | HAR recording in `xoong dev` | The proxy writes the HAR that ADR-0018 converts | `@xoong/cli` |
 | CDN purge on invalidation | ADR-0020 tags sent to a CDN's purge API | `@xoong/server` |
 | Theme presets | More presets in the brand kit for the theme builder | `design/brand-kit` |
-| App studio | A visual start for a whole app; see [research/app-studio.md](research/app-studio.md) | `@xoong/cli` (`xoong studio`) |
+| App studio | A visual start for a whole app (phase 2 runs `xoong generate`); see [research/app-studio.md](research/app-studio.md) | `@xoong/cli` (`xoong studio`) |
 
 Low priority, recipes rather than packages: charts beyond `xo-chart`, maps, text and scroll effects (the widgets recipe of ADR-0022), Excel and PDF export, GraphQL (needs its own ADR first).
 

@@ -17,7 +17,8 @@
     "./commands": "./src/commands.js",
     "./backend": "./src/backend-handler.js",
     "./upgrade": "./src/upgrade.js",
-    "./mock": "./src/mock.js"
+    "./mock": "./src/mock.js",
+    "./generate": "./src/generate.js"
   },
   "license": "MIT",
   "dependencies": {

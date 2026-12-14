@@ -1,6 +1,9 @@
 # ADR-0028: `xoong generate`: screens from the contract
 
-Status: Proposed. Follows [ADR-0008](0008-admin-set.md) (the admin set), [ADR-0023](0023-auth-from-security-schemes.md) (auth) and
+Status: Accepted, implemented in 0.0.66 (`xoong generate`, `xoong new` through it, `xoong check` of route files, MCP `generate_screens`). Differences:
+the input is the document and hints read the way `xoong sync` reads them (`loadSource` and `analyze`), because `operations.json` has no field
+lists (point 1); a collection whose path has a parameter is drawn only on its parent's detail screen; `xoong check` checks a route file as the
+content of its route; generated pages need `"spa": true`, which `xoong new` sets and `generate` reminds of. Follows [ADR-0008](0008-admin-set.md) (the admin set), [ADR-0023](0023-auth-from-security-schemes.md) (auth) and
 [ADR-0024](0024-xo-can.md) (`xo-can`); prerequisite of the app studio ([research/app-studio.md](../research/app-studio.md), phase 2).
 
 ## Context
@@ -18,8 +21,8 @@ the place where xoong can be much faster than they are, without adding a runtime
 **`xoong generate` writes plain HTML screens (list, detail, new, edit) for each resource of the synced contract, plus the router that
 connects them. The files belong to the project from then on: the command never overwrites one without `--force`.**
 
-1. **Input is the synced table** (`.xoong/operations.json`), not the document: hints (`idNames`, `unwrap`, `fields`, `auth`) have already been
-   applied, and there is no second reader of OpenAPI. Without the table the command says to run `xoong sync` first.
+1. **Input is the document and the hints, read as `xoong sync` reads them** (the same `loadSource` and `analyze`), so hints (`idNames`, `unwrap`,
+   `fields`, `auth`) apply and there is no second reader of OpenAPI. (Proposed as the synced table; it has no field lists.)
 2. **A resource** is a collection path with a list operation (`GET /things`, an array or `{ items: [] }` of objects), and, when present:
    - create (`POST /things`);
    - read (`GET /things/{id}`);
