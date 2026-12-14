@@ -43,7 +43,7 @@
  */
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { excluder } from './exclude.js';
-import { join, extname, relative } from 'node:path';
+import { join, extname, relative, dirname, resolve } from 'node:path';
 import { parse } from 'parse5';
 import { nearest } from '@xoong/core/closest';
 import { XO_ATTRIBUTES, XO_ELEMENTS, XO_UI_ATTRIBUTES, XO_UI_ELEMENTS, XO_LAYOUT_ELEMENTS, XO_CONTROL_ATTRIBUTES, XO_CONTROL_ELEMENTS, XO_CORE_ATTRIBUTES } from '@xoong/core/syntax';
@@ -543,13 +543,46 @@ export async function collectHtml(paths, { exclude } = {}) {
   return out.sort();
 }
 
+/**
+ * The route files of the pages: `<template xo-route="/users/:id" src="/screens/users/detail.html">` maps that file to its route, so the file is
+ * checked as the content of that route (its `:id`, its `auth`), not as a page of its own. A root-absolute src is relative to the current folder.
+ * @param {string[]} pages @returns {Promise<Map<string, { route: string, auth: string }>>}
+ */
+async function routeFiles(pages) {
+  /** @type {Map<string, { route: string, auth: string }>} */ const out = new Map();
+  for (const page of pages) {
+    const source = await readFile(page, 'utf8').catch(() => '');
+    if (!/<xo-router[\s>]/i.test(source)) continue;
+    for (const m of source.matchAll(/<template\b[^>]*>/gi)) {
+      const get = (/** @type {string} */ n) => new RegExp(`\\s${n}="([^"]*)"`, 'i').exec(m[0])?.[1];
+      const route = get('xo-route'), src = get('src');
+      if (route === undefined || !src || /^[a-z]+:|^\/\//i.test(src)) continue;
+      const file = src.startsWith('/') ? resolve(src.slice(1)) : resolve(dirname(page), src);
+      out.set(file, { route, auth: get('auth') ?? (/<xo-router\b[^>]*\sauth="required"/i.test(source) ? 'required' : '') });
+    }
+  }
+  return out;
+}
+
+/**
+ * Check the file of a route (`<template xo-route src>`) as the content of that route, on the same lines (the wrapper is put in front of the first line).
+ * @param {string} source @param {any} table @param {string} file @param {{ route: string, auth?: string }} where @returns {Finding[]}
+ */
+export function checkRouteFile(source, table, file, { route, auth }) {
+  return checkHtml(`<xo-router><template xo-route="${route.replace(/"/g, '&quot;')}"${auth ? ` auth="${auth}"` : ''}>${source}</template></xo-router>`, table, file, { fragment: true });
+}
+
 /** @returns {Promise<{ findings: Finding[], files: number }>} */
 export async function checkFiles(paths, table, options = {}) {
   const files = await collectHtml(paths, options);
+  const pages = files.filter((f) => /\.html?$/i.test(f));
+  const routes = await routeFiles([...new Set([...pages, ...(await stat('index.html').then(() => ['index.html'], () => []))])]);
   const findings = [];
   for (const file of files) {
     const source = await readFile(file, 'utf8');
-    findings.push(...(/\.html?$/i.test(file) ? checkHtml(source, table, file) : checkScript(source, table, file)));
+    const own = routes.get(resolve(file));
+    if (own) findings.push(...checkRouteFile(source, table, file, own));
+    else findings.push(...(/\.html?$/i.test(file) ? checkHtml(source, table, file) : checkScript(source, table, file)));
   }
   return { findings, files: files.length };
 }

@@ -73,6 +73,16 @@ export const USAGE = [
     ],
   },
   {
+    name: 'generate', args: SPEC, count: 1, summary: 'write list, detail, new and edit screens for each resource of the document, and the router (ADR-0028)',
+    options: [
+      { flag: '--hints', value: 'hints.json', doc: 'The same hints file you give to sync.' },
+      { flag: '--only', value: 'users', repeatable: true, doc: 'Generate only this resource (the last word of its collection path). Give it once per resource.' },
+      { flag: '--dry', doc: 'Print the plan and write nothing.' },
+      { flag: '--force', doc: 'Overwrite screens that exist. Without it an existing file is never changed (index.html only gets the missing routes and links).' },
+      ...CONVERT_OPTIONS,
+    ],
+  },
+  {
     name: 'check', args: '<file|folder>...', count: '+', summary: 'check HTML screens',
     options: [
       { flag: '--operations', value: OPERATIONS, default: OPERATIONS, doc: 'The operations table that sync wrote.' },

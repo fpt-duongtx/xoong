@@ -60,6 +60,14 @@ try {
   } else if (cmd === 'new') {
     const result = await scaffold(a.args[0], { spec: a.value('--spec'), title: a.value('--title'), link: a.value('--link') });
     console.log(`created ${result.dir}\n  first screen: ${result.screen ?? 'none (no list operation found)'}\n  next: cd ${a.args[0]} && npm install && npm run dev\n  ${a.value('--link') ? '(packages linked from ' + a.value('--link') + ')' : '(the @xoong/* packages come from npm; to use a checkout of the xoong repository instead, run again with --link <path to the xoong repository>)'}`);
+  } else if (cmd === 'generate') {
+    const { generate } = await import('./generate.js');
+    const r = await generate(a.args[0], { hints: a.value('--hints'), only: a.all('--only'), dry: a.has('--dry'), force: a.has('--force'), ...convertOptions(a) });
+    for (const f of r.files) console.log(`${r.written ? '' : '(dry) '}${f.action === 'skip' ? 'kept   ' : f.action === 'update' ? 'updated' : 'wrote  '} ${f.path}`);
+    for (const n of r.notes) console.warn(`note: ${n}`);
+    if (r.notDrawn.length) console.log(`not drawn (not CRUD-shaped): ${r.notDrawn.map((o) => o.id).join(', ')}`);
+    for (const f of r.findings) console.error(`error ${f.code} ${f.file}:${f.line}  ${f.message}`);
+    process.exitCode = r.findings.length ? 1 : 0;
   } else if (cmd === 'check') {
     const opsFile = a.value('--operations', '.xoong/operations.json');
     let table;

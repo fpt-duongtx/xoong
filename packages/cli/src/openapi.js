@@ -467,7 +467,7 @@ function bodySkippedOf(schema, schemas) {
   }
   return out.length ? out : undefined;
 }
-function collectProps(schema, schemas, seen = new Set()) {
+export function collectProps(schema, schemas, seen = new Set()) {
   if (!schema) return {};
   if (schema.$ref) {
     const name = refName(schema.$ref);

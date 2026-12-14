@@ -40,7 +40,7 @@ export async function load(source, options) {
   return document;
 }
 
-const readHints = async (hints) => (hints ? JSON.parse(await readFile(hints, 'utf8')) : undefined);
+export const readHints = async (hints) => (hints ? JSON.parse(await readFile(hints, 'utf8')) : undefined);
 
 /**
  * What a description would give, without writing anything: the format, the operations (id and call) and the findings. For `convert_api` of the MCP server.
