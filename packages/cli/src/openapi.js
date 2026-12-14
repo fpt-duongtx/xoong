@@ -14,7 +14,7 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 /** Operations a document may declare that xoong does not generate (XO113). */
 const UNGENERATED_METHODS = ['head', 'options', 'trace'];
 /** The keys of xoong.hints.json. A key that is not one of these is a typo that would silently do nothing (XO171). */
-export const HINT_KEYS = ['idNames', 'schemas', 'unwrap', 'idempotencyKeys', 'fields', 'paths', 'operationIds'];
+export const HINT_KEYS = ['idNames', 'schemas', 'unwrap', 'idempotencyKeys', 'fields', 'paths', 'operationIds', 'offline'];
 const MAX_DEPTH = 60; // schemas nest far less than this; deeper means a cycle
 const refName = (ref) => {
   const seg = ref.slice(ref.lastIndexOf('/') + 1);
@@ -59,7 +59,8 @@ function collectRefs(doc) {
  *   { "idNames": ["id", "gid"],                     // any schema with one of these properties is an entity
  *     "schemas": { "SessionResponse": { "entity": "Session", "id": "session_id" } },
  *     "unwrap": "data",                              // responses shaped { code, message, data } are read as `data`
- *     "idempotencyKeys": { "sendMessage": "client_message_id" } }   // a fresh UUID is filled in per call
+ *     "idempotencyKeys": { "sendMessage": "client_message_id" },   // a fresh UUID is filled in per call
+ *     "offline": { "exclude": ["getBalance"] } }                    // GETs `xoong build --offline` must never answer from a saved copy
  */
 export function analyze(doc, { hints } = {}) {
   if (doc && typeof doc === 'object' && String(doc.swagger ?? '').startsWith('2')) doc = swagger2ToOpenApi3(doc); // Swagger 2.0 is converted first
@@ -88,6 +89,7 @@ export function analyze(doc, { hints } = {}) {
   }
   for (const ref of missing) problems.push({ level: 'error', code: 'XO150', where: ref, message: `$ref points to something that does not exist`, fix: 'Define the target or remove the reference' });
   const resolve = (s) => (s?.$ref ? schemas[refName(s.$ref)] : s);
+  const offlineExclude = new Set(Array.isArray(hints?.offline?.exclude) ? hints.offline.exclude.map(String) : []); // operations `xoong build --offline` never answers from a saved copy
 
   // --- entity detection: component schemas with an identity property
   /** schema name -> id property; schema name -> entity name (several schemas may be one entity) */
@@ -336,6 +338,7 @@ export function analyze(doc, { hints } = {}) {
         ...(hasBody ? { body: true } : {}),
         ...(multipart ? { multipart: true } : {}),
         ...(uuid ? { uuid: [uuid] } : {}),
+        ...(offlineExclude.has(id) ? { offline: false } : {}),
         ...(unwrap ? { unwrap } : {}),
         ...(stream ? { stream: true } : {}),
         ...(bodyFieldsOf(bodySchema, schemas) ? { bodyFields: bodyFieldsOf(bodySchema, schemas) } : {}),
@@ -355,6 +358,9 @@ export function analyze(doc, { hints } = {}) {
     const props = schemas[schemaName] ? collectProps(schemas[schemaName], schemas) : undefined;
     if (!prop || !props) problems.push({ level: 'warn', code: 'XO172', where: `hints.fields.${key}`, message: prop ? `the schema "${schemaName}" does not exist` : `"${key}" is not "Schema.property"`, fix: prop ? `Use a schema of components.schemas${nearest(schemaName, Object.keys(schemas)) ? ` (closest: "${nearest(schemaName, Object.keys(schemas))}")` : ''}` : 'Write the schema name, a dot and the property: "Person.email"' });
     else if (!props[prop.split('.')[0]]) problems.push({ level: 'warn', code: 'XO172', where: `hints.fields.${key}`, message: `"${schemaName}" has no property "${prop}"`, fix: nearest(prop, Object.keys(props)) ? `Use "${schemaName}.${nearest(prop, Object.keys(props))}"` : 'Name an existing property or remove the hint' });
+  }
+  for (const id of offlineExclude) {
+    if (!used.has(id)) problems.push({ level: 'warn', code: 'XO172', where: `hints.offline.exclude.${id}`, message: `there is no operation "${id}"`, fix: nearest(id, [...used]) ? `Use "${nearest(id, [...used])}"` : 'Name an operationId of the document or remove the entry' });
   }
   for (const id of Object.keys(hints?.idempotencyKeys ?? {})) {
     if (!used.has(id)) problems.push({ level: 'warn', code: 'XO172', where: `hints.idempotencyKeys.${id}`, message: `there is no operation "${id}"`, fix: nearest(id, [...used]) ? `Use "${nearest(id, [...used])}"` : 'Name an operationId of the document or remove the hint' });

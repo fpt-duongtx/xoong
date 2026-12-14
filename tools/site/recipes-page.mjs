@@ -230,6 +230,21 @@ define('x-time-ago', TimeAgo);`)}
 ${js('Route by path', `
 configure({ api, baseUrl: '', fetch: (url, init) => fetch((String(url).startsWith('/auth/') ? 'https://auth.example.com' : 'https://api.example.com') + url, init) });`)}
 
+<h2>Offline</h2>
+<h3>Open without a network, and send the writes later</h3>
+<p>Build with <code>xoong build --offline</code>, register the worker it writes, and give the client the queue. Only what the API document says is safe is kept: <code>GET</code>s as the last answer, and mutations that have an idempotency key. See <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/offline.md">docs/offline.md</a>.</p>
+${js('Offline', `
+import { createClient } from '@xoong/data';
+import { offline } from '@xoong/offline';
+
+createClient({ api, baseUrl: '/api', offline });   // a write with no network waits if its operation has an idempotency key
+offline.register();                                // /sw.js, written by xoong build --offline
+
+signOutButton.onclick = async () => { await offline.clear(); client.reset(); };   // the next person sees nothing`)}
+${html('Offline banner', `
+<xo-offline-status></xo-offline-status>
+<p xo-if="$stale">Showing what you saw last.</p>   <!-- inside an <xo-view>: its data is the last saved answer -->`)}
+
 <h2>Deployment</h2>
 <h3>Caching</h3>
 <p>Built files keep their names (nothing is hashed), so a browser can keep an old module next to a new page. Serve the built files with <code>Cache-Control: no-cache</code> and an ETag, which makes the browser ask each time and download only what changed. A tab that stays open during a deploy can still mix old and new modules until it is reloaded.</p>

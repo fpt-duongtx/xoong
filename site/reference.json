@@ -7,7 +7,7 @@
    "id": "elements",
    "label": "Elements",
    "summary": "Every xo-* element: what it does, its attributes, its events and an example.",
-   "count": 51,
+   "count": 52,
    "entries": [
     {
      "id": "xo-view",
@@ -3096,6 +3096,23 @@
      },
      "guide": "more-controls.html#pick",
      "keywords": "stars review score rate"
+    },
+    {
+     "id": "xo-offline-status",
+     "name": "xo-offline-status",
+     "kind": "element",
+     "package": "@xoong/offline",
+     "import": "import '@xoong/offline';",
+     "summary": "A small banner that shows while the app has no network or is sending the writes it kept: \"You are offline.",
+     "description": "A small banner that shows while the app has no network or is sending the writes it kept: \"You are offline. 2 changes will be sent when the network is back.\" `role=\"status\"`, hidden when online; `data-status` is offline or syncing, for your own styling.",
+     "attributes": [],
+     "events": [],
+     "example": {
+      "lang": "html",
+      "code": "<xo-offline-status></xo-offline-status>"
+     },
+     "guide": "recipes.html#offline",
+     "keywords": "offline network queue service worker banner"
     }
    ]
   },
@@ -6035,7 +6052,7 @@
    "id": "template",
    "label": "Template syntax",
    "summary": "What goes between braces inside an <xo-view>: paths, formats and view variables.",
-   "count": 11,
+   "count": 12,
    "entries": [
     {
      "id": "tpl-path",
@@ -6107,6 +6124,20 @@
      },
      "guide": "data-states.html",
      "keywords": "state skeleton spinner busy wait"
+    },
+    {
+     "id": "tpl-stale",
+     "name": "$stale",
+     "kind": "syntax",
+     "summary": "The data is the last answer kept offline.",
+     "description": "True when the network did not answer and the view shows the last answer the service worker kept (`xoong build --offline`, @xoong/offline). The view asks again as soon as it can.",
+     "table": null,
+     "example": {
+      "lang": "html",
+      "code": "<xo-view get=\"listPeople\">\n  <p xo-if=\"$stale\">Showing what you saw last.</p>\n</xo-view>"
+     },
+     "guide": "recipes.html#offline",
+     "keywords": "offline cache service worker network last answer"
     },
     {
      "id": "tpl-error",

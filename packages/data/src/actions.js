@@ -56,7 +56,7 @@ async function callOnce(a, sc) {
   for (const q of op.query ?? []) { const v = lookup(sc, q); if (v !== undefined) params[q] = v; }
   let body;
   if (engine && op.body === true) { // the model validates, normalises and sends; an invalid form sends nothing
-    const out = await engine.submit((b) => client.mutate(ref, params, b, { optimistic: optimisticOf(el, sc, ctx) }));
+    const out = await engine.submit((b) => client.mutate(ref, params, b, { optimistic: optimisticOf(el, sc, ctx), origin: el }));
     if (!out.ok) { INVALID.errors = out.errors; return INVALID; }
     return out.result;
   }
@@ -72,7 +72,7 @@ async function callOnce(a, sc) {
     finally { if (!abort.aborted) client.invalidateAll(); } // the stream may have changed data that is on screen, even if it failed halfway
     return undefined;
   }
-  return client.mutate(ref, params, body, { optimistic: optimisticOf(el, sc, ctx) });
+  return client.mutate(ref, params, body, { optimistic: optimisticOf(el, sc, ctx), origin: el });
 }
 
 /** What follows a call that worked: the form starts empty again, `xo-done`, the next page (`xo-then`) and the notice. `noticeText` was read before the selection was cleared. */

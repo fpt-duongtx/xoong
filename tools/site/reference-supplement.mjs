@@ -375,6 +375,10 @@ export const ELEMENTS = {
     types: { label: 'text', max: 'number', half: 'flag', clearable: 'flag' }, defaults: { max: '5' },
     example: `<xo-rating name="score" label="Your rating" value="4" half clearable></xo-rating>`,
   },
+  'xo-offline-status': {
+    guide: 'recipes.html#offline', keywords: 'offline network queue service worker banner',
+    example: `<xo-offline-status></xo-offline-status>`,
+  },
 };
 
 // ---- directives -------------------------------------------------------------------------------------------------------------------
@@ -1073,6 +1077,12 @@ export const TEMPLATE = [
 <xo-view get="listPeople">
   <p xo-if="$loading">Loading…</p>
   <p xo-if="$refreshing">Updating…</p>
+</xo-view>` },
+  { id: 'stale', name: '$stale', summary: 'The data is the last answer kept offline.', guide: 'recipes.html#offline', keywords: 'offline cache service worker network last answer',
+    description: 'True when the network did not answer and the view shows the last answer the service worker kept (`xoong build --offline`, @xoong/offline). The view asks again as soon as it can.',
+    example: `
+<xo-view get="listPeople">
+  <p xo-if="$stale">Showing what you saw last.</p>
 </xo-view>` },
   { id: 'error', name: '$error', summary: 'The error of the failed load.', guide: 'data-states.html', keywords: 'failure problem message detail code status',
     description: 'A `XoongError` with `status`, `code` and `detail`, or nothing when the load worked.',

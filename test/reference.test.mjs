@@ -49,7 +49,7 @@ describe('reference.json', () => {
         if (a.type === 'choice') expect(a.values, `<${e.name} ${name}>`).toEqual(VALUE_SETS[`${e.name} ${name}`] ?? VALUE_SETS[name]);
         else expect(a.values).toBeNull();
       }
-      expect(e.package).toMatch(/^@xoong\/(data|ui|controls|richtext)$/);
+      expect(e.package).toMatch(/^@xoong\/(data|ui|controls|richtext|offline)$/);
       expect(e.import).toContain(e.package);
       expect(e.example.code, `<${e.name}> has no example`).toContain(`<${e.name}`);
     }

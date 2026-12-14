@@ -1,6 +1,6 @@
 # ADR-0025: Working offline, from what the document says is safe
 
-Status: Proposed.
+Status: Accepted.
 
 ## Context
 
@@ -48,3 +48,13 @@ safe is cached or replayed.**
 ## Not in this decision
 
 Background sync of data the person has not opened, peer-to-peer sync, CRDTs, offline sign-in, and push notifications.
+
+## Differences from this ADR
+
+* **`<xo-offline-status>`** lives in `@xoong/offline` and reads its signals; the text goes through `text()` so `@xoong/i18n` can translate it.
+* **A 4xx drops that item and the queue goes on** with the next one (the ADR says the item stops). A `5xx`, `408`, `425`, `429`, `401` or a lost connection stops the whole queue and it is tried again (browser `online` event, then every 15 s).
+* **The queue is handed to the client as an option**, `createClient({ offline })`, not as a global: `@xoong/data` calls an adapter (`isOffline`, `queue`, `attach`) and `mutate` takes `{ origin, replay }`. The queue does not import `@xoong/data`.
+* **Reads** are matched by the end of the URL path (so a `baseUrl` needs no setting) and the worker keeps its answers in a cache that outlives a new version; the timeout is 4 s, fixed. `$stale` is set from a response header (`x-xoong-stale`) the worker adds.
+* **Optimistic changes are not stored.** After a reload the queue is sent, but there is no change to take back (the entity store starts empty and the screen reads again). A multipart (file) mutation is not queued.
+* **Sign-out:** `offline.clear()` exists; `@xoong/auth` is not wired to call it yet (that package is built separately), so the app calls it next to `client.reset()`.
+* **`xoong check`:** no new finding; the ADR names none. The hint `offline.exclude` is validated by `xoong sync`/`doctor` (XO172).

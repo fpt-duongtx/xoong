@@ -21,6 +21,7 @@ parts are *meant* to settle first. Each package declares a tier in its `package.
 | `@xoong/i18n` | evolving | Catalogs and formats; the key naming rules may still change. |
 | `@xoong/server` | evolving | The dev handler and proxy. |
 | `@xoong/test` | evolving | Test helpers; they follow the syntax. |
+| `@xoong/offline` | experimental | The service worker and the write queue (ADR-0025); the shape of `offline` may change. |
 | `@xoong/ssr` | evolving | Prerendering of public pages; no hydration step by design. |
 | `@xoong/richtext` | experimental | An editor and its own HTML sanitiser (see [richtext.md](richtext.md)): the profile and tool model is new. |
 | `@xoong/icons` | experimental | The icon set and the `xi` classes: the drawings and names are being settled. |

@@ -43,6 +43,8 @@ export interface ClientOptions {
   onError?: (e: XoongError) => void;
   onUnauthorized?: (e: XoongError) => void;
   streamUrl?: string;
+  /** `offline` of @xoong/offline: a write that gets no answer is kept for later when the operation has an idempotency key. */
+  offline?: { attach(client: unknown, XoongError: unknown): void; isOffline(): boolean; queue(entry: { operation: any; params: any; body: any; optimistic: any[]; origin?: Element }, rollback: () => void): void | Promise<void> };
 }
 
 export interface SseEvent { event: string; data: string; json?: unknown; id?: string }
@@ -68,6 +70,7 @@ export interface Client<Ops extends Record<keyof Ops, OperationType> = any> {
   /** Put data the server already has into the cache as if the GET had run (no request until it is stale). */
   seed<K extends Id<Ops>>(op: K, params: Ops[K] extends { params: infer P } ? P : never, data: Ops[K]['response']): Ops[K]['response'];
   mutate<K extends Id<Ops>>(op: K, params: Ops[K]['params'], ...body: [Ops[K]['body']] extends [never] ? [] : [body: Ops[K]['body']]): Promise<Ops[K]['response']>;
+  /** With the third argument an options object: `{ optimistic, origin, replay }` (see client.js). */
   stream<K extends Id<Ops>>(op: K, params: Ops[K]['params'], body?: Ops[K]['body'], options?: { signal?: AbortSignal }): AsyncGenerator<SseEvent>;
   invalidateAll(): void;
   /** Forget everything loaded (a logout, another user): cancel requests in flight, drop cached queries and entities; mounted views load again. */
