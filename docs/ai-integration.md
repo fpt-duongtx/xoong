@@ -81,7 +81,7 @@ Planned: leaking CSS selectors, deprecated attributes (with the codemod to run),
 
 Audits the OpenAPI document (and `xoong.hints.json`) and reports what limits xoong: missing `operationId` (XO110, XO111), undocumented
 path parameters (XO112), constructs xoong does not apply (XO113: a required header or cookie parameter, HEAD/OPTIONS operations, `servers`, a query `style` or `explode: false`), no response schema (XO120), undocumented errors (XO130), schemas that look like entities but are not treated as
-such (XO140), broken or external `$ref`s (XO150, XO151; XO190 for a file that cannot be followed, XO191 for YAML merge keys that expand too far), unions that cannot be told apart (XO160, XO161), a document without paths and a bad `x-xoong-id` (XO100, XO101, XO102)
+such (XO140), broken or external `$ref`s (XO150, XO151; XO290 for a file that cannot be followed, XO291 for YAML merge keys that expand too far), unions that cannot be told apart (XO160, XO161), a document without paths and a bad `x-xoong-id` (XO100, XO101, XO102)
 and mistakes in the hints file: a key that is not a hint (XO171), a `fields` or `idempotencyKeys` entry that names nothing in the document
 (XO170, XO172). On a Postman collection, a HAR file, a .proto file or a Swagger 2 document it also prints what the conversion found (XO180 to XO184, see [converting.md](converting.md)). `xoong sync` prints the same errors, one line per kind of XO113 (what the document asks for that xoong does not do, and what to put in `configure()`), and counts the other warnings. Exit code 1 when there is an error.
 

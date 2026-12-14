@@ -36,7 +36,7 @@ without one is not turned into a read-only table). A field named `categoryId` th
 `x-xoong-ref: Category`. Arrays and objects are stored as JSON.
 
 Everything else is answered with the document's example for its success status, or a sample made from its response schema, and changes nothing. Each such
-place is a finding (XO195). To make a `POST /products/{id}/archive` change a record, name it in the hints file:
+place is a finding (XO295). To make a `POST /products/{id}/archive` change a record, name it in the hints file:
 
 ```json
 { "mock": { "archiveProduct": { "set": { "status": "archived" } } } }
@@ -54,10 +54,10 @@ document changes, tables that are new are filled; the others are left alone.
 
 | Code | Meaning |
 |---|---|
-| XO193 | a path is not a table: no id, a composite id, a name that is not one lower-case word, another prefix, or a model the backend refuses |
-| XO194 | the mock differs from the document: a list and a record return different schemas, a text id (the mock makes numbers), a key the client sends |
-| XO195 | an operation answered from an example |
-| XO196 | a field or reference the model cannot hold (`first_name`: names are camelCase) |
+| XO293 | a path is not a table: no id, a composite id, a name that is not one lower-case word, another prefix, or a model the backend refuses |
+| XO294 | the mock differs from the document: a list and a record return different schemas, a text id (the mock makes numbers), a key the client sends |
+| XO295 | an operation answered from an example |
+| XO296 | a field or reference the model cannot hold (`first_name`: names are camelCase) |
 
 `xoong mock` reads what `xoong sync` reads and the findings of [converting](converting.md) and of [reading files](#documents-in-several-files) come first. The MCP tool `mock_status`
 lists the tables, the operations answered from examples and the findings without starting anything.
@@ -71,8 +71,8 @@ writes the model as `model.json`: from then on `xoong model` and `xoong backend`
 
 `xoong sync`, `doctor` and `mock` read a folder (its `openapi.yaml`, `openapi.json`, `swagger.*` or `api.*`) and follow `$ref`s to other files, so XO151 no longer
 appears for a local file. A schema in another file becomes a named schema of `components.schemas`, a path item or a parameter is copied in, and `#/...` inside a
-file points into that file. Only files below the folder of the entry are read, remote `$ref`s are never fetched, and a `$ref` that cannot be followed is XO190.
-YAML merge keys (`<<: *base`) are expanded within a limit; a document that would grow past 250000 values is refused (XO191).
+file points into that file. Only files below the folder of the entry are read, remote `$ref`s are never fetched, and a `$ref` that cannot be followed is XO290.
+YAML merge keys (`<<: *base`) are expanded within a limit; a document that would grow past 250000 values is refused (XO291).
 
 ## Not here
 

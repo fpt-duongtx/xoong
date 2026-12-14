@@ -196,12 +196,12 @@ test('mock_status lists the tables xoong mock infers, the operations it answers 
   assert.deepEqual(status.entities.map((e) => [e.name, e.path, e.examples]), [['User', '/users', 5]]);
   assert.deepEqual(status.entities[0].writes, ['create', 'delete']);
   assert.ok(status.staticOperations.some((o) => o.call === 'GET /users/me' && o.answers === 'example'));
-  assert.ok(status.findings.some((f) => f.code === 'XO195'));
+  assert.ok(status.findings.some((f) => f.code === 'XO295'));
   assert.equal(status.database.exists, false);
   assert.equal((await callTool({})).isError, true);
   writeFileSync(join(project, 'notes.txt'), 'hello');
   assert.match((await callTool({ path: join(project, 'notes.txt') })).content[0].text, /XO180|not recognised/);
-  assert.match((await s.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'explain_error', arguments: { code: 'xo195' } } })).result.content[0].text, /^XO195:/);
+  assert.match((await s.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'explain_error', arguments: { code: 'xo295' } } })).result.content[0].text, /^XO295:/);
 });
 
 test('convert_api previews the operations and the findings, writes nothing until apply is true, and then the operations are listed', async () => {

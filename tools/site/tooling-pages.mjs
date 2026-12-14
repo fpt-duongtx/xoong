@@ -60,7 +60,7 @@ export const CODE_FAMILIES = [
   { tool: 'doctor', prefix: 'XO15', title: 'References', text: 'A $ref that points nowhere, or outside the document.' },
   { tool: 'doctor', prefix: 'XO16', title: 'Unions', text: 'Members of a union that cannot be told apart, in a response or in a request body.' },
   { tool: 'doctor', prefix: 'XO18', title: 'Converted descriptions', text: 'A Postman collection, HAR file, proto file or Swagger 2 document that was not recognised, that gave shapes from examples, paths that cannot be told apart, made-up operation ids, or something left out of the conversion.' },
-  { tool: 'doctor', prefix: 'XO19', title: 'Files and the mock', text: 'A $ref to another file that cannot be followed, YAML merge keys that would expand too far, a folder with no entry file, and what xoong mock could not make a table of (no id, a composite id, a path that is not a table name), what differs from the document, and the operations it answers from examples.' },
+  { tool: 'doctor', prefix: 'XO29', title: 'Files and the mock', text: 'A $ref to another file that cannot be followed, YAML merge keys that would expand too far, a folder with no entry file, and what xoong mock could not make a table of (no id, a composite id, a path that is not a table name), what differs from the document, and the operations it answers from examples.' },
   { tool: 'doctor', prefix: 'XO17', title: 'The hints file', text: 'A key of xoong.hints.json that does nothing, or a hint that names something the document does not have.' },
 ];
 const codesOf = (family) => Object.keys(EXPLANATIONS).filter((k) => k.startsWith(family.prefix)).sort();
@@ -343,11 +343,11 @@ ${tabbed('Check a screen', [
 ${table(['Codes', 'What they find'], CODE_FAMILIES.filter((f) => f.tool === 'check').map((f) => [codesOf(f).map(codeLink).join(', '), `<strong>${esc(f.title)}.</strong> ${esc(f.text)}`]))}
 
 <h2>xoong mock</h2>
-<p>Runs a development backend with a real database from any API document: an OpenAPI file, a folder of files, a Postman collection, a HAR file, a .proto file or a JSON Schema. It is ${c('xoong backend')} on a model that xoong infers: a schema with an id behind ${c('/products')} and ${c('/products/{id}')} is a table. The tables are filled from the document's examples, then from the recorded responses of a HAR or Postman source, then with generated rows (the same ones for the same ${c('--seed')}). What is not a table (${c('POST /products/{id}/archive')}, ${c('GET /reports/sales')}) is answered with the document's example. The data is the SQLite file ${c('.xoong/mock.db')}: a create, an edit or a delete is still there after a reload, and you can edit the file or delete it. ${c('--export-model')} keeps the inferred model as ${c('model.json')}, which ${c('xoong model')} and ${c('xoong backend')} then own. The findings ${c('XO193')} to ${c('XO196')} say what was not a table; the guide is ${c('docs/mock.md')}.</p>
+<p>Runs a development backend with a real database from any API document: an OpenAPI file, a folder of files, a Postman collection, a HAR file, a .proto file or a JSON Schema. It is ${c('xoong backend')} on a model that xoong infers: a schema with an id behind ${c('/products')} and ${c('/products/{id}')} is a table. The tables are filled from the document's examples, then from the recorded responses of a HAR or Postman source, then with generated rows (the same ones for the same ${c('--seed')}). What is not a table (${c('POST /products/{id}/archive')}, ${c('GET /reports/sales')}) is answered with the document's example. The data is the SQLite file ${c('.xoong/mock.db')}: a create, an edit or a delete is still there after a reload, and you can edit the file or delete it. ${c('--export-model')} keeps the inferred model as ${c('model.json')}, which ${c('xoong model')} and ${c('xoong backend')} then own. The findings ${c('XO293')} to ${c('XO296')} say what was not a table; the guide is ${c('docs/mock.md')}.</p>
 ${reference('mock')}
 ${term(`
 $ npx xoong mock openapi.json
-warning XO195 GET /reports/sales
+warning XO295 GET /reports/sales
   GET /reports/sales is not a read or a write of a table, so the mock answers a sample made from the response schema and changes nothing
   fix: Nothing to do: to change the answer, put an example in the response of the document.
 xoong mock (development only: no authentication, any origin, data in .xoong/mock.db)
@@ -567,7 +567,7 @@ ${see(link('mcp.html', 'MCP server'), link('editor.html', 'Editor support'), lin
 // ====================================================================================================================================
 /** What the tools do that the schema cannot say. A tool of server.js without an entry throws. */
 const TOOL_NOTES = {
-  mock_status: 'Which tables <code>xoong mock</code> infers from the API document, which operations it answers from the document\'s examples instead, and the findings (<code>XO193</code> to <code>XO196</code>). It starts nothing and writes nothing: use it to know which screens will have live data in <code>xoong dev --mock</code>.',
+  mock_status: 'Which tables <code>xoong mock</code> infers from the API document, which operations it answers from the document\'s examples instead, and the findings (<code>XO293</code> to <code>XO296</code>). It starts nothing and writes nothing: use it to know which screens will have live data in <code>xoong dev --mock</code>.',
   convert_api: 'Turns a Postman collection, a HAR file, a .proto file with <code>google.api.http</code> or a Swagger 2 document into the project\'s API. It returns the operations and the findings (<code>XO180</code> to <code>XO184</code>), and writes nothing unless <code>apply</code> is true, which runs <code>xoong sync</code>. Then call <code>list_operations</code>.',
   get_spec: 'Returns llms.txt, the whole public API in one short document. Read it before writing xoong code.',
   list_operations: 'The operation names to use in <code>xo-click</code>, <code>xo-submit</code> and <code>&lt;xo-view get&gt;</code>, each with its method and path, query parameters and request fields (a <code>*</code> marks a required one). Without a filter it lists all. The table is read again on every call, so a new <code>xoong sync</code> needs no restart.',

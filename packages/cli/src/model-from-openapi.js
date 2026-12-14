@@ -3,7 +3,7 @@
  * `modelFromOpenApi(document, hints)` (ADR-0026): a data model inferred from an OpenAPI document, the counterpart of `model-import.js` (which reads SQL).
  * An entity is a component schema with an identity that a collection `GET` returns and an item `GET` returns, on the paths `/things` and `/things/{id}`.
  * `POST`, `PATCH`/`PUT` and `DELETE` on those paths are its writes. What is not that (`POST /users/{id}/disable`, `GET /reports/sales`) is answered
- * from the document's examples; each such place is a finding (XO193 to XO196), never a silent guess.
+ * from the document's examples; each such place is a finding (XO293 to XO296), never a silent guess.
  *
  * The mapping of JSON Schema to fields (types and formats, `$defs` next to `definitions`, a plain root schema as a source, unions reduced to their one
  * real member) follows what schema-tool (fpt-duongtx/schema-tool, `packages/parser/src/schema.ts`) does; this is a rewrite in plain JavaScript for xoong's model.
@@ -121,18 +121,18 @@ export function modelFromOpenApi(document, hints = {}) {
   // --- candidate pairs: /things (a list) and /things/{id} (one record)
   /** @type {{ path: string, itemPath: string, name: string, schema: any, raw: any }[]} */ const pairs = [];
   /** @type {Set<string>} */ const claimed = new Set();
-  const notEntity = (/** @type {string} */ where, /** @type {string} */ message, /** @type {string} */ fix) => findings.push(find('XO193', where, message, fix));
+  const notEntity = (/** @type {string} */ where, /** @type {string} */ message, /** @type {string} */ fix) => findings.push(find('XO293', where, message, fix));
   for (const path of Object.keys(paths)) {
     const list = operationOf(path, 'get');
     if (!list || /\{/.test(path)) continue;
     const items = listItems(success(list).schema);
     if (!items?.items) continue;
     const itemPath = Object.keys(paths).find((p) => p.startsWith(`${path}/{`) && /^\{[^/{}]+\}$/.test(p.slice(path.length + 1)));
-    if (!itemPath || !operationOf(itemPath, 'get')) continue; // a list with no record behind it is not a table: it is answered like any other operation (XO195)
+    if (!itemPath || !operationOf(itemPath, 'get')) continue; // a list with no record behind it is not a table: it is answered like any other operation (XO295)
     const detail = success(operationOf(itemPath, 'get')).schema;
     const a = refName(items.items);
     const b = refName(detail);
-    if (a && b && a !== b) findings.push(find('XO194', `GET ${itemPath}`, `${path} lists ${a} and ${itemPath} returns ${b}; the mock stores one of them, ${b}`, `Make both operations return the same schema, or ${a} will not match what the mock stores.`));
+    if (a && b && a !== b) findings.push(find('XO294', `GET ${itemPath}`, `${path} lists ${a} and ${itemPath} returns ${b}; the mock stores one of them, ${b}`, `Make both operations return the same schema, or ${a} will not match what the mock stores.`));
     const raw = detail && (b || !a) ? detail : items.items;
     const name = ENTITY_NAME.test(refName(raw) ?? '') ? /** @type {string} */ (refName(raw)) : pascal(singular(path.split('/').pop() ?? 'Item')) || 'Item';
     pairs.push({ path, itemPath, name, schema: flatten(raw), raw });
@@ -172,7 +172,7 @@ export function modelFromOpenApi(document, hints = {}) {
     let idField = 'id';
     if (key === 'id') {
       if (idType === 'string' && flatten(props.id).format === 'uuid') entity.id = 'uuid';
-      else if (idType === 'string') findings.push(find('XO194', `#/components/schemas/${name}/properties/id`, `${name}.id is text in the document; the mock makes whole numbers (1, 2, 3...)`, 'Use an integer or a uuid id, or give the entity its own key with x-xoong-id.'));
+      else if (idType === 'string') findings.push(find('XO294', `#/components/schemas/${name}/properties/id`, `${name}.id is text in the document; the mock makes whole numbers (1, 2, 3...)`, 'Use an integer or a uuid id, or give the entity its own key with x-xoong-id.'));
     } else {
       idField = key;
       entity.key = key;
@@ -189,8 +189,8 @@ export function modelFromOpenApi(document, hints = {}) {
       if (field.type === 'json') shapes[fname] = raw;
       fields[fname] = field;
     }
-    if (dropped.length) findings.push(find('XO196', `#/components/schemas/${name}`, `${name} has ${dropped.length === 1 ? 'a field' : 'fields'} that the model cannot hold: ${dropped.join(', ')} (names are camelCase: letters and digits, starting with a small letter)`, 'Rename them in the document, or write the model by hand with the names you want.'));
-    if (key !== 'id' && entity.key) findings.push(find('XO194', `#/components/schemas/${name}`, `${name} is identified by "${key}", so the client gives it when it creates a record`, 'That is how the document says it works; the mock follows it.'));
+    if (dropped.length) findings.push(find('XO296', `#/components/schemas/${name}`, `${name} has ${dropped.length === 1 ? 'a field' : 'fields'} that the model cannot hold: ${dropped.join(', ')} (names are camelCase: letters and digits, starting with a small letter)`, 'Rename them in the document, or write the model by hand with the names you want.'));
+    if (key !== 'id' && entity.key) findings.push(find('XO294', `#/components/schemas/${name}`, `${name} is identified by "${key}", so the client gives it when it creates a record`, 'That is how the document says it works; the mock follows it.'));
     if (tableName(name) !== table) entity.table = table;
     model.entities[name] = entity;
     ids.set(name, { idKind: entity.id === 'uuid' ? 'uuid' : key === 'id' ? 'integer' : idType === 'integer' ? 'integer' : 'string', rawKey: key });
@@ -211,10 +211,10 @@ export function modelFromOpenApi(document, hints = {}) {
       const base = /.Id$/.test(fname) ? fname.slice(0, -2).toLowerCase() : undefined;
       const targetName = explicit ?? Object.keys(model.entities).find((e) => base && (e.toLowerCase() === base || singular(e.toLowerCase()) === base));
       if (!targetName) continue;
-      if (!model.entities[targetName]) { findings.push(find('XO196', `${name}.${fname}`, `x-xoong-ref names ${targetName}, which is not a table of the mock`, 'Name an entity that has a collection and an item path.')); continue; }
+      if (!model.entities[targetName]) { findings.push(find('XO296', `${name}.${fname}`, `x-xoong-ref names ${targetName}, which is not a table of the mock`, 'Name an entity that has a collection and an item path.')); continue; }
       const target = ids.get(targetName);
       const fits = target && ((target.idKind === 'integer' && field.type === 'integer') || (target.idKind === 'uuid' && (field.type === 'uuid' || field.type === 'string')) || (target.idKind === 'string' && field.type === 'string'));
-      if (!fits || model.entities[targetName].key) { if (explicit) findings.push(find('XO196', `${name}.${fname}`, `${fname} cannot refer to ${targetName}: the types of the id and of the field differ`, 'Make the field the same type as the id of the target.')); continue; }
+      if (!fits || model.entities[targetName].key) { if (explicit) findings.push(find('XO296', `${name}.${fname}`, `${fname} cannot refer to ${targetName}: the types of the id and of the field differ`, 'Make the field the same type as the id of the target.')); continue; }
       entity.fields[fname] = { type: 'ref', to: targetName, ...(field.required ? { required: true } : {}) };
     }
   }
@@ -236,7 +236,7 @@ export function modelFromOpenApi(document, hints = {}) {
           claimed.add(`${method} ${path}`);
           continue;
         }
-        findings.push(find('XO195', `${method.toUpperCase()} ${path}`, `the mock hint "${op.operationId}" does not apply: ${method.toUpperCase()} ${path} is not an action of a table (POST /things/{id}/name)`, 'Hints name a write of one record: a POST on the item path of a table and one more word.'));
+        findings.push(find('XO295', `${method.toUpperCase()} ${path}`, `the mock hint "${op.operationId}" does not apply: ${method.toUpperCase()} ${path} is not an action of a table (POST /things/{id}/name)`, 'Hints name a write of one record: a POST on the item path of a table and one more word.'));
       }
       const actionable = method === 'post' && [...meta.values()].some((m) => path.startsWith(`${m.itemPath}/`) && !path.slice(m.itemPath.length + 1).includes('/'));
       const { status, media, schema } = success(op);
@@ -245,7 +245,7 @@ export function modelFromOpenApi(document, hints = {}) {
       if (example !== undefined) { body = example; from = 'example'; }
       else if (schema && status !== 204) { body = sampleSchema(schema, { resolve }); from = 'sample'; }
       statics.push({ method: method.toUpperCase(), path, operationId: op.operationId, status, body, from });
-      findings.push(find('XO195', `${method.toUpperCase()} ${path}`, `${method.toUpperCase()} ${path} is not a read or a write of a table, so the mock answers ${from === 'example' ? "the document's example" : from === 'sample' ? 'a sample made from the response schema' : status === 204 ? 'with no body' : 'with an empty object'} and changes nothing`, !actionable ? 'Nothing to do: to change the answer, put an example in the response of the document.' : op.operationId ? `To make it a write of one record, add a hint: "mock": { "${op.operationId}": { "set": { "field": "value" } } }, or put an example in the response.` : 'Give the operation an operationId to name it in the hints file.'));
+      findings.push(find('XO295', `${method.toUpperCase()} ${path}`, `${method.toUpperCase()} ${path} is not a read or a write of a table, so the mock answers ${from === 'example' ? "the document's example" : from === 'sample' ? 'a sample made from the response schema' : status === 204 ? 'with no body' : 'with an empty object'} and changes nothing`, !actionable ? 'Nothing to do: to change the answer, put an example in the response of the document.' : op.operationId ? `To make it a write of one record, add a hint: "mock": { "${op.operationId}": { "set": { "field": "value" } } }, or put an example in the response.` : 'Give the operation an operationId to name it in the hints file.'));
     }
   }
 

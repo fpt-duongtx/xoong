@@ -23,8 +23,8 @@ describe('modelFromOpenApi', () => {
     expect(validateModel(r.model)).toEqual([]);
     expect(r.entities.map((e) => [e.name, e.path, e.writes])).toEqual([['Category', '/categories', ['create', 'delete']], ['Product', '/products', ['create', 'update', 'delete']]]);
     expect(r.statics.map((s) => `${s.method} ${s.path} ${s.from}`)).toEqual(['POST /products/{id}/archive sample', 'GET /reports/sales sample']);
-    expect(codes(r).sort()).toEqual(['XO195', 'XO195', 'XO196']);
-    expect(r.findings.find((f) => f.code === 'XO196').message).toMatch(/unit_cost/);
+    expect(codes(r).sort()).toEqual(['XO295', 'XO295', 'XO296']);
+    expect(r.findings.find((f) => f.code === 'XO296').message).toMatch(/unit_cost/);
     expect(r.findings.find((f) => f.where === 'POST /products/{id}/archive').fix).toMatch(/"mock": \{ "archiveProduct"/); // an action of one record: the fix names the hint
     expect(r.findings.find((f) => f.where === 'GET /reports/sales').fix).toMatch(/Nothing to do/);
   });
@@ -45,7 +45,7 @@ describe('modelFromOpenApi', () => {
     // a write that the model refuses leaves the entity out, with the reason, instead of failing the whole mock
     const refused = modelFromOpenApi(shop(), { mock: { archiveProduct: { set: { nope: 1 } } } });
     expect(Object.keys(refused.model.entities)).toEqual(['Category']);
-    expect(refused.findings.find((f) => f.code === 'XO193').message).toMatch(/Product was left out/);
+    expect(refused.findings.find((f) => f.code === 'XO293').message).toMatch(/Product was left out/);
   });
 
   it('reads an id by x-xoong-id, by a hint, or by hints.idNames; a uuid id; a text id; and refuses a composite one', () => {
@@ -66,15 +66,15 @@ describe('modelFromOpenApi', () => {
     expect(modelFromOpenApi(doc('gid'), { idNames: ['gid'] }).model.entities.Product.key).toBe('gid');
     const hinted = modelFromOpenApi(doc('pk'), { schemas: { Product: { id: 'pk' } } });
     expect(hinted.model.entities.Product.key).toBe('pk');
-    expect(hinted.findings.some((f) => f.code === 'XO194' && /gives it when it creates/.test(f.message))).toBe(true); // the client sends a key
+    expect(hinted.findings.some((f) => f.code === 'XO294' && /gives it when it creates/.test(f.message))).toBe(true); // the client sends a key
     const none = modelFromOpenApi(doc('code'));
     expect(Object.keys(none.model.entities)).toEqual([]);
-    expect(none.findings.find((f) => f.code === 'XO193').message).toMatch(/no identity/);
+    expect(none.findings.find((f) => f.code === 'XO293').message).toMatch(/no identity/);
     const composite = modelFromOpenApi(doc('a', { 'x-xoong-id': ['a', 'name'] }));
-    expect(composite.findings.find((f) => f.code === 'XO193').message).toMatch(/composite/);
+    expect(composite.findings.find((f) => f.code === 'XO293').message).toMatch(/composite/);
     const text = doc('id');
     delete text.components.schemas.Product.properties.id.format;
-    expect(modelFromOpenApi(text).findings.find((f) => f.code === 'XO194').message).toMatch(/id is text/);
+    expect(modelFromOpenApi(text).findings.find((f) => f.code === 'XO294').message).toMatch(/id is text/);
   });
 
   it('keeps a prefix, and leaves out a path that is not under it or is not a table name', () => {
@@ -87,7 +87,7 @@ describe('modelFromOpenApi', () => {
     const r = modelFromOpenApi(d);
     expect(r.basePath).toBe('/v1');
     expect(r.entities.map((e) => e.path)).toEqual(['/v1/categories', '/v1/products']);
-    const left = r.findings.filter((f) => f.code === 'XO193').map((f) => f.message);
+    const left = r.findings.filter((f) => f.code === 'XO293').map((f) => f.message);
     expect(left.some((m) => /not under \/v1/.test(m))).toBe(true);
     expect(left.some((m) => /"camelCase" cannot be the name of a table/.test(m))).toBe(true);
   });

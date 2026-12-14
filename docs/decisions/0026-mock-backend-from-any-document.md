@@ -3,11 +3,11 @@
 Status: Accepted, built (guide: [mock.md](../mock.md)). Extends [ADR-0015](0015-model-and-dev-backend.md) and [ADR-0017](0017-backend-rules-library.md); reads what
 [ADR-0018](0018-other-api-descriptions.md) converts.
 
-**Differences from the first text.** Findings use XO190 to XO196 (XO190 to XO192 for reading files, XO193 to XO196 for the mock). The mock is `startMock` in `@xoong/cli/mock`
+**Differences from the first text.** Findings use XO290 to XO296 (XO290 to XO292 for reading files, XO293 to XO296 for the mock). The mock is `startMock` in `@xoong/cli/mock`
 (`modelFromOpenApi` is in `@xoong/cli/model` as written); `startBackend` gained `handler` and `beforeListen`, so the mock is still the one development backend.
 The entity path is the collection path, `table` is its last word, and all tables must share one prefix (the backend serves `<prefix>/<table>`). A read-only
 document does not make a read-only table: the backend has no such switch, so the mock allows every write. `PUT` on an item is served as the model's `PATCH`.
-Names that are not camelCase (`first_name`) are left out of the model with XO196, not renamed, because the wire name would change. A HAR or Postman source
+Names that are not camelCase (`first_name`) are left out of the model with XO296, not renamed, because the wire name would change. A HAR or Postman source
 keeps its recorded bodies only for the mock (`keepExamples`); the converted document of `xoong sync` still holds shapes only (ADR-0018). A table that has examples keeps only
 those unless `--rows` is given. The hint is `hints.mock` keyed by operationId. `--export-model` refuses an existing file without `--force`. The plain JSON Schema source
 makes a collection and an item path for each definition with an `id`. Not built: the `$ref` zip input (as decided) and a `--model-out` for the model file (it is written next to the database).

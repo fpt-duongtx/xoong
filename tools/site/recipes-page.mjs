@@ -232,7 +232,7 @@ configure({ api, baseUrl: '', fetch: (url, init) => fetch((String(url).startsWit
 
 <h2>Development</h2>
 <h3>Try the app before the backend exists</h3>
-<p>Give <code>xoong mock</code> the API document (OpenAPI, a folder of files, a Postman collection, a HAR file) and the app has a backend with a database: a create, an edit or a delete changes the data and survives a reload. Tables are inferred from the document, filled from its examples and then generated rows (the same with the same <code>--seed</code>), and the data is a SQLite file you can edit. <code>--export-model</code> keeps the inferred model as your own; <code>xoong check-backend</code> later tells you whether the real backend behaves like the mock. The findings <code>XO193</code> to <code>XO196</code> say what was not a table. The whole story is in <code>docs/mock.md</code>.</p>
+<p>Give <code>xoong mock</code> the API document (OpenAPI, a folder of files, a Postman collection, a HAR file) and the app has a backend with a database: a create, an edit or a delete changes the data and survives a reload. Tables are inferred from the document, filled from its examples and then generated rows (the same with the same <code>--seed</code>), and the data is a SQLite file you can edit. <code>--export-model</code> keeps the inferred model as your own; <code>xoong check-backend</code> later tells you whether the real backend behaves like the mock. The findings <code>XO293</code> to <code>XO296</code> say what was not a table. The whole story is in <code>docs/mock.md</code>.</p>
 ${tabs('Mock', [['Terminal', 'bash', `
 xoong mock openapi.json --rows 20            # http://127.0.0.1:8787, data in .xoong/mock.db
 xoong mock openapi.json --export-model model.json`], ['xoong.config.json', 'json', `

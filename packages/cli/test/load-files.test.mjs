@@ -76,7 +76,7 @@ describe('a document of several files', () => {
       'secret.json': { type: 'string' }, 'spec/other.json': { type: 'object' },
     });
     const { document, problems } = await loadSource(join(dir, 'spec/openapi.json'));
-    expect(problems.map((p) => [p.code, p.level])).toEqual([['XO190', 'warn'], ['XO190', 'warn'], ['XO190', 'warn']]);
+    expect(problems.map((p) => [p.code, p.level])).toEqual([['XO290', 'warn'], ['XO290', 'warn'], ['XO290', 'warn']]);
     expect(problems[0].message).toMatch(/does not exist/);
     expect(problems[1].message).toMatch(/outside the folder/);
     expect(problems[2].message).toMatch(/does not exist in other.json/);
@@ -103,7 +103,7 @@ describe('a document of several files', () => {
     const dir = await folder();
     await write(dir, { 'one.json': {}, 'two.json': {} });
     const none = await readLocal(dir);
-    expect(none.problems[0].code).toBe('XO192');
+    expect(none.problems[0].code).toBe('XO292');
     expect(none.problems[0].message).toMatch(/one.json, two.json/);
     const empty = await folder();
     expect((await readLocal(empty)).problems[0].message).toMatch(/no OpenAPI file/);
@@ -149,7 +149,7 @@ components:
     const { document, problems } = await loadSource(join(dir, 'openapi.yaml'));
     expect(Date.now() - started).toBeLessThan(2000);
     expect(document).toBeUndefined();
-    expect(problems[0].code).toBe('XO191');
+    expect(problems[0].code).toBe('XO291');
     expect(problems[0].message).toMatch(/limit of 250000/);
   });
 
@@ -161,7 +161,7 @@ components:
 
   it('parseText reads JSON and YAML, and reports a syntax error with the file name', () => {
     expect(parseText('{"a":1}', 'x.json').value).toEqual({ a: 1 });
-    expect(parseText('a: [1,', 'x.yaml').problem.code).toBe('XO190');
+    expect(parseText('a: [1,', 'x.yaml').problem.code).toBe('XO290');
     expect(parseText('{"a":', 'x.json').problem.message).toMatch(/x.json is not valid JSON/);
   });
 });

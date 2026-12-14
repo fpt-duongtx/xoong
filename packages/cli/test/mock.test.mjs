@@ -191,7 +191,7 @@ describe('xoong mock: the data lives in a database you own', () => {
     const { inference, findings, files } = await inferMock(dir);
     expect(Object.keys(inference.model.entities)).toEqual(['Category', 'Product']);
     expect(files.map((f) => f.split('/').pop())).toEqual(['openapi.json', 'category.json']);
-    expect([...new Set(findings.map((f) => f.code))].sort()).toEqual(['XO195', 'XO196']);
+    expect([...new Set(findings.map((f) => f.code))].sort()).toEqual(['XO295', 'XO296']);
   });
 });
 
@@ -201,7 +201,7 @@ describe('xoong mock on the command line', () => {
     const out = join(dir, 'model.json');
     const first = await run('node', [cli, 'mock', join(dir, 'shop.json'), '--export-model', out]);
     expect(first.stdout).toMatch(/2 entities -> /);
-    expect(first.stdout).toMatch(/XO195/);
+    expect(first.stdout).toMatch(/XO295/);
     const model = JSON.parse(await readFile(out, 'utf8'));
     expect(Object.keys(model.entities)).toEqual(['Category', 'Product']);
     await expect(run('node', [cli, 'mock', join(dir, 'shop.json'), '--export-model', out])).rejects.toMatchObject({ stderr: expect.stringMatching(/already exists/) });

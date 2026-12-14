@@ -75,13 +75,13 @@ export function mergeExpansion(doc) {
 export function parseText(/** @type {string} */ text, /** @type {string} */ where) {
   const clean = text.replace(/^﻿/, '');
   if (/^\s*[{[]/.test(clean)) {
-    try { return { value: JSON.parse(clean) }; } catch (e) { return { problem: finding('XO190', where, `${where} is not valid JSON: ${e instanceof Error ? e.message : e}`, 'Fix the syntax of the file.') }; }
+    try { return { value: JSON.parse(clean) }; } catch (e) { return { problem: finding('XO290', where, `${where} is not valid JSON: ${e instanceof Error ? e.message : e}`, 'Fix the syntax of the file.') }; }
   }
   const doc = parseDocument(clean, { merge: true });
-  if (doc.errors.length) return { problem: finding('XO190', where, `${where} is not valid YAML: ${doc.errors[0].message.split('\n')[0]}`, 'Fix the syntax of the file.') };
+  if (doc.errors.length) return { problem: finding('XO290', where, `${where} is not valid YAML: ${doc.errors[0].message.split('\n')[0]}`, 'Fix the syntax of the file.') };
   const added = mergeExpansion(doc);
   if (added > MAX_YAML_MERGE_EXPANSION) {
-    return { problem: finding('XO191', where, `the merge keys (<<) of ${where} would create ${Number.isFinite(added) ? `${added} extra values` : 'values without end'}, more than the limit of ${MAX_YAML_MERGE_EXPANSION}`, 'Write the shared part once as a schema and point to it with $ref instead of merging it, or merge less.') };
+    return { problem: finding('XO291', where, `the merge keys (<<) of ${where} would create ${Number.isFinite(added) ? `${added} extra values` : 'values without end'}, more than the limit of ${MAX_YAML_MERGE_EXPANSION}`, 'Write the shared part once as a schema and point to it with $ref instead of merging it, or merge less.') };
   }
   return { value: doc.toJS() };
 }
@@ -91,7 +91,7 @@ export async function findEntry(/** @type {string} */ dir) {
   const names = (await readdir(dir, { withFileTypes: true })).filter((e) => e.isFile()).map((e) => e.name);
   const named = ENTRY_NAMES.filter((n) => names.includes(n));
   const candidates = named.length ? named : names.filter((n) => /\.(json|ya?ml)$/i.test(n)).sort();
-  return candidates.length === 1 ? { entry: join(dir, candidates[0]) } : { candidates, problem: finding('XO192', dir, candidates.length ? `${dir} has ${candidates.length} files that could be the entry of the document: ${candidates.join(', ')}` : `${dir} has no OpenAPI file (openapi.yaml, openapi.json, swagger.yaml, api.json ...)`, candidates.length ? 'Give the file itself, not the folder.' : 'Put the document in the folder, or give its path.') };
+  return candidates.length === 1 ? { entry: join(dir, candidates[0]) } : { candidates, problem: finding('XO292', dir, candidates.length ? `${dir} has ${candidates.length} files that could be the entry of the document: ${candidates.join(', ')}` : `${dir} has no OpenAPI file (openapi.yaml, openapi.json, swagger.yaml, api.json ...)`, candidates.length ? 'Give the file itself, not the folder.' : 'Put the document in the folder, or give its path.') };
 }
 
 const SCHEMA_VALUE_KEYS = new Set(['schema', 'items', 'additionalProperties', 'not', 'if', 'then', 'else', 'contains', 'propertyNames']);
@@ -142,7 +142,7 @@ export async function bundleRefs(root, entry) {
   const report = (/** @type {string} */ where, /** @type {string} */ message, /** @type {string} */ fix) => {
     if (reported.has(`${where} ${message}`)) return;
     reported.add(`${where} ${message}`);
-    problems.push(finding('XO190', where, message, fix, 'warn'));
+    problems.push(finding('XO290', where, message, fix, 'warn'));
   };
   const schemas = () => {
     root.components ??= {};
