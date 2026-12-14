@@ -14,13 +14,13 @@ no virtual DOM, JSX, hooks or required build.
 7. Everything that reads or writes data lives INSIDE an `<xo-view>`: `xo-click`, `xo-submit`, `xo-param`, `<xo-form>`, `<xo-table>`, `<xo-pager>` do nothing outside one (no error either). A view without `get` is fine around an add form; an edit form goes directly inside the `<xo-view get>` that loads the record.
 
 ## Project setup
-    xoong new my-app --spec openapi.json      # scaffold + every screen (xoong generate: list/detail/new/edit per resource, keeps your files)
+    xoong new my-app --spec openapi.json      # scaffold + all screens (= xoong generate openapi.json; keeps your files)
     xoong sync openapi.json --hints xoong.hints.json   # writes .xoong/operations.json, api.d.ts
     xoong dev [--base /p]  # static server, API proxy, .ts (xoong.config.json; allowedHosts "*")
     xoong check index.html  # lint screens against the API
     xoong doctor openapi.json  # what in the OpenAPI document limits xoong
-    xoong upgrade [--write]  # codemods for breaking changes since your version (dry run)
-    xoong mock openapi.json  # dev backend + SQLite from any API document; xoong dev --mock (needs "spec" in xoong.config.json)
+    xoong upgrade [--write]  # codemods for breaking changes since your version
+    xoong mock openapi.json  # dev backend on SQLite from the document; or xoong dev --mock
     xoong build --out dist [--base /p --bundle --include dir --exclude glob --no-preload]  # CSP-clean files; xoong render page.html; xoong i18n extract <files> --out en.json
 
 xoong.config.json: `{ "port": 5173, "proxy": { "/api": "http://localhost:8080" } }`
@@ -137,15 +137,15 @@ JSON per message: {type:"patch", entity:"User", id:42, path:"/status", value:"x"
 {type:"delete", entity, id, version} | {type:"resync"}. `version` must increase per entity.
 
 ## Offline (opt-in)
-`xoong build --offline`, `createClient({ api, offline })` (@xoong/offline): GETs fall back to the last answer (`$stale`); offline writes queue only with an idempotency key. `<xo-offline-status>`.
+`xoong build --offline` + `createClient({ api, offline })` (@xoong/offline): reads fall back to the last answer (`$stale`); writes queue only with an idempotency key.
 
 ## Errors
 Failures become XoongError (problem+json, `{ error: { code, message } }`).
 
 ## Sign-in (`@xoong/auth`)
-    const { client } = configureAuth({ api, clientId }); configure(client);   // from the security schemes: cookie session, or OAuth with PKCE (`clientId`), or the hints' `auth: { login, refresh, logout, me, permissions }`
-    <template xo-route="/orders" auth="required">   <button xo-click="POST /orders/{id}/cancel" xo-can>Cancel</button>   <a href="/audit" xo-can="listAuditEvents" xo-can-else="disable">
-  A 401 renews the token once for all waiting requests, then signs out. `auth.user`, `auth.status`, `auth.signIn(returnTo)`, `auth.signOut()` are signals/functions. `xo-can` hides by the operation's scopes: presentation only.
+    configure(configureAuth({ api, clientId }).client);   // cookie, token via hints `auth: { login, refresh, me }`, or OAuth PKCE
+    <template xo-route="/orders" auth="required">   <button xo-click="DELETE /orders/{id}" xo-can>   <a href="/audit" xo-can="listAuditEvents" xo-can-else="disable">
+  A 401 refreshes once for all requests, then signs out. Signals `auth.user`, `auth.status`; `auth.signOut()`. `xo-can` only hides.
 
 ## Testing (Vitest)
     const api = mockApi(operations, { listUsers: () => [{ id: 1, name: 'Ada' }] });

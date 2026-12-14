@@ -260,7 +260,7 @@ export async function generate(source, { dir = '.', hints, only = [], dry = fals
   const { document, problems } = await loadSource(source, { format, origin, protoPath, hints: hintObject });
   if (!document) throw new Error(`xoong generate: ${problems[0].message}. ${problems[0].fix}`);
   const a = analyze(document, { hints: hintObject });
-  const table = runtimeTable(a);
+  const contract = runtimeTable(a);
   const found = findResources(a);
   const unknown = only.filter((s) => !found.resources.some((r) => r.slug === s));
   if (unknown.length) throw new Error(`xoong generate: no resource named ${unknown.join(', ')}. The document has: ${found.resources.map((r) => r.slug).join(', ') || 'none'}`);
@@ -269,7 +269,7 @@ export async function generate(source, { dir = '.', hints, only = [], dry = fals
   for (const r of resources) for (const [path, content] of Object.entries(screensOf(r))) files.push({ path, content, action: !force && (await exists(join(dir, path))) ? 'skip' : 'write' });
   /** @type {string[]} */ const notes = [];
   const indexPath = join(dir, 'index.html');
-  const login = a.auth?.login && table.operations[a.auth.login] ? a.auth.login : undefined;
+  const login = a.auth?.login && contract.operations[a.auth.login] ? a.auth.login : undefined;
   if (!(await exists(indexPath)) || (force && !only.length)) files.push({ path: 'index.html', content: indexHtml(resources, { title: title ?? document.info?.title ?? 'App', login }), action: 'write' });
   else {
     const before = await readFile(indexPath, 'utf8');
@@ -284,7 +284,7 @@ export async function generate(source, { dir = '.', hints, only = [], dry = fals
   const routeOf = new Map(resources.flatMap((r) => routesOf(r).map((line) => [/src="\/([^"]+)"/.exec(line)?.[1], { route: /xo-route="([^"]+)"/.exec(line)?.[1] ?? '/', auth: r.list.security ? 'required' : '' }])));
   const findings = files.filter((f) => f.action !== 'skip').flatMap((f) => {
     const where = routeOf.get(f.path);
-    return (where ? checkRouteFile(f.content, table, f.path, where) : checkHtml(f.content, table, f.path)).filter((x) => x.level === 'error');
+    return (where ? checkRouteFile(f.content, contract, f.path, where) : checkHtml(f.content, contract, f.path)).filter((x) => x.level === 'error');
   });
   if (!dry) for (const f of files) if (f.action !== 'skip') { await mkdir(dirname(join(dir, f.path)), { recursive: true }); await writeFile(join(dir, f.path), f.content); }
   return { resources: resources.map((r) => ({ slug: r.slug, path: r.path, screens: Object.keys(screensOf(r)), auth: !!r.list.security })), files, notes, notDrawn: found.notDrawn, findings, written: !dry };
