@@ -12,6 +12,7 @@
  *   get_model         the data model file of the project (only when the server is given one)
  *   change_model      add, rename, change or remove entities and fields of the model, the same operations as `xoong model add-field` and the others (preview unless apply is true)
  *   convert_api       turn a Postman collection, a HAR file, a .proto file with google.api.http or a Swagger 2 document into the project's API (preview unless apply is true)
+ *   upgrade_preview   the diff and notes the codemods of the breaking changes make on given files (nothing is written)
  *   search_docs       find a term in the docs (the ones that ship with this package, and the project's own folder when one is given)
  */
 import { readFileSync } from 'node:fs';
@@ -21,6 +22,7 @@ import { checkHtml, checkScript, describeResponse } from '@xoong/cli/check';
 import { SYNTAX, explainSyntax } from '@xoong/cli/html-data';
 import { previewConversion, sync } from '@xoong/cli/commands';
 import { FORMAT_NAMES } from '@xoong/cli/convert';
+import { upgrade } from '@xoong/cli/upgrade';
 import { MODEL_ACTIONS, ModelError, parseModel, formatModel, applyModelEdit } from '@xoong/cli/model';
 
 export const PROTOCOL_VERSION = '2024-11-05';
@@ -130,6 +132,11 @@ export const TOOLS = [
     hints: { type: 'string', description: 'The path of a hints file (xoong.hints.json); it can name paths and operationIds for a converted document.' },
     apply: { type: 'boolean', description: 'true runs the sync and writes .xoong (operations.json, api.d.ts and the converted openapi.json). The default previews only.' },
   }, required: ['path'] } },
+  { name: 'upgrade_preview', description: 'Show what `xoong upgrade` would change in files you are about to edit: the codemods of the breaking changes between the project\'s xoong version (from) and the installed one (to), run on the given files. Returns the unified diff, the new text of each changed file, and notes for what a codemod could not change. Writes nothing: apply the "after" text yourself.', inputSchema: { type: 'object', properties: {
+    files: { type: 'array', items: { type: 'object', properties: { path: { type: 'string', description: 'The path relative to the project (it decides which codemods look at the file).' }, source: { type: 'string' } }, required: ['path', 'source'] } },
+    from: { type: 'string', description: 'The version the project was written for, such as 0.0.60. Default: the version in the lockfile.' },
+    to: { type: 'string', description: 'The version to upgrade to. Default: the version of @xoong/cli.' },
+  }, required: ['files'] } },
   { name: 'search_docs', description: 'Search the xoong documentation for a term and return matching lines with file names.', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
 ];
 
@@ -192,6 +199,14 @@ export function createServer(ctx) {
           if (!preview.operations.length && preview.problems.some((p) => p.level === 'error')) return text(JSON.stringify({ applied: false, ...preview }, null, 2), true);
           if (args.apply === true) await sync(args.path, { ...options, out: ctx.outDir ?? '.xoong' });
           return text(JSON.stringify({ applied: args.apply === true, ...preview, ...(args.apply === true ? { next: 'call list_operations' } : { next: 'show this to the person, then call again with apply: true' }) }, null, 2));
+        } catch (e) { return text(`${e instanceof Error ? e.message : e}`, true); }
+      }
+      case 'upgrade_preview': {
+        const files = Array.isArray(args.files) ? args.files.filter((f) => f && typeof f.path === 'string' && typeof f.source === 'string') : [];
+        if (!files.length) return text('upgrade_preview needs "files": [{ path, source }]', true);
+        try {
+          const r = await upgrade({ from: typeof args.from === 'string' ? args.from : undefined, to: typeof args.to === 'string' ? args.to : undefined, only: Object.fromEntries(files.map((f) => [f.path, f.source])), operations: await ctx.operations().catch(() => undefined) });
+          return text(JSON.stringify({ from: r.from, to: r.to, codemods: r.codemods.map((c) => c.id), changed: r.files.map((f) => ({ path: f.path, applied: f.applied, diff: f.diff, after: f.after })), notes: r.notes, check: { errors: r.check.errors, findings: r.check.findings }, next: r.files.length ? 'apply the "after" text of each file, then call check' : 'nothing to change in these files' }, null, 2));
         } catch (e) { return text(`${e instanceof Error ? e.message : e}`, true); }
       }
       case 'search_docs': {

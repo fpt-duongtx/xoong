@@ -81,6 +81,16 @@ export const USAGE = [
     ],
   },
   {
+    name: 'upgrade', args: '', count: 0, summary: 'apply the codemods of the breaking changes between your version and this one (a dry run unless --write)',
+    options: [
+      { flag: '--from', value: '0.0.60', default: 'the version in the lockfile', doc: 'The version you upgrade from. The lockfile already names the new one after `npm update`, so run `npx @xoong/cli@next upgrade` before updating, or pass the old version here.' },
+      { flag: '--to', value: '0.0.66', default: 'the version of this CLI', doc: 'Stop at this version: codemods of later versions are not run.' },
+      { flag: '--write', doc: 'Write the changes. Without it nothing changes and the diff is printed. Refused on a git tree with uncommitted changes unless --force.' },
+      { flag: '--force', doc: 'With --write, run on a git tree with uncommitted changes.' },
+      { flag: '--operations', value: OPERATIONS, default: OPERATIONS, doc: 'The operations table; when it exists the changed files are checked like `xoong check` does.' },
+    ],
+  },
+  {
     name: 'check-backend', args: '<base-url>', count: 1, summary: 'ask a running backend if it follows docs/backend-contract.md (GET requests only)',
     options: [
       { flag: '--operations', value: OPERATIONS, default: OPERATIONS, doc: 'The operations table that sync wrote.' },

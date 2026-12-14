@@ -84,6 +84,7 @@ if (!SAMPLE_FINDINGS.length) throw new Error('tooling-pages: the sample screen n
 const GLANCE = {
   sync: ['Turns an OpenAPI document into the files the runtime and the editor read.', 'An OpenAPI 3 document, or a Postman collection, a HAR file, a .proto file or a Swagger 2 document that is converted first (a file or a URL), a hints file', '<code>.xoong/operations.json</code>, <code>api.d.ts</code>, <code>xoong.html-data.json</code>, and <code>openapi.json</code> for a converted description'],
   convert: ['Turns a Postman collection, a HAR file, a .proto file with <code>google.api.http</code> or a Swagger 2 document into an OpenAPI 3.1 file to keep.', 'The description, nothing else', 'An OpenAPI file (<code>openapi.json</code> or YAML)'],
+  upgrade: ['Runs the codemods of the breaking changes between your version and this one, and shows the diff.', 'Your HTML, JavaScript, <code>package.json</code> and <code>xoong.config.json</code>, the lockfile', 'The same files, only with <code>--write</code>'],
   doctor: ['Audits the document and says what limits xoong, with a fix for each finding.', 'The document, a hints file', 'Nothing'],
   new: ['Creates a project with a first list screen.', 'The document', 'A project folder'],
   check: ['Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.', 'HTML, JavaScript and TypeScript files, <code>operations.json</code>', 'Nothing'],
@@ -492,6 +493,20 @@ $ npx xoong check-backend http://localhost:8080 --stream /events
 5 requests (GET only), 0 errors, 0 warnings`)}
 <p>Findings have the codes ${c('XB01')} to ${c('XB34')}, each with its fix. The exit code is 1 when there is an error.</p>
 
+<h2>xoong upgrade</h2>
+<p>Every breaking change ships a codemod. ${c('xoong upgrade')} runs the ones between the version you came from (the lockfile, or ${c('--from')}) and this CLI, prints the diff and the notes for what it could not change, and writes only with ${c('--write')}. Run it before updating the packages, so the lockfile still names the old version. The codemods and how to write one are in <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/upgrading.md">the upgrading guide</a>.</p>
+${reference('upgrade')}
+${term(`
+$ npx @xoong/cli@next upgrade
+xoong upgrade 0.0.60 -> 0.0.65 (version from package-lock.json (@xoong/cli))
+--- a/package.json
++++ b/package.json
+-    "build": "xoong build --inline-scripts warn"
++    "build": "xoong build --inline-scripts remove"
+
+1 file would change.
+Nothing was written. Review the diff, then run again with --write.`)}
+
 <h2>xoong i18n</h2>
 <p>Two sub-commands keep translations honest. The text written in the HTML is the default of a key (${link('how-it-works.html#language', 'Language')}), so a catalog for the source language can be made from the pages themselves.</p>
 <h3>i18n extract</h3>
@@ -552,6 +567,7 @@ ${see(link('mcp.html', 'MCP server'), link('editor.html', 'Editor support'), lin
 /** What the tools do that the schema cannot say. A tool of server.js without an entry throws. */
 const TOOL_NOTES = {
   convert_api: 'Turns a Postman collection, a HAR file, a .proto file with <code>google.api.http</code> or a Swagger 2 document into the project\'s API. It returns the operations and the findings (<code>XO180</code> to <code>XO184</code>), and writes nothing unless <code>apply</code> is true, which runs <code>xoong sync</code>. Then call <code>list_operations</code>.',
+  upgrade_preview: 'Shows what <code>xoong upgrade</code> would change in files you give it (<code>files: [{ path, source }]</code>, and <code>from</code> and <code>to</code> versions): the diff, the new text of each changed file and the notes for what is left by hand. It writes nothing.',
   get_spec: 'Returns llms.txt, the whole public API in one short document. Read it before writing xoong code.',
   list_operations: 'The operation names to use in <code>xo-click</code>, <code>xo-submit</code> and <code>&lt;xo-view get&gt;</code>, each with its method and path, query parameters and request fields (a <code>*</code> marks a required one). Without a filter it lists all. The table is read again on every call, so a new <code>xoong sync</code> needs no restart.',
   check: 'Runs <code>xoong check</code> on the text it is given and returns the findings (code, line, column, message, fix), or <code>No findings.</code> Give <code>html</code> or <code>script</code>: one of the two is needed. It takes text, not a file name, so it checks what the assistant is about to write.',

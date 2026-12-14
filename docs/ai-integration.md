@@ -93,7 +93,7 @@ and mistakes in the hints file: a key that is not a hint (XO171), a `fields` or 
 **Implemented** as `@xoong/mcp` (`xoong-mcp [--operations .xoong/operations.json] [--llms llms.txt] [--docs docs] [--model model.json]`):
 JSON-RPC over stdio, no SDK, no dependency beyond `@xoong/cli`. Register it in an assistant, for example
 `{ "mcpServers": { "xoong": { "command": "npx", "args": ["xoong-mcp"] } } }`. Tools: `get_spec`, `list_operations`, `check`, `explain_error`,
-`explain_syntax`, `get_model`, `change_model`, `convert_api` (a Postman collection, HAR file, .proto file or Swagger 2 document to the project's API: a preview of the operations and findings, and `xoong sync` only with `apply: true`), `search_docs`. `scaffold` is not built yet. It reports the version of the package in `initialize`.
+`explain_syntax`, `get_model`, `change_model`, `upgrade_preview` (what the codemods of `xoong upgrade` would change in given files, [upgrading.md](upgrading.md)), `convert_api` (a Postman collection, HAR file, .proto file or Swagger 2 document to the project's API: a preview of the operations and findings, and `xoong sync` only with `apply: true`), `search_docs`. `scaffold` is not built yet. It reports the version of the package in `initialize`.
 
 The spec and the documentation **ship inside the package** (`prepack.mjs` copies `llms.txt` and `docs/*.md` into `src/` when the package is
 packed, because the tarball may only hold `src/`; the copies are not committed). So `get_spec` and `search_docs` work in a project that

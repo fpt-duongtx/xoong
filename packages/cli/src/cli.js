@@ -68,6 +68,12 @@ try {
     const { findings, files } = await checkFiles(a.args, table, { exclude });
     console.log(a.value('--format', 'text') === 'json' ? JSON.stringify(findings, null, 2) : formatFindings(findings, { files }));
     process.exitCode = findings.some((f) => f.level === 'error') ? 1 : 0;
+  } else if (cmd === 'upgrade') {
+    const { upgrade, formatUpgrade } = await import('./upgrade.js');
+    const operations = await readFile(a.value('--operations', '.xoong/operations.json'), 'utf8').then(JSON.parse, () => undefined);
+    const result = await upgrade({ from: a.value('--from'), to: a.value('--to'), write: a.has('--write'), force: a.has('--force'), operations });
+    console.log(formatUpgrade(result, { write: a.has('--write') }));
+    process.exitCode = result.check.errors ? 1 : 0;
   } else if (cmd === 'check-backend') {
     const { checkBackend, formatBackendFindings } = await import('./check-backend.js');
     const opsFile = a.value('--operations', '.xoong/operations.json');
