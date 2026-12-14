@@ -17,6 +17,7 @@ parts are *meant* to settle first. Each package declares a tier in its `package.
 | `@xoong/ui` | core | The admin shell: table, dialogs, toasts, tokens. |
 | `@xoong/cli` | core | `xoong sync`, `check`, `build`, `dev`. |
 | `@xoong/xoong` | core | The umbrella that installs the parts above. |
+| `@xoong/auth` | evolving | Sign-in from the security schemes and `xo-can` (ADR-0023, ADR-0024); new, the shape of the hints may still change. |
 | `@xoong/controls` | evolving | Many controls (about thirty); each is small, the set is still growing. |
 | `@xoong/i18n` | evolving | Catalogs and formats; the key naming rules may still change. |
 | `@xoong/server` | evolving | The dev handler and proxy. |

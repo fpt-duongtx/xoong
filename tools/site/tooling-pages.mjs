@@ -52,6 +52,8 @@ export const CODE_FAMILIES = [
   { tool: 'check', prefix: 'XO26', title: 'Routes and layouts', text: 'A route path that is missing, malformed or repeated, a layout that is not declared or has no outlet, a route parameter that the route does not have.' },
   { tool: 'check', prefix: 'XO27', title: 'Attributes in the wrong place', text: 'An attribute that does nothing where it stands, a value outside its set or malformed, a name that the operation does not have, an attribute outside the element that gives it meaning.' },
   { tool: 'check', prefix: 'XO28', title: 'Where the data of a screen reaches', text: 'A form that edits a record but sits in a view that does not load it, so it has neither the record nor the id; xo-use naming a template that does not exist, and xo-define in the wrong place or twice.' },
+  { tool: 'check', prefix: 'XO19', only: /^XO19[4-9]$/, title: 'Signed-in screens and xo-can', text: 'A screen of a route open to everyone that calls an operation which needs a credential, xo-can on an operation with no security (it always shows), and xo-can with no operation.' },
+  { tool: 'doctor', prefix: 'XO19', only: /^XO19[0-3]$/, title: 'Security and sign-in', text: 'An operation that names a security scheme the document does not define, operations that need a credential with no way to get one, an OAuth scheme without the authorization code flow, and an auth hint that names nothing.' },
   { tool: 'doctor', prefix: 'XO10', title: 'The document and its identity', text: 'No paths at all, or an x-xoong-id that names nothing or disagrees between the schemas of one entity.' },
   { tool: 'doctor', prefix: 'XO11', title: 'Operations', text: 'A missing or repeated operationId, an undeclared path parameter, and what the document asks for that xoong does not do (a required header, cookies, HEAD or OPTIONS, servers, a query style).' },
   { tool: 'doctor', prefix: 'XO12', title: 'Responses', text: 'A GET without an application/json success schema, so no types or cache can be made.' },
@@ -62,7 +64,7 @@ export const CODE_FAMILIES = [
   { tool: 'doctor', prefix: 'XO18', title: 'Converted descriptions', text: 'A Postman collection, HAR file, proto file or Swagger 2 document that was not recognised, that gave shapes from examples, paths that cannot be told apart, made-up operation ids, or something left out of the conversion.' },
   { tool: 'doctor', prefix: 'XO17', title: 'The hints file', text: 'A key of xoong.hints.json that does nothing, or a hint that names something the document does not have.' },
 ];
-const codesOf = (family) => Object.keys(EXPLANATIONS).filter((k) => k.startsWith(family.prefix)).sort();
+const codesOf = (family) => Object.keys(EXPLANATIONS).filter((k) => k.startsWith(family.prefix) && (!family.only || family.only.test(k))).sort(); // `only`: a family that shares its tens digit with another tool's (XO19)
 for (const code of Object.keys(EXPLANATIONS)) if (!CODE_FAMILIES.some((f) => code.startsWith(f.prefix))) throw new Error(`tooling-pages: ${code} has no family in CODE_FAMILIES`);
 for (const f of CODE_FAMILIES) if (!codesOf(f).length) throw new Error(`tooling-pages: the family ${f.prefix}x has no code`);
 const codeLink = (code) => `<a href="codes.html#${code.toLowerCase()}">${code}</a>`;
@@ -145,6 +147,7 @@ const HINT_DOCS = {
   idempotencyKeys: ['{ "sendMessage": "client_message_id" }', 'A fresh UUID is put into that field of the request body on every call of the operation.'],
   fields: ['{ "Person.email": { "label": "E-mail", "order": 2 } }', 'How a generated form draws a field, keyed by <code>Schema.property</code>: <code>label</code>, <code>hint</code>, <code>placeholder</code>, <code>order</code>, <code>group</code>, <code>hidden</code>, <code>readOnly</code> and <code>widget</code>. See ' + link('forms.html', 'Forms') + '.'],
   paths: ['{ "/users/me": "literal", "/users/{id}": "/users/{userId}" }', 'For a HAR file that is converted: a path as it was seen, or as it was inferred, is kept as it is (<code>"literal"</code>) or becomes the path template you give.'],
+  auth: ['{ "login": "login", "refresh": "refreshToken", "logout": "logout", "me": "getMe", "permissions": "getMyPermissions" }', 'Which operations sign the person in, renew, sign out, read who they are, and list what they may call (<code>@xoong/auth</code>, <code>xo-can</code>). Each value is an operationId.'],
   operationIds: ['{ "getUsersById": "getUser" }', 'For a converted description: renames an operationId that was made up, by that id or by <code>"METHOD /path"</code>.'],
 };
 for (const key of HINT_KEYS) if (!HINT_DOCS[key]) throw new Error(`tooling-pages: the hint "${key}" has no entry in HINT_DOCS`);

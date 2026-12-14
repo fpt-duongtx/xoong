@@ -57,6 +57,9 @@ Codes (every one has a message that names the fix, and the MCP tool `explain_err
 | XO277 | `<xo-form>`, `xo-click`, `xo-param` or `xo-refresh` outside an `<xo-view>`: nothing handles it (an `<xo-form>` is never expanded) |
 | XO278 | the first `xo-each` of a view does not match the response of its operation: an array is repeated with `.`, an object's array field by its name |
 | XO279 | `{...}` in an attribute holds an expression (`hidden="{!flag}"`), not a path: it stays as written |
+| XO194 | an operation with `security` is called on a route without `auth="required"` (on the route or on `<xo-router>`; `auth="none"` says it is meant to be open) |
+| XO195 | `xo-can` names an operation with no `security` (and no `auth.permissions` hint), so it would always show |
+| XO196 | `xo-can` with no operation (no value and no `xo-click`, `xo-submit` or `op` on the element), or `xo-can-else` without `xo-can` |
 | XO280 | a form that edits a record (`{id}` in its operation) nested in an `<xo-view>` that has no `get` and no `p-id`: it has neither the record nor the id |
 | XO281 | `xo-use="name"` (a fixed name) with no `<template xo-define="name">` in the file and nothing inside to show instead |
 | XO282 | `xo-define` not on a `<template>`, or the same template name defined twice in one file |
@@ -83,7 +86,7 @@ Audits the OpenAPI document (and `xoong.hints.json`) and reports what limits xoo
 path parameters (XO112), constructs xoong does not apply (XO113: a required header or cookie parameter, HEAD/OPTIONS operations, `servers`, a query `style` or `explode: false`), no response schema (XO120), undocumented errors (XO130), schemas that look like entities but are not treated as
 such (XO140), broken or external `$ref`s (XO150, XO151), unions that cannot be told apart (XO160, XO161), a document without paths and a bad `x-xoong-id` (XO100, XO101, XO102)
 and mistakes in the hints file: a key that is not a hint (XO171), a `fields` or `idempotencyKeys` entry that names nothing in the document
-(XO170, XO172). On a Postman collection, a HAR file, a .proto file or a Swagger 2 document it also prints what the conversion found (XO180 to XO184, see [converting.md](converting.md)). `xoong sync` prints the same errors, one line per kind of XO113 (what the document asks for that xoong does not do, and what to put in `configure()`), and counts the other warnings. Exit code 1 when there is an error.
+(XO170, XO172), and the security of the document: an operation that names a scheme the document does not define (XO190), operations that need a credential with no way to get one (XO191), an OAuth scheme without the authorization code flow (XO192), an `auth` hint that names nothing (XO193; see [auth.md](auth.md)). On a Postman collection, a HAR file, a .proto file or a Swagger 2 document it also prints what the conversion found (XO180 to XO184, see [converting.md](converting.md)). `xoong sync` prints the same errors, one line per kind of XO113 (what the document asks for that xoong does not do, and what to put in `configure()`), and counts the other warnings. Exit code 1 when there is an error.
 
 ## 4. MCP server
 

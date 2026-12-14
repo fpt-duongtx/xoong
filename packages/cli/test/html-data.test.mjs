@@ -43,7 +43,7 @@ test('sync writes xoong.html-data.json next to operations.json', async () => {
 // ---- values, shared control attributes, and what the runtime really reads -----------------------------------------------------------
 
 const sourceOf = (pkg) => readdirSync(new URL(`../../${pkg}/src/`, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => readFileSync(new URL(`../../${pkg}/src/${f}`, import.meta.url), 'utf8'));
-const runtimeSources = ['data', 'ui', 'controls', 'richtext'].flatMap(sourceOf);
+const runtimeSources = ['data', 'ui', 'controls', 'richtext', 'auth'].flatMap(sourceOf);
 const xoongCss = readFileSync(new URL('../../ui/src/xoong.css', import.meta.url), 'utf8'); // the layout elements have no script: their attributes are read by this stylesheet
 const kebab = (s) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 

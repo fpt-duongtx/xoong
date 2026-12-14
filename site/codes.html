@@ -320,8 +320,27 @@
 <tr><td><span id="xo281"><code>XO281</code></span></td><td>xo-use="name" draws the template &lt;template xo-define="name"&gt;, but the file has none with that name, and the element holds nothing to show instead, so nothing is drawn. Add the template (in the view, or once in the page), or fix the name. A name with data in it (xo-use="block-{type}") is not checked: it is only known when the page runs.</td></tr>
 <tr><td><span id="xo282"><code>XO282</code></span></td><td>xo-define names the content of a &lt;template&gt; so that xo-use can draw it. It must be on a &lt;template&gt;, and a name should be defined once: with the same name twice in a file the first one in the view wins.</td></tr>
 </tbody></table></div>
+<h3>Signed-in screens and xo-can</h3>
+<p>A screen of a route open to everyone that calls an operation which needs a credential, xo-can on an operation with no security (it always shows), and xo-can with no operation.</p>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Code</th><th>What it means and how to fix it</th></tr></thead>
+<tbody>
+<tr><td><span id="xo194"><code>XO194</code></span></td><td>A screen of a route that is open to everyone calls an operation that needs a signed-in person (it has security). Put auth="required" on the route, or on &lt;xo-router&gt; for all of them; auth="none" marks a route that is meant to be open (the sign-in page).</td></tr>
+<tr><td><span id="xo195"><code>XO195</code></span></td><td>xo-can names an operation that has no security in the document, so it would always show the element. Add security (the scopes it needs) to the operation, or name an operation with the "auth.permissions" hint. xo-can is presentation: the backend still refuses.</td></tr>
+<tr><td><span id="xo196"><code>XO196</code></span></td><td>xo-can needs an operation: write xo-can="operationId", or put xo-can on an element that has xo-click, xo-submit or op. xo-can-else only works beside xo-can.</td></tr>
+</tbody></table></div>
 
 <h2 id="xoong-doctor-and-xoong-sync-xo1xx">xoong doctor and xoong sync (XO1xx)</h2>
+<h3>Security and sign-in</h3>
+<p>An operation that names a security scheme the document does not define, operations that need a credential with no way to get one, an OAuth scheme without the authorization code flow, and an auth hint that names nothing.</p>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Code</th><th>What it means and how to fix it</th></tr></thead>
+<tbody>
+<tr><td><span id="xo190"><code>XO190</code></span></td><td>An operation names a security scheme (in its security, or in the document's) that components.securitySchemes does not define. Define the scheme, or fix the name (the closest defined one is suggested).</td></tr>
+<tr><td><span id="xo191"><code>XO191</code></span></td><td>Some operations need a credential, and nothing tells the client how to get one: there is no cookie session (apiKey in a cookie), no OAuth authorization code flow, and no "auth.login" hint. Use one of them, or send the credential yourself with headers().</td></tr>
+<tr><td><span id="xo192"><code>XO192</code></span></td><td>An OAuth scheme has no authorization code flow, or also offers implicit or password flows. xoong signs in with the authorization code and PKCE only; add that flow, or use a cookie session.</td></tr>
+<tr><td><span id="xo193"><code>XO193</code></span></td><td>The "auth" hint has a key that is not login, refresh, logout, me or permissions, or names an operationId the document does not have.</td></tr>
+</tbody></table></div>
 <h3>The document and its identity</h3>
 <p>No paths at all, or an x-xoong-id that names nothing or disagrees between the schemas of one entity.</p>
 <div class="table-wrap" tabindex="0"><table class="names">

@@ -48,7 +48,7 @@ test('check returns structured findings with the fix, and "No findings." for a c
 test('explain_error knows every code `xoong check`, `xoong doctor` and `xoong sync` can print, and says so for unknown ones', async () => {
   const codesIn = (file) => [...new Set(readFileSync(new URL(file, import.meta.url), 'utf8').match(/\bXO\d{3}\b/g))];
   const check = codesIn('../../cli/src/check.js');
-  const doctor = [...new Set([...codesIn('../../cli/src/openapi.js'), ...readdirSync(new URL('../../cli/src/convert/', import.meta.url)).flatMap((f) => codesIn(`../../cli/src/convert/${f}`))])];
+  const doctor = [...new Set([...codesIn('../../cli/src/openapi.js'), ...codesIn('../../cli/src/security.js'), ...readdirSync(new URL('../../cli/src/convert/', import.meta.url)).flatMap((f) => codesIn(`../../cli/src/convert/${f}`))])];
   assert.ok(check.length >= 30 && doctor.length >= 12, `found ${check.length} check codes and ${doctor.length} doctor codes`);
   for (const code of [...check, ...doctor]) assert.ok(EXPLANATIONS[code], `${code} has no explanation in the MCP server`);
   for (const code of Object.keys(EXPLANATIONS)) assert.ok([...check, ...doctor].includes(code), `${code} is explained but nothing prints it`);

@@ -16,9 +16,10 @@
  */
 import { XoElement, define, text } from '@xoong/core';
 import { setParamSource, setUrlSync, ask } from '@xoong/data/view';
+import { auth } from '@xoong/auth/state';
 
 /** @typedef {{ path: string, params: Record<string,string>, query: URLSearchParams, url: string, route: Route | null }} Location */
-/** @typedef {{ pattern: string, regex: RegExp, names: string[], layout: string | null, title: string, description: string | undefined, template: HTMLTemplateElement, score: number }} Route */
+/** @typedef {{ pattern: string, regex: RegExp, names: string[], layout: string | null, auth: string | null, title: string, description: string | undefined, template: HTMLTemplateElement, score: number }} Route */
 
 const trim = (s) => (s.length > 1 ? s.replace(/\/+$/, '') : s) || '/';
 /** Decode a URL part; a malformed escape ("%zz") is kept as it is instead of throwing, like Vue Router. */
@@ -183,7 +184,7 @@ class XoRouter extends XoElement {
       if (t.hasAttribute('xo-layout')) this.#layouts.set(attr('xo-layout') ?? '', { template: t, layout: attr('layout') });
       else if (t.hasAttribute('xo-route')) {
         const pattern = attr('xo-route') ?? '';
-        this.#routes.push({ pattern, ...compile(pattern), layout: attr('layout'), title: attr('title') ?? '', description: attr('description') ?? undefined, template: t });
+        this.#routes.push({ pattern, ...compile(pattern), layout: attr('layout'), auth: attr('auth') ?? this.getAttribute('auth'), title: attr('title') ?? '', description: attr('description') ?? undefined, template: t });
       }
     }
     this.#routes.sort((a, b) => b.score - a.score);
@@ -270,6 +271,17 @@ class XoRouter extends XoElement {
       if (typeof result === 'string') {
         if (depth >= 10) throw new Error('xoong router: too many redirects (a guard keeps redirecting)');
         return this.#go(this.#parse(result), 'replace', 'redirect', depth + 1);
+      }
+    }
+    if (to.route?.auth === 'required') { // ADR-0023: a route for signed-in people only; the others go to sign in and come back
+      if (!auth.configured) throw new Error('xoong router: auth="required" needs configureAuth({ api }) from @xoong/auth to have run');
+      await auth.ready;
+      if (token !== this.#token) return false;
+      const to2 = auth.enter(to.path + (to.query.size ? `?${to.query}` : ''));
+      if (to2 === false) return false;
+      if (typeof to2 === 'string') {
+        if (depth >= 10) throw new Error('xoong router: too many redirects (the sign-in route has auth="required" too: give it auth="none")');
+        return this.#go(this.#parse(to2), 'replace', 'redirect', depth + 1);
       }
     }
     if (from && type !== 'start') this.#scrolls.set(this.#pos, { x: window.scrollX, y: window.scrollY }); // where we were, for Back
