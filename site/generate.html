@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>An app from the API · xoong</title>
+  <meta name="description" content="xoong generate writes every screen of a CRUD app from the OpenAPI document: list, detail, new and edit per resource, and the router that joins them.">
+  <meta property="og:title" content="An app from the API · xoong">
+  <meta property="og:description" content="xoong generate writes every screen of a CRUD app from the OpenAPI document: list, detail, new and edit per resource, and the router that joins them.">
+  <meta property="og:image" content="brand/mist/social-card.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="brand/mist/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="brand/mist/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="brand/mist/apple-touch-icon.png">
+  <script src="src/palette.js"></script>
+  <link rel="stylesheet" href="/@xoong/ui/src/xoong.css">
+  <link rel="stylesheet" href="/@xoong/controls/controls.css">
+  <link rel="stylesheet" href="/@xoong/richtext/richtext.css">
+  <link rel="stylesheet" href="src/fonts.css">
+  <link rel="stylesheet" href="src/mist-tokens.css">
+  <link rel="stylesheet" href="src/brand.css">
+  <link rel="stylesheet" href="src/xo-map.css">
+  <link rel="stylesheet" href="src/standard.css">
+  <link rel="stylesheet" href="src/icons.css">
+  <link rel="stylesheet" href="src/components.css">
+  <link rel="stylesheet" href="src/states.css">
+  <link rel="stylesheet" href="src/controls-new.css">
+  <link rel="stylesheet" href="src/shell.css">
+  <link rel="stylesheet" href="src/mist.css">
+  <link rel="stylesheet" href="src/site.css">
+  <link rel="stylesheet" href="src/reference.css">
+  <link rel="stylesheet" href="src/print.css" media="print">
+  <script type="module" src="src/site.js"></script>
+  <script type="module" src="src/reference-menu.js"></script>
+  <script type="module" src="src/search.js"></script>
+</head>
+<body class="shell-page">
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="xoong, home"><picture><source media="(prefers-color-scheme: dark)" srcset="brand/mist/xoong-lockup-dark.svg"><img src="brand/mist/xoong-lockup.svg" alt="xoong" width="105" height="28"></picture></a>
+      <div class="hdr-tools">
+        <a class="hdr-btn hdr-ref" href="reference.html" data-ref-menu>Reference<span class="ic" data-ic="chevron-down" aria-hidden="true"></span></a>
+        <a class="hdr-btn hdr-search" href="reference.html" data-search aria-keyshortcuts="Control+K Meta+K"><span class="ic" data-ic="search" aria-hidden="true"></span><span class="hdr-label">Search</span><kbd class="hdr-kbd" aria-hidden="true">Ctrl K</kbd></a>
+      </div>
+      <nav aria-label="Main">
+        <a href="index.html">Home</a>
+        <a href="overview.html" aria-current="page">Docs</a>
+        <a href="demo.html">Demo</a>
+        <a href="brand.html">Brand</a>
+        <xo-menu class="palette" label="Colour palette" value="mist">
+          <button xo-menu-trigger xo-tooltip="Switch the colour palette"><span class="dot" aria-hidden="true"></span>Palette</button>
+          <button value="mist">Mist</button>
+          <button value="calm">Calm</button>
+          <button value="ember">Ember</button>
+          <hr>
+          <a href="theme-builder.html">Build your own theme</a>
+        </xo-menu>
+        <xo-theme-toggle></xo-theme-toggle>
+      </nav>
+    </div>
+  </header>
+  <details class="docs-menu"><summary><span>Menu · <span class="here">An app from the API</span></span></summary><nav aria-label="Documentation menu">
+    <div class="grp">
+    <h2>Start</h2>
+    <a href="overview.html">Overview</a>
+    <a href="install.html">Install</a>
+    <a href="how-it-works.html">How it works</a>
+    <a href="benchmarks.html">Benchmarks</a>
+    <a href="generate.html" aria-current="page">An app from the API</a>
+    </div>
+    <div class="grp">
+    <h2>Guides</h2>
+    <a href="data.html">Data and tables</a>
+    <a href="forms.html">Forms</a>
+    <a href="data-states.html">Loading, empty, error</a>
+    <a href="richtext.html">Rich text</a>
+    <a href="auth.html">Sign-in and permissions</a>
+    <a href="offline.html">Offline</a>
+    </div>
+    <div class="grp">
+    <h2>Overlays</h2>
+    <a href="dialogs.html">Dialogs and modals</a>
+    <a href="menu.html">Menu and tooltip</a>
+    <a href="overlays.html">All overlays</a>
+    </div>
+    <div class="grp">
+    <h2>Controls</h2>
+    <a href="controls.html">Introduction</a>
+    <a href="tabs.html">Tabs</a>
+    <a href="combobox.html">Combobox and tags</a>
+    <a href="more-controls.html">More controls</a>
+    <a href="carousel.html">Carousel</a>
+    <a href="controls-demo.html">All controls</a>
+    </div>
+    <div class="grp">
+    <h2>Reference</h2>
+    <a href="reference.html">All elements and attributes</a>
+    </div>
+    <div class="grp">
+    <h2>Design</h2>
+    <a href="theme-builder.html">Theme builder</a>
+    <a href="layout.html">Layout</a>
+    <a href="styling.html">Styling</a>
+    <a href="components.html">Controls standard</a>
+    <a href="focus-audit.html">Focus audit</a>
+    <a href="icons.html">Icons</a>
+    </div>
+    <div class="grp">
+    <h2>Extend</h2>
+    <a href="recipes.html">Recipes</a>
+    <a href="own-control.html">Your own control</a>
+    </div>
+    <div class="grp">
+    <h2>Tools</h2>
+    <a href="cli.html">Command line</a>
+    <a href="backend.html">Backend contract</a>
+    <a href="mock.html">Mock backend</a>
+    <a href="mcp.html">MCP server</a>
+    <a href="editor.html">Editor support</a>
+    <a href="codes.html">Error codes</a>
+    </div>
+    <div class="grp">
+    <h2>Architecture</h2>
+    <a href="arch-overview.html">Layers</a>
+    <a href="arch-data-flow.html">Data flow</a>
+    <a href="arch-forms.html">Forms flow</a>
+    <a href="arch-rendering.html">Rendering</a>
+    <a href="arch-routing.html">Router</a>
+    <a href="arch-build.html">Build and delivery</a>
+    <a href="arch-tooling.html">Tooling and tests</a>
+    </div>
+    <div class="grp">
+    <h2>Live demos</h2>
+    <a href="demo.html">All demos</a>
+    <a href="live-admin.html" title="A full-page demo, outside the docs">Admin app<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+    <a href="live-landing.html" title="A full-page demo, outside the docs">Landing site<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+    </div>
+  </nav></details>
+  <div class="shell">
+    <nav class="side" aria-label="Documentation">
+      <div class="grp">
+      <h2>Start</h2>
+      <a href="overview.html">Overview</a>
+      <a href="install.html">Install</a>
+      <a href="how-it-works.html">How it works</a>
+      <a href="benchmarks.html">Benchmarks</a>
+      <a href="generate.html" aria-current="page">An app from the API</a>
+      </div>
+      <div class="grp">
+      <h2>Guides</h2>
+      <a href="data.html">Data and tables</a>
+      <a href="forms.html">Forms</a>
+      <a href="data-states.html">Loading, empty, error</a>
+      <a href="richtext.html">Rich text</a>
+      <a href="auth.html">Sign-in and permissions</a>
+      <a href="offline.html">Offline</a>
+      </div>
+      <div class="grp">
+      <h2>Overlays</h2>
+      <a href="dialogs.html">Dialogs and modals</a>
+      <a href="menu.html">Menu and tooltip</a>
+      <a href="overlays.html">All overlays</a>
+      </div>
+      <div class="grp">
+      <h2>Controls</h2>
+      <a href="controls.html">Introduction</a>
+      <a href="tabs.html">Tabs</a>
+      <a href="combobox.html">Combobox and tags</a>
+      <a href="more-controls.html">More controls</a>
+      <a href="carousel.html">Carousel</a>
+      <a href="controls-demo.html">All controls</a>
+      </div>
+      <div class="grp">
+      <h2>Reference</h2>
+      <a href="reference.html">All elements and attributes</a>
+      </div>
+      <div class="grp">
+      <h2>Design</h2>
+      <a href="theme-builder.html">Theme builder</a>
+      <a href="layout.html">Layout</a>
+      <a href="styling.html">Styling</a>
+      <a href="components.html">Controls standard</a>
+      <a href="focus-audit.html">Focus audit</a>
+      <a href="icons.html">Icons</a>
+      </div>
+      <div class="grp">
+      <h2>Extend</h2>
+      <a href="recipes.html">Recipes</a>
+      <a href="own-control.html">Your own control</a>
+      </div>
+      <div class="grp">
+      <h2>Tools</h2>
+      <a href="cli.html">Command line</a>
+      <a href="backend.html">Backend contract</a>
+      <a href="mock.html">Mock backend</a>
+      <a href="mcp.html">MCP server</a>
+      <a href="editor.html">Editor support</a>
+      <a href="codes.html">Error codes</a>
+      </div>
+      <div class="grp">
+      <h2>Architecture</h2>
+      <a href="arch-overview.html">Layers</a>
+      <a href="arch-data-flow.html">Data flow</a>
+      <a href="arch-forms.html">Forms flow</a>
+      <a href="arch-rendering.html">Rendering</a>
+      <a href="arch-routing.html">Router</a>
+      <a href="arch-build.html">Build and delivery</a>
+      <a href="arch-tooling.html">Tooling and tests</a>
+      </div>
+      <div class="grp">
+      <h2>Live demos</h2>
+      <a href="demo.html">All demos</a>
+      <a href="live-admin.html" title="A full-page demo, outside the docs">Admin app<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+      <a href="live-landing.html" title="A full-page demo, outside the docs">Landing site<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+      </div>
+    </nav>
+    <main class="content" id="main">
+      <div class="crumbs"><a href="overview.html">Docs</a><span class="ic" data-ic="chevron-right" aria-hidden="true"></span><span>Start</span><span class="ic" data-ic="chevron-right" aria-hidden="true"></span><span>An app from the API</span></div>
+
+<h1>An app from the API</h1>
+<p class="lead"><code>xoong generate</code> reads the API document and writes the screens of a CRUD app: for each resource a list, a detail, a new and an edit screen, and the <code>&lt;xo-router&gt;</code> page that joins them. The output is plain HTML in the syntax you would write by hand. Nothing is generated at run time, and the files are yours to change.</p>
+
+<h2 id="three-commands">Three commands</h2>
+<xo-tabs label="Generate the screens" class="example">
+  <section xo-tab="New project"><pre data-lang="bash" tabindex="0"><code>npx xoong new my-app <span class="tok-a">--spec</span> openapi.json   <span class="tok-c"># a project with every screen already drawn</span>
+cd my-app &amp;&amp; npm install
+npx xoong dev <span class="tok-a">--mock</span>                       <span class="tok-c"># the app, on a mock backend with real data, before the backend exists</span></code></pre></section>
+  <section xo-tab="Existing project"><pre data-lang="bash" tabindex="0"><code>npx xoong generate openapi.json <span class="tok-a">--hints</span> xoong.hints.json
+npx xoong generate openapi.json <span class="tok-a">--only</span> users <span class="tok-a">--dry</span>      <span class="tok-c"># one resource, print the plan only</span></code></pre></section>
+</xo-tabs>
+<p><code>--dry</code> prints the plan and writes nothing; <code>--only</code> limits it to one resource (repeat it for more).</p>
+
+<h2 id="what-a-resource-is">What a resource is</h2>
+<p>A collection path with a list operation: <code>GET /users</code> answers an array of objects, or an object with one array of objects (<code>{ items: [...], total }</code>). With it, when the document has them:</p>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Operation</th><th>Becomes</th></tr></thead>
+<tbody>
+<tr><td><code>POST /users</code></td><td>the <strong>new</strong> screen (<code>&lt;xo-form&gt;</code>), then the detail of the created record</td></tr>
+<tr><td><code>GET /users/{id}</code></td><td>the <strong>detail</strong> screen and the Open link of each row</td></tr>
+<tr><td><code>PATCH /users/{id}</code> (else <code>PUT</code>)</td><td>the <strong>edit</strong> screen, filled from the record</td></tr>
+<tr><td><code>DELETE /users/{id}</code></td><td>a Delete button that asks first, on the row and on the detail</td></tr>
+<tr><td><code>POST /users/{id}/disable</code></td><td>a button on the detail screen</td></tr>
+<tr><td><code>GET /users/{id}/keys</code></td><td>a table on the detail screen of the user</td></tr>
+</tbody></table></div>
+<p>A collection whose path has a parameter is drawn only on its parent's detail screen. Other operations (sign-in, reports, a health check) are not drawn, and the command lists them.</p>
+
+<h2 id="the-files">The files</h2>
+<pre data-lang="text" tabindex="0"><code>index.html                    the router: a layout with a nav link per resource, the routes, sign-in, not found
+screens/users/list.html       &lt;xo-table&gt; with sorting and paging when the operation has sort, limit and offset
+screens/users/detail.html
+screens/users/new.html
+screens/users/edit.html</code></pre>
+<p>A route loads its file the first time it is shown. <code>xoong check index.html</code> checks those files too, as the content of their route. The dev server answers a route address with <code>index.html</code> when <code>xoong.config.json</code> has <code>"spa": true</code>; <code>xoong new</code> sets it.</p>
+<pre data-lang="html" tabindex="0"><code>&lt;<span class="tok-t">template</span> <span class="tok-a">xo-route</span>=<span class="tok-s">"/users/:id"</span> <span class="tok-a">layout</span>=<span class="tok-s">"shell"</span> <span class="tok-a">src</span>=<span class="tok-s">"/screens/users/detail.html"</span> <span class="tok-a">auth</span>=<span class="tok-s">"required"</span>&gt;&lt;/<span class="tok-t">template</span>&gt;</code></pre>
+<p><strong>Columns</strong> are the first five simple fields of the record (not the id). <strong>Labels</strong> come from the field names (<code>createdAt</code> is "Created at"); hints change them. When the list operation needs a credential, its routes get <code>auth="required"</code> and its buttons get <code>xo-can</code> (<a href="auth.html">Sign-in and permissions</a>).</p>
+
+<h2 id="running-it-again">Running it again</h2>
+<p>The command only draws what is missing. A screen that exists is kept unless you give <code>--force</code>. An <code>index.html</code> that exists gets the missing routes before <code>&lt;/xo-router&gt;</code> and the missing links in the layout's <code>&lt;nav&gt;</code>. So after the API gains a resource, <code>xoong sync</code> then <code>xoong generate</code> adds its screens and leaves yours alone.</p>
+<aside class="notice info"><span class="ic" data-ic="info" aria-hidden="true"></span><p>For assistants: the MCP tool <a href="mcp.html"><code>generate_screens</code></a> returns the same plan with the content of each file and writes nothing. The full text is <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/generate.md"><code>docs/generate.md</code></a>.</p></aside>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="benchmarks.html"><small>Previous</small><span>Benchmarks</span></a><a rel="next" href="data.html"><small>Next</small><span>Data and tables</span></a></nav>
+    </main>
+    <aside class="rail" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol><li><a href="#three-commands" aria-current="true">Three commands</a></li><li><a href="#what-a-resource-is">What a resource is</a></li><li><a href="#the-files">The files</a></li><li><a href="#running-it-again">Running it again</a></li></ol>
+    </aside>
+  </div>
+  <footer class="foot">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="xoong, home"><picture><source media="(prefers-color-scheme: dark)" srcset="brand/mist/xoong-lockup-dark.svg"><img src="brand/mist/xoong-lockup.svg" alt="xoong" width="105" height="28"></picture></a>
+      <p>A working prototype (0.0.x). MIT licence. Made with xoong itself.</p>
+      <nav aria-label="Footer"><a href="install.html">Install</a><a href="overview.html">Docs</a><a href="brand.html">Brand kit</a></nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -54,7 +54,7 @@ await auth.signIn('/orders');   // OAuth: leaves for the identity provider. Othe
 await auth.signOut();
 ```
 
-They are signals, so a screen can read them in an `effect`. After the sign-in form succeeds, the person goes to `returnTo` of the address (a path of this site only).
+They are signals, so a screen can read them in an `effect`. When the person is signed out, the window gets an `xo-signed-out` event; its `detail.reason` is `'sign-out'` (`auth.signOut()` or the logout operation) or `'expired'` (the credential could not be renewed). `@xoong/offline` listens to it. After the sign-in form succeeds, the person goes to `returnTo` of the address (a path of this site only).
 
 ## Routes: `auth="required"`
 

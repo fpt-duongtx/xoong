@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign-in and permissions · xoong</title>
+  <meta name="description" content="@xoong/auth reads the security schemes of the OpenAPI document: cookie sessions, bearer tokens and OAuth with PKCE, one shared refresh, protected routes and xo-can.">
+  <meta property="og:title" content="Sign-in and permissions · xoong">
+  <meta property="og:description" content="@xoong/auth reads the security schemes of the OpenAPI document: cookie sessions, bearer tokens and OAuth with PKCE, one shared refresh, protected routes and xo-can.">
+  <meta property="og:image" content="brand/mist/social-card.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="brand/mist/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="brand/mist/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="brand/mist/apple-touch-icon.png">
+  <script src="src/palette.js"></script>
+  <link rel="stylesheet" href="/@xoong/ui/src/xoong.css">
+  <link rel="stylesheet" href="/@xoong/controls/controls.css">
+  <link rel="stylesheet" href="/@xoong/richtext/richtext.css">
+  <link rel="stylesheet" href="src/fonts.css">
+  <link rel="stylesheet" href="src/mist-tokens.css">
+  <link rel="stylesheet" href="src/brand.css">
+  <link rel="stylesheet" href="src/xo-map.css">
+  <link rel="stylesheet" href="src/standard.css">
+  <link rel="stylesheet" href="src/icons.css">
+  <link rel="stylesheet" href="src/components.css">
+  <link rel="stylesheet" href="src/states.css">
+  <link rel="stylesheet" href="src/controls-new.css">
+  <link rel="stylesheet" href="src/shell.css">
+  <link rel="stylesheet" href="src/mist.css">
+  <link rel="stylesheet" href="src/site.css">
+  <link rel="stylesheet" href="src/reference.css">
+  <link rel="stylesheet" href="src/print.css" media="print">
+  <script type="module" src="src/site.js"></script>
+  <script type="module" src="src/reference-menu.js"></script>
+  <script type="module" src="src/search.js"></script>
+</head>
+<body class="shell-page">
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="xoong, home"><picture><source media="(prefers-color-scheme: dark)" srcset="brand/mist/xoong-lockup-dark.svg"><img src="brand/mist/xoong-lockup.svg" alt="xoong" width="105" height="28"></picture></a>
+      <div class="hdr-tools">
+        <a class="hdr-btn hdr-ref" href="reference.html" data-ref-menu>Reference<span class="ic" data-ic="chevron-down" aria-hidden="true"></span></a>
+        <a class="hdr-btn hdr-search" href="reference.html" data-search aria-keyshortcuts="Control+K Meta+K"><span class="ic" data-ic="search" aria-hidden="true"></span><span class="hdr-label">Search</span><kbd class="hdr-kbd" aria-hidden="true">Ctrl K</kbd></a>
+      </div>
+      <nav aria-label="Main">
+        <a href="index.html">Home</a>
+        <a href="overview.html" aria-current="page">Docs</a>
+        <a href="demo.html">Demo</a>
+        <a href="brand.html">Brand</a>
+        <xo-menu class="palette" label="Colour palette" value="mist">
+          <button xo-menu-trigger xo-tooltip="Switch the colour palette"><span class="dot" aria-hidden="true"></span>Palette</button>
+          <button value="mist">Mist</button>
+          <button value="calm">Calm</button>
+          <button value="ember">Ember</button>
+          <hr>
+          <a href="theme-builder.html">Build your own theme</a>
+        </xo-menu>
+        <xo-theme-toggle></xo-theme-toggle>
+      </nav>
+    </div>
+  </header>
+  <details class="docs-menu"><summary><span>Menu · <span class="here">Sign-in and permissions</span></span></summary><nav aria-label="Documentation menu">
+    <div class="grp">
+    <h2>Start</h2>
+    <a href="overview.html">Overview</a>
+    <a href="install.html">Install</a>
+    <a href="how-it-works.html">How it works</a>
+    <a href="benchmarks.html">Benchmarks</a>
+    <a href="generate.html">An app from the API</a>
+    </div>
+    <div class="grp">
+    <h2>Guides</h2>
+    <a href="data.html">Data and tables</a>
+    <a href="forms.html">Forms</a>
+    <a href="data-states.html">Loading, empty, error</a>
+    <a href="richtext.html">Rich text</a>
+    <a href="auth.html" aria-current="page">Sign-in and permissions</a>
+    <a href="offline.html">Offline</a>
+    </div>
+    <div class="grp">
+    <h2>Overlays</h2>
+    <a href="dialogs.html">Dialogs and modals</a>
+    <a href="menu.html">Menu and tooltip</a>
+    <a href="overlays.html">All overlays</a>
+    </div>
+    <div class="grp">
+    <h2>Controls</h2>
+    <a href="controls.html">Introduction</a>
+    <a href="tabs.html">Tabs</a>
+    <a href="combobox.html">Combobox and tags</a>
+    <a href="more-controls.html">More controls</a>
+    <a href="carousel.html">Carousel</a>
+    <a href="controls-demo.html">All controls</a>
+    </div>
+    <div class="grp">
+    <h2>Reference</h2>
+    <a href="reference.html">All elements and attributes</a>
+    </div>
+    <div class="grp">
+    <h2>Design</h2>
+    <a href="theme-builder.html">Theme builder</a>
+    <a href="layout.html">Layout</a>
+    <a href="styling.html">Styling</a>
+    <a href="components.html">Controls standard</a>
+    <a href="focus-audit.html">Focus audit</a>
+    <a href="icons.html">Icons</a>
+    </div>
+    <div class="grp">
+    <h2>Extend</h2>
+    <a href="recipes.html">Recipes</a>
+    <a href="own-control.html">Your own control</a>
+    </div>
+    <div class="grp">
+    <h2>Tools</h2>
+    <a href="cli.html">Command line</a>
+    <a href="backend.html">Backend contract</a>
+    <a href="mock.html">Mock backend</a>
+    <a href="mcp.html">MCP server</a>
+    <a href="editor.html">Editor support</a>
+    <a href="codes.html">Error codes</a>
+    </div>
+    <div class="grp">
+    <h2>Architecture</h2>
+    <a href="arch-overview.html">Layers</a>
+    <a href="arch-data-flow.html">Data flow</a>
+    <a href="arch-forms.html">Forms flow</a>
+    <a href="arch-rendering.html">Rendering</a>
+    <a href="arch-routing.html">Router</a>
+    <a href="arch-build.html">Build and delivery</a>
+    <a href="arch-tooling.html">Tooling and tests</a>
+    </div>
+    <div class="grp">
+    <h2>Live demos</h2>
+    <a href="demo.html">All demos</a>
+    <a href="live-admin.html" title="A full-page demo, outside the docs">Admin app<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+    <a href="live-landing.html" title="A full-page demo, outside the docs">Landing site<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+    </div>
+  </nav></details>
+  <div class="shell">
+    <nav class="side" aria-label="Documentation">
+      <div class="grp">
+      <h2>Start</h2>
+      <a href="overview.html">Overview</a>
+      <a href="install.html">Install</a>
+      <a href="how-it-works.html">How it works</a>
+      <a href="benchmarks.html">Benchmarks</a>
+      <a href="generate.html">An app from the API</a>
+      </div>
+      <div class="grp">
+      <h2>Guides</h2>
+      <a href="data.html">Data and tables</a>
+      <a href="forms.html">Forms</a>
+      <a href="data-states.html">Loading, empty, error</a>
+      <a href="richtext.html">Rich text</a>
+      <a href="auth.html" aria-current="page">Sign-in and permissions</a>
+      <a href="offline.html">Offline</a>
+      </div>
+      <div class="grp">
+      <h2>Overlays</h2>
+      <a href="dialogs.html">Dialogs and modals</a>
+      <a href="menu.html">Menu and tooltip</a>
+      <a href="overlays.html">All overlays</a>
+      </div>
+      <div class="grp">
+      <h2>Controls</h2>
+      <a href="controls.html">Introduction</a>
+      <a href="tabs.html">Tabs</a>
+      <a href="combobox.html">Combobox and tags</a>
+      <a href="more-controls.html">More controls</a>
+      <a href="carousel.html">Carousel</a>
+      <a href="controls-demo.html">All controls</a>
+      </div>
+      <div class="grp">
+      <h2>Reference</h2>
+      <a href="reference.html">All elements and attributes</a>
+      </div>
+      <div class="grp">
+      <h2>Design</h2>
+      <a href="theme-builder.html">Theme builder</a>
+      <a href="layout.html">Layout</a>
+      <a href="styling.html">Styling</a>
+      <a href="components.html">Controls standard</a>
+      <a href="focus-audit.html">Focus audit</a>
+      <a href="icons.html">Icons</a>
+      </div>
+      <div class="grp">
+      <h2>Extend</h2>
+      <a href="recipes.html">Recipes</a>
+      <a href="own-control.html">Your own control</a>
+      </div>
+      <div class="grp">
+      <h2>Tools</h2>
+      <a href="cli.html">Command line</a>
+      <a href="backend.html">Backend contract</a>
+      <a href="mock.html">Mock backend</a>
+      <a href="mcp.html">MCP server</a>
+      <a href="editor.html">Editor support</a>
+      <a href="codes.html">Error codes</a>
+      </div>
+      <div class="grp">
+      <h2>Architecture</h2>
+      <a href="arch-overview.html">Layers</a>
+      <a href="arch-data-flow.html">Data flow</a>
+      <a href="arch-forms.html">Forms flow</a>
+      <a href="arch-rendering.html">Rendering</a>
+      <a href="arch-routing.html">Router</a>
+      <a href="arch-build.html">Build and delivery</a>
+      <a href="arch-tooling.html">Tooling and tests</a>
+      </div>
+      <div class="grp">
+      <h2>Live demos</h2>
+      <a href="demo.html">All demos</a>
+      <a href="live-admin.html" title="A full-page demo, outside the docs">Admin app<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+      <a href="live-landing.html" title="A full-page demo, outside the docs">Landing site<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+      </div>
+    </nav>
+    <main class="content" id="main">
+      <div class="crumbs"><a href="overview.html">Docs</a><span class="ic" data-ic="chevron-right" aria-hidden="true"></span><span>Guides</span><span class="ic" data-ic="chevron-right" aria-hidden="true"></span><span>Sign-in and permissions</span></div>
+
+<h1>Sign-in and permissions</h1>
+<p class="lead">The API document already says how the API authenticates. <code>xoong sync</code> reads its security schemes, and <code>@xoong/auth</code> does the client half: getting a credential, attaching it, renewing it once and losing it. The backend still decides who may do what; nothing here is a security boundary.</p>
+<xo-tabs label="Set up sign-in" class="example">
+  <section xo-tab="main.js"><pre data-lang="js" tabindex="0"><code><span class="tok-k">import</span> { configure } <span class="tok-k">from</span> <span class="tok-s">'@xoong/data'</span>;
+<span class="tok-k">import</span> { configureAuth } <span class="tok-k">from</span> <span class="tok-s">'@xoong/auth'</span>;
+<span class="tok-k">import</span> api <span class="tok-k">from</span> <span class="tok-s">'./.xoong/operations.json'</span> with { type: <span class="tok-s">'json'</span> };
+
+configure(configureAuth({ api, clientId: <span class="tok-s">'my-app'</span> }).client);   <span class="tok-c">// clientId only for OAuth</span></code></pre></section>
+  <section xo-tab="xoong.hints.json"><pre data-lang="json" tabindex="0"><code>{ <span class="tok-a">"auth"</span>: { <span class="tok-a">"login"</span>: <span class="tok-s">"login"</span>, <span class="tok-a">"refresh"</span>: <span class="tok-s">"refreshToken"</span>, <span class="tok-a">"logout"</span>: <span class="tok-s">"logout"</span>, <span class="tok-a">"me"</span>: <span class="tok-s">"getMe"</span>, <span class="tok-a">"permissions"</span>: <span class="tok-s">"getMyPermissions"</span> } }</code></pre></section>
+</xo-tabs>
+
+<h2 id="one-way-per-kind-of-scheme">One way per kind of scheme</h2>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>The document has</th><th>What the client does</th></tr></thead>
+<tbody>
+<tr><td><code>apiKey</code> in a cookie, or no scheme</td><td><strong>Cookie session</strong> (recommended: no token in JavaScript). A 401 sends the person to sign in.</td></tr>
+<tr><td><code>http</code> bearer and the hint <code>auth.login</code></td><td><strong>A token from your own login operation</strong>, kept in memory (or <code>sessionStorage</code> with <code>persist: 'session'</code>). Never <code>localStorage</code>.</td></tr>
+<tr><td><code>oauth2</code> authorization code or <code>openIdConnect</code></td><td><strong>Authorization code with PKCE</strong>: <code>auth.signIn()</code> redirects, <code>/auth/callback</code> exchanges the code.</td></tr>
+<tr><td><code>oauth2</code> with only <code>implicit</code> or <code>password</code></td><td>Refused, with a fix that names PKCE (XO192).</td></tr>
+</tbody></table></div>
+<p>The hints file names your own operations (the second tab above); a hint that names nothing is XO193.</p>
+
+<h2 id="one-refresh-at-a-time">One refresh at a time</h2>
+<p>A request that answers 401, when a refresh is possible, waits for <strong>one</strong> shared refresh and is sent once more with the new credential. A failed refresh signs the person out: the credential is forgotten, the cache is reset and the person goes to the sign-in route. A write that is not idempotent is retried only when its operation has an idempotency key.</p>
+<pre data-lang="js" tabindex="0"><code><span class="tok-k">import</span> { auth } <span class="tok-k">from</span> <span class="tok-s">'@xoong/auth'</span>;
+auth.status.value   <span class="tok-c">// 'unknown' | 'signed-in' | 'signed-out'</span>
+auth.user.value     <span class="tok-c">// the answer of auth.me, or the claims of the ID token</span>
+<span class="tok-k">await</span> auth.signIn(<span class="tok-s">'/orders'</span>);
+<span class="tok-k">await</span> auth.signOut();
+addEventListener(<span class="tok-s">'xo-signed-out'</span>, (e) =&gt; e.detail.reason);   <span class="tok-c">// 'sign-out' or 'expired'</span></code></pre>
+
+<h2 id="protected-routes">Protected routes</h2>
+<pre data-lang="html" tabindex="0"><code>&lt;<span class="tok-t">xo-router</span> <span class="tok-a">auth</span>=<span class="tok-s">"required"</span>&gt;
+  &lt;<span class="tok-t">template</span> <span class="tok-a">xo-route</span>=<span class="tok-s">"/login"</span> <span class="tok-a">auth</span>=<span class="tok-s">"none"</span>&gt;
+    &lt;<span class="tok-t">xo-view</span>&gt;&lt;<span class="tok-t">xo-form</span> <span class="tok-a">op</span>=<span class="tok-s">"login"</span>&gt;&lt;/<span class="tok-t">xo-form</span>&gt;&lt;/<span class="tok-t">xo-view</span>&gt;
+  &lt;/<span class="tok-t">template</span>&gt;
+  &lt;<span class="tok-t">template</span> <span class="tok-a">xo-route</span>=<span class="tok-s">"/orders"</span> <span class="tok-a">src</span>=<span class="tok-s">"/screens/orders/list.html"</span>&gt;&lt;/<span class="tok-t">template</span>&gt;
+&lt;/<span class="tok-t">xo-router</span>&gt;</code></pre>
+<p>A signed-out person goes to the sign-in route (<code>/login</code> by default) with <code>?returnTo=</code>, a path of this site only. <code>xoong check</code> warns (XO194) about a screen that calls a secured operation on a route without <code>auth</code>.</p>
+
+<h2 id="xo-can-show-only-what-the-person-may-do">xo-can: show only what the person may do</h2>
+<pre data-lang="html" tabindex="0"><code>&lt;<span class="tok-t">button</span> <span class="tok-a">xo-click</span>=<span class="tok-s">"POST /users/<span class="tok-i">{id}</span>/disable"</span> <span class="tok-a">xo-can</span>&gt;Disable&lt;/<span class="tok-t">button</span>&gt;        <span class="tok-c">&lt;!-- the operation of its own xo-click --&gt;</span>
+&lt;<span class="tok-t">a</span> <span class="tok-a">href</span>=<span class="tok-s">"/admin"</span> <span class="tok-a">xo-can</span>=<span class="tok-s">"listAuditEvents"</span>&gt;Audit&lt;/<span class="tok-t">a</span>&gt;                         <span class="tok-c">&lt;!-- another operation --&gt;</span>
+&lt;<span class="tok-t">button</span> <span class="tok-a">xo-click</span>=<span class="tok-s">"deleteUser"</span> <span class="tok-a">xo-can</span> <span class="tok-a">xo-can-else</span>=<span class="tok-s">"disable"</span>&gt;Delete&lt;/<span class="tok-t">button</span>&gt;   <span class="tok-c">&lt;!-- disabled instead of hidden --&gt;</span></code></pre>
+<p>The scopes in the operation's <code>security</code> are compared with <code>auth.scopes</code>, with no request. With the hint <code>auth.permissions</code>, the backend's list decides instead. The element is <code>hidden</code> while the status is unknown and when the person may not call the operation. <code>auth.allows('deleteUser', record)</code> answers the same question in script.</p>
+<aside class="notice warn"><span class="ic" data-ic="warning" aria-hidden="true"></span><p><code>xo-can</code> is presentation. The backend must refuse what is not allowed. The full text, with a recipe for a cookie session, is <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/auth.md"><code>docs/auth.md</code></a>.</p></aside>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="richtext.html"><small>Previous</small><span>Rich text</span></a><a rel="next" href="offline.html"><small>Next</small><span>Offline</span></a></nav>
+    </main>
+    <aside class="rail" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol><li><a href="#one-way-per-kind-of-scheme" aria-current="true">One way per kind of scheme</a></li><li><a href="#one-refresh-at-a-time">One refresh at a time</a></li><li><a href="#protected-routes">Protected routes</a></li><li><a href="#xo-can-show-only-what-the-person-may-do">xo-can: show only what the person may do</a></li></ol>
+    </aside>
+  </div>
+  <footer class="foot">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="xoong, home"><picture><source media="(prefers-color-scheme: dark)" srcset="brand/mist/xoong-lockup-dark.svg"><img src="brand/mist/xoong-lockup.svg" alt="xoong" width="105" height="28"></picture></a>
+      <p>A working prototype (0.0.x). MIT licence. Made with xoong itself.</p>
+      <nav aria-label="Footer"><a href="install.html">Install</a><a href="overview.html">Docs</a><a href="brand.html">Brand kit</a></nav>
+    </div>
+  </footer>
+</body>
+</html>

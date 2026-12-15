@@ -143,12 +143,14 @@ first; optional server; OpenAPI is the data contract.
 |---|---|---|
 | `packages/core` | signals, `html` templates, `XoElement`, `define`, shared `closest`/`syntax` | Done, 97% covered |
 | `packages/data` | OpenAPI client, auto cache, entity store, `derived`, SSE, `client.stream()`, `<xo-view>` | Done (Draft HTML syntax) |
-| `packages/cli` | `sync`, `doctor`, `check`, `new`, `dev` | Done |
+| `packages/cli` | `sync`, `doctor`, `check`, `new`, `dev`, `generate` (screens from the document), `mock` (SQLite dev backend), `upgrade` (codemods) | Done |
 | `packages/server` | `(Request) => Response` handler: static, proxy, TS stripping, import map; Node adapter | Done |
 | `packages/test` | `mount`, `mockApi`, `push`, `settle` on Vitest | Done |
+| `packages/auth` | Sign-in from the security schemes, one shared refresh, `auth="required"` routes, `xo-can` (`docs/auth.md`) | First version (0.0.66) |
+| `packages/offline` | Service worker from `xoong build --offline`, stale reads, queued idempotent writes, `<xo-offline-status>` (`docs/offline.md`) | First version (0.0.66) |
 | `packages/ssr` | Prerender pages with data using the real runtime on happy-dom; `xoong render` | First version, tested in real Chromium |
 | `packages/lsp` | Language server over stdio: diagnostics from `check`, completion, hover, quick fix | First version |
-| `packages/mcp` | MCP server over stdio: `get_spec`, `list_operations`, `check`, `explain_error`, `explain_syntax`, `search_docs` | First version (no `scaffold` tool yet) |
+| `packages/mcp` | MCP server over stdio: `get_spec`, `list_operations`, `check`, `explain_error`, `explain_syntax`, `search_docs` plus `generate_screens`, `mock_status`, `upgrade_preview` | First version |
 | `packages/ui` | `xoong.css`, `xo-table`, `xo-form`, `xo-dialog` (see `docs/admin.md`, ADR-0007) | First version, screen tests + end to end |
 | `examples/admin` | Admin (table with sort/paging, generated form, dialog, SSE) through `xoong dev` in real Chromium | Done, end-to-end test |
 | `examples/chat` | Screen tests on an anonymised real API spec | Done |
