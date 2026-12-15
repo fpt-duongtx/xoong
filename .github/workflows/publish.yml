@@ -59,10 +59,12 @@ jobs:
           if [ "$DRY" = "true" ]; then flag="--dry-run"; fi
           for p in core icons data auth forms i18n ui controls richtext offline server cli test ssr mcp lsp xoong; do
             echo "::group::$p"
-            # a run that stopped half way can be started again: a package already on npm at this version is skipped (npm never accepts the same version twice)
+            # a run that stopped half way can be started again: a package already on npm at this version is skipped (npm never accepts the same version twice).
+            # A dry run skips it too (npm's dry run fails on a version that exists), so it checks the same packages the real run would publish:
+            # this matters when a new package was published by hand first (docs/publishing.md).
             name=$(node -p "require('./packages/$p/package.json').name")
             version=$(node -p "require('./packages/$p/package.json').version")
-            if [ -z "$flag" ] && [ -n "$(npm view "$name@$version" version 2>/dev/null)" ]; then
+            if [ -n "$(npm view "$name@$version" version 2>/dev/null)" ]; then
               echo "$name@$version is already published, skipping"
             else
               npm publish -w "packages/$p" --provenance --access public --tag "$TAG" $flag
