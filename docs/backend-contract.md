@@ -41,7 +41,8 @@ A response wrapped in an envelope (`{ code, message, data }`) can be read with t
 
 * Use the REST path to say what changed. After a mutation succeeds, every cached read whose path shares a prefix with the mutation's path is refetched
   ([data-layer.md](data-layer.md#3-mutations-and-invalidation)). So `POST /users`, `PATCH /users/{id}`, `DELETE /users/{id}` and `POST /users/{id}/disable`
-  refresh the list and the record without any configuration. The HTTP method does not matter to this rule.
+  refresh the list and the record without any configuration. The HTTP method does not matter to this rule, except that a `DELETE` of a record does not ask
+  for that record again (it would answer 404).
 * **Return the changed record** from `POST`, `PUT` and `PATCH` (`201` or `200`, the full object). It goes into the entity store at once, so other screens update
   without a refetch. `DELETE` may return `204` with no body.
 * Actions that are not CRUD are a `POST` on a sub-path (`/users/{id}/disable`), named by the operation.

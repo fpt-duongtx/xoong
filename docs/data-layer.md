@@ -47,14 +47,18 @@ a view is showing it. The HTTP method does not matter.
 |---|---|
 | `POST /users` | `GET /users`, `GET /users/42` (the path is a prefix of it) |
 | `PUT/PATCH /users/{id}` | `GET /users/{id}`, `GET /users` |
-| `DELETE /users/{id}` | `GET /users/{id}`, `GET /users` |
+| `DELETE /users/{id}` | `GET /users` refetched; `GET /users/{id}` and paths under it stale, not refetched |
 | `POST /users/42/disable` | `GET /users`, `GET /users/42`; not `GET /users/42/posts` or `GET /users/43` |
 | Any, if the response returns an entity | That entity is upserted into the store |
 
 A detail query whose entity the response just rewrote is already fresh and is
 not refetched. A delete does not remove the entity from the store: the list
-refetch no longer returns it, so it drops out of the list, and a detail query
-for it refetches and reports the server's error (typically 404). Entities no
+refetch no longer returns it, so it drops out of the list. A `DELETE` of a
+record (a path that ends with a parameter, `/users/{id}`) marks the queries
+of that record and of the paths under it (`GET /users/42`, `GET /users/42/posts`)
+stale without refetching them, since they would only answer 404 while the screen
+moves on (`xo-then`); a view that shows one later asks again and reports the
+server's error. A `DELETE` of a whole collection refetches as usual. Entities no
 cached query reaches are evicted later (see Known limitations). Only a stream
 `delete` event removes an entity at once.
 

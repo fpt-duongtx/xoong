@@ -12,11 +12,13 @@ const dir = new URL('..', import.meta.url).pathname;
 const repo = new URL('../../..', import.meta.url).pathname;
 let backend, dev, browser, page1, page2;
 const errors = [];
+// Waits are generous: this file runs next to the whole browser suite, where a busy machine can take seconds to answer. A pass is still fast.
+const WAIT = { timeout: 20000 };
 const names = (page) => page.$$eval('tbody tr', (rows) => rows.map((r) => r.children[0].textContent.trim()));
 const statuses = (page) => page.$$eval('tbody tr', (rows) => rows.map((r) => r.children[3].textContent.trim()));
 const pager = (page) => page.$$eval('.xo-pager button', (b) => b.map((x) => x.getAttribute('aria-label')));
-const waitNames = (page, expected) => page.waitForFunction((want) => JSON.stringify([...document.querySelectorAll('tbody tr')].map((r) => r.children[0].textContent.trim())) === JSON.stringify(want), expected, { timeout: 5000 });
-const waitRows = (page, n) => page.waitForFunction((count) => document.querySelectorAll('tbody tr').length === count, n, { timeout: 5000 });
+const waitNames = (page, expected) => page.waitForFunction((want) => JSON.stringify([...document.querySelectorAll('tbody tr')].map((r) => r.children[0].textContent.trim())) === JSON.stringify(want), expected, WAIT);
+const waitRows = (page, n) => page.waitForFunction((count) => document.querySelectorAll('tbody tr').length === count, n, WAIT);
 
 beforeAll(async () => {
   await sync(join(dir, 'openapi.json'), { out: join(dir, '.xoong'), hints: join(dir, 'xoong.hints.json') });
@@ -35,7 +37,7 @@ beforeAll(async () => {
 
 afterAll(async () => { await browser?.close(); await dev?.close(); await backend?.close(); });
 
-describe('admin example in a real browser (declarations only, no application JavaScript beyond configure())', () => {
+describe('admin example in a real browser (declarations only, no application JavaScript beyond configure())', { timeout: 60000 }, () => {
   it('its HTML passes `xoong check` against the synced API', async () => {
     const table = JSON.parse(await readFile(join(dir, '.xoong/operations.json'), 'utf8'));
     const { findings } = await checkFiles([join(dir, 'index.html')], table);
@@ -73,28 +75,28 @@ describe('admin example in a real browser (declarations only, no application Jav
     await page1.evaluate(() => { document.querySelector('tbody tr').dataset.keep = '1'; });
     await page2.goto(dev.url);
     await waitRows(page2, 2);
-    await expect.poll(() => backend.streams.size).toBe(2);
+    await expect.poll(() => backend.streams.size, WAIT).toBe(2);
     const listBefore = backend.hits.list;
     await page1.click('tbody tr:nth-child(1) button:text("Disable")');
-    await page2.waitForFunction(() => document.querySelector('tbody tr').children[3].textContent.trim() === 'disabled', null, { timeout: 5000 });
-    await page1.waitForFunction(() => document.querySelector('tbody tr').children[3].textContent.trim() === 'disabled', null, { timeout: 5000 });
+    await page2.waitForFunction(() => document.querySelector('tbody tr').children[3].textContent.trim() === 'disabled', null, WAIT);
+    await page1.waitForFunction(() => document.querySelector('tbody tr').children[3].textContent.trim() === 'disabled', null, WAIT);
     expect(await statuses(page1)).toEqual(['disabled', 'active']);
     expect(await page1.$eval('tbody tr', (r) => r.dataset.keep)).toBe('1'); // same DOM node: no re-render of the row
     expect(backend.hits.disable).toBe(1);
-    await expect.poll(() => backend.hits.list).toBe(listBefore + 1); // only the acting tab refetched
+    await expect.poll(() => backend.hits.list, WAIT).toBe(listBefore + 1); // only the acting tab refetched
   });
 
   it('the dialog opens, shows a form generated from the request schema, and closes after a successful add', async () => {
     expect(await page1.$eval('dialog', (d) => d.open)).toBe(false);
     await page1.click('button:text("Add a person")');
-    expect(await page1.$eval('dialog', (d) => d.open)).toBe(true);
+    await page1.waitForFunction(() => document.querySelector('dialog').open, null, WAIT);
     expect(await page1.$$eval('dialog label > span', (s) => s.map((x) => x.textContent))).toEqual(['Name', 'Email', 'Role']);
     await page1.fill('dialog input[name=name]', 'Dana Scott');
     await page1.fill('dialog input[name=email]', 'dana@example.com');
     await page1.selectOption('dialog select[name=role]', 'member');
     await page1.click('dialog form button');
-    await page1.waitForFunction(() => !document.querySelector('dialog').open, null, { timeout: 5000 });
-    await expect.poll(() => backend.users.size).toBe(4);
+    await page1.waitForFunction(() => !document.querySelector('dialog').open, null, WAIT);
+    await expect.poll(() => backend.users.size, WAIT).toBe(4);
     expect(await page1.inputValue('dialog input[name=name]')).toBe(''); // the form was reset
     // the other tab got a resync event and refetched; the new person is on its second page
     await page2.click('.xo-pager button[aria-label="Next"]');
@@ -107,14 +109,14 @@ describe('admin example in a real browser (declarations only, no application Jav
     await page1.fill('dialog input[name=email]', 'x@example.com');
     await page1.selectOption('dialog select[name=role]', 'admin');
     await page1.click('dialog form button');
-    await page1.waitForSelector('dialog .xo-error');
+    await page1.waitForSelector('dialog .xo-error', WAIT);
     expect((await page1.textContent('dialog .xo-error')).trim()).toBe('name is required');
     expect(await page1.$eval('dialog input[name=name]', (i) => i.getAttribute('aria-invalid'))).toBe('true');
     expect(await page1.$eval('dialog', (d) => d.open)).toBe(true);
     expect(await page1.inputValue('dialog input[name=email]')).toBe('x@example.com'); // typed values survive an error
     expect(backend.users.size).toBe(4);
     await page1.click('dialog button:text("Cancel")');
-    expect(await page1.$eval('dialog', (d) => d.open)).toBe(false);
+    await page1.waitForFunction(() => !document.querySelector('dialog').open, null, WAIT);
   });
 
   it('deleting removes the row in both tabs', async () => {

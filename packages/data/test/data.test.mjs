@@ -106,6 +106,29 @@ test('mutation upserts the entity and refetches observed queries only', async ()
   list.release();
 });
 
+test('a DELETE of a record refetches the list but not the deleted record or what lies under it (they would answer 404)', async () => {
+  const del = { ...api, operations: { ...api.operations, deleteUser: { id: 'deleteUser', method: 'DELETE', path: '/users/{id}', response: null } } };
+  const f = fakeFetch({
+    'GET /users': () => [{ id: 1, name: 'Ada' }, { id: 2, name: 'Bob' }],
+    'GET /users/1': () => ({ id: 1, name: 'Ada' }),
+    'GET /users/1/posts': () => [],
+    'GET /users/2': () => ({ id: 2, name: 'Bob' }),
+    'DELETE /users/1': () => null,
+  });
+  const c = createClient({ api: del, fetch: f });
+  const watched = [c.query('listUsers'), c.query('getUser', { id: 1 }), c.query('getUserPosts', { id: 1 }), c.query('getUser', { id: 2 })];
+  watched.forEach((q) => q.retain());
+  await Promise.all(watched.map((q) => q.inflight));
+  const before = f.calls.length;
+  await c.mutate('deleteUser', { id: 1 });
+  await tick(5);
+  assert.deepEqual(f.calls.slice(before).map((x) => x.key), ['DELETE /users/1', 'GET /users']);
+  assert.equal(c.query('getUser', { id: 1 }).isFresh(), false); // stale: a view that shows it again asks again
+  assert.equal(c.query('getUserPosts', { id: 1 }).isFresh(), false);
+  assert.equal(c.query('getUser', { id: 2 }).isFresh(), true);
+  watched.forEach((q) => q.release());
+});
+
 test('invalidate override from config', async () => {
   const f = fakeFetch({ 'GET /dashboard': () => ({ n: 1 }), 'POST /orders/5/ship': () => null });
   const c = createClient({ api, fetch: f, invalidate: { shipOrder: ['getDashboard'] } });
