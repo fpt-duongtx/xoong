@@ -93,6 +93,10 @@ export const revenueByRegion = derived(({ orders }) => groupBy(orders, 'region')
 | [docs/admin.md](docs/admin.md) | `xoong.css`, `xo-table`, `xo-form`, `xo-dialog`: the admin set |
 | [docs/data-layer.md](docs/data-layer.md) | OpenAPI client, cache, entity store, derived views, streaming |
 | [docs/converting.md](docs/converting.md) | A Postman collection, a HAR file or a .proto file instead of an OpenAPI document: `xoong sync` and `xoong convert` |
+| [docs/generate.md](docs/generate.md) | `xoong generate`: every screen of a CRUD app (list, detail, new, edit, router) from the API document |
+| [docs/auth.md](docs/auth.md) | `@xoong/auth`: sign-in from the security schemes, one shared refresh, `auth="required"` routes, `xo-can` |
+| [docs/offline.md](docs/offline.md) | `@xoong/offline` and `xoong build --offline`: cached shell, stale reads, queued idempotent writes |
+| [docs/mock.md](docs/mock.md) | `xoong mock`: a development backend with a real SQLite database, made from any API document |
 | [docs/upgrading.md](docs/upgrading.md) | `xoong upgrade`: the codemods of the breaking changes, run on your project |
 | [docs/backend-contract.md](docs/backend-contract.md) | What a backend must do for xoong screens: lists, errors, ids, live events |
 | [docs/database.md](docs/database.md) | Databases: a new project, an existing one (Neon and others), Drizzle for migrations, the way out |

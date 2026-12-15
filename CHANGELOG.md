@@ -5,6 +5,10 @@ projects run xoong in production. The `@xoong/*` packages are published to npm u
 
 ## Unreleased
 
+## 0.0.66 (sign-in, offline, a mock backend, upgrades, and every screen of a CRUD app from the API document)
+
+breaking: none.
+
 * Added (cli, mcp, docs): **`xoong generate`** ([ADR-0028](docs/decisions/0028-generate-screens.md), guide [docs/generate.md](docs/generate.md)): list, detail, new and edit screens for each resource of the API document (a collection with a list operation, its item operations, item actions and collections under an item), as route files in `screens/<resource>/`, and the `<xo-router>` page that joins them. Only existing syntax is written (`<xo-table>`, `<xo-form>`, `xo-click` with `xo-confirm`/`xo-then`/`xo-notice`, `auth="required"` and `xo-can` where the document asks for a credential, a sign-in route from the `auth.login` hint). An existing file is never changed without `--force`; an existing page gets only the missing routes and nav links; `--only users`, `--dry`. Every file written passes `xoong check`. MCP tool `generate_screens` returns the plan without writing.
 * Changed (cli): **`xoong new`** writes every screen through `xoong generate` instead of one table, sets `"spa": true` (route addresses answer with `index.html`), imports `@xoong/ui`, and uses `configureAuth` when the document has security schemes. A document without a resource still gets the single list screen. breaking: none
 * Added (cli): **`xoong check` reads route files in their route.** A file that a checked page loads with `<template xo-route src>` is checked as the content of that route (its `:params`, its `auth`), so `p-id=":id"` in it is no longer reported as XO263. The `index.html` of the current folder counts as a checked page.

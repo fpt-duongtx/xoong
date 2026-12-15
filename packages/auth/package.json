@@ -1,6 +1,6 @@
 {
   "name": "@xoong/auth",
-  "version": "0.0.65",
+  "version": "0.0.66",
   "description": "xoong auth: sign-in from the OpenAPI security schemes (cookie session, bearer from the app's login, OAuth 2 with PKCE), one shared refresh, auth=\"required\" routes and xo-can. Depends on @xoong/core and @xoong/data.",
   "type": "module",
   "main": "src/index.js",
@@ -40,8 +40,8 @@
   },
   "homepage": "https://fpt-duongtx.github.io/xoong/",
   "dependencies": {
-    "@xoong/core": "0.0.65",
-    "@xoong/data": "0.0.65"
+    "@xoong/core": "0.0.66",
+    "@xoong/data": "0.0.66"
   },
   "publishConfig": {
     "access": "public"

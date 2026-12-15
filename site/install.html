@@ -66,6 +66,7 @@
     <a href="install.html" aria-current="page">Install</a>
     <a href="how-it-works.html">How it works</a>
     <a href="benchmarks.html">Benchmarks</a>
+    <a href="generate.html">An app from the API</a>
     </div>
     <div class="grp">
     <h2>Guides</h2>
@@ -73,6 +74,8 @@
     <a href="forms.html">Forms</a>
     <a href="data-states.html">Loading, empty, error</a>
     <a href="richtext.html">Rich text</a>
+    <a href="auth.html">Sign-in and permissions</a>
+    <a href="offline.html">Offline</a>
     </div>
     <div class="grp">
     <h2>Overlays</h2>
@@ -111,6 +114,7 @@
     <h2>Tools</h2>
     <a href="cli.html">Command line</a>
     <a href="backend.html">Backend contract</a>
+    <a href="mock.html">Mock backend</a>
     <a href="mcp.html">MCP server</a>
     <a href="editor.html">Editor support</a>
     <a href="codes.html">Error codes</a>
@@ -140,6 +144,7 @@
       <a href="install.html" aria-current="page">Install</a>
       <a href="how-it-works.html">How it works</a>
       <a href="benchmarks.html">Benchmarks</a>
+      <a href="generate.html">An app from the API</a>
       </div>
       <div class="grp">
       <h2>Guides</h2>
@@ -147,6 +152,8 @@
       <a href="forms.html">Forms</a>
       <a href="data-states.html">Loading, empty, error</a>
       <a href="richtext.html">Rich text</a>
+      <a href="auth.html">Sign-in and permissions</a>
+      <a href="offline.html">Offline</a>
       </div>
       <div class="grp">
       <h2>Overlays</h2>
@@ -185,6 +192,7 @@
       <h2>Tools</h2>
       <a href="cli.html">Command line</a>
       <a href="backend.html">Backend contract</a>
+      <a href="mock.html">Mock backend</a>
       <a href="mcp.html">MCP server</a>
       <a href="editor.html">Editor support</a>
       <a href="codes.html">Error codes</a>
@@ -223,14 +231,14 @@
 <h2 id="2-or-use-a-release-file">2. Or use a release file</h2>
 <p>Each GitHub Release has one tarball per package and a <code>consume.json</code> that says what to copy into your <code>package.json</code>. Use it to try an unreleased tag or to work without the registry.</p>
 <xo-tabs label="Release files" class="example">
-  <section xo-tab="Terminal"><pre data-lang="bash" tabindex="0"><code>gh release download v0.0.65 <span class="tok-a">-R</span> fpt-duongtx/xoong <span class="tok-a">-D</span> vendor/xoong</code></pre></section>
+  <section xo-tab="Terminal"><pre data-lang="bash" tabindex="0"><code>gh release download v0.0.66 <span class="tok-a">-R</span> fpt-duongtx/xoong <span class="tok-a">-D</span> vendor/xoong</code></pre></section>
   <section xo-tab="package.json"><pre data-lang="json" tabindex="0"><code>{
   <span class="tok-a">"dependencies"</span>: {
-    <span class="tok-a">"@xoong/xoong"</span>: <span class="tok-s">"file:./vendor/xoong/xoong-xoong-0.0.65.tgz"</span>,
-    <span class="tok-a">"@xoong/ui"</span>: <span class="tok-s">"file:./vendor/xoong/xoong-ui-0.0.65.tgz"</span>
+    <span class="tok-a">"@xoong/xoong"</span>: <span class="tok-s">"file:./vendor/xoong/xoong-xoong-0.0.66.tgz"</span>,
+    <span class="tok-a">"@xoong/ui"</span>: <span class="tok-s">"file:./vendor/xoong/xoong-ui-0.0.66.tgz"</span>
   },
   <span class="tok-a">"overrides"</span>: {
-    <span class="tok-a">"@xoong/core"</span>: <span class="tok-s">"file:./vendor/xoong/xoong-core-0.0.65.tgz"</span>
+    <span class="tok-a">"@xoong/core"</span>: <span class="tok-s">"file:./vendor/xoong/xoong-core-0.0.66.tgz"</span>
   }
 }</code></pre></section>
 </xo-tabs>
