@@ -34,12 +34,7 @@ criteria pass.
 | [ADR-0028](decisions/0028-generate-screens.md) | `xoong generate`: list, detail, new and edit screens per resource; `xoong new` uses it | 0.5 Admin (a whole app from the document) |
 | [ADR-0029](decisions/0029-deploy-adapters.md) | Deploy adapters: `xoong build --target` (static, node, bun, deno, cloudflare, vercel), one subpath of `@xoong/server` per host | Real apps (a first deploy) |
 | [ADR-0030](decisions/0030-observe.md) | `@xoong/observe`: Web Vitals, JavaScript errors and API problems sent to one endpoint of the app, no dependency | Real apps (knowing when it is slow or broken) |
-
-## Proposed decisions (written, not built yet)
-
-| Decision | Scope | Where it lives |
-|---|---|---|
-| [ADR-0031](decisions/0031-table-export.md) | CSV export from `<xo-table export>`: all pages with the current filters and sort, or the ticked rows; a server export when hinted | `@xoong/ui` |
+| [ADR-0031](decisions/0031-table-export.md) | CSV export from `<xo-table export>`: all pages with the current filters and sort, or the ticked rows; a server export when hinted | 0.5 Admin (export to a spreadsheet) |
 
 ## Next (no decision written yet)
 

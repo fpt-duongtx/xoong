@@ -21,10 +21,13 @@ document.querySelector('#slow').addEventListener('click', () => { const t = perf
 setTimeout(() => { document.querySelector('#top').style.height = '120px'; }, 150); // moves everything below it, with no input: a layout shift
 </script>`;
 
+// Run in Chromium only: with XOONG_BROWSER=firefox or webkit the whole file is skipped (and shows as skipped), as the ADR says.
+const chromium = (process.env.XOONG_BROWSER ?? 'chromium') === 'chromium';
 let server, port, browser, page;
 const received = [];
 
 beforeAll(async () => {
+  if (!chromium) return;
   server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     if (req.method === 'POST' && url.pathname === '/api/observe') {
@@ -43,7 +46,7 @@ beforeAll(async () => {
 
 afterAll(async () => { await browser?.close(); await new Promise((r) => { server?.closeAllConnections(); server?.close(r); }); });
 
-describe('@xoong/observe in Chromium', () => {
+describe.skipIf(!chromium)('@xoong/observe in Chromium', () => {
   it('measures the five vitals and sends them when the page is hidden', async () => {
     await page.goto(`http://127.0.0.1:${port}/`);
     await page.evaluate(() => { // the page's own look at the entries: they are only readable through an observer
