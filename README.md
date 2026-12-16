@@ -96,6 +96,7 @@ export const revenueByRegion = derived(({ orders }) => groupBy(orders, 'region')
 | [docs/generate.md](docs/generate.md) | `xoong generate`: every screen of a CRUD app (list, detail, new, edit, router) from the API document |
 | [docs/auth.md](docs/auth.md) | `@xoong/auth`: sign-in from the security schemes, one shared refresh, `auth="required"` routes, `xo-can` |
 | [docs/offline.md](docs/offline.md) | `@xoong/offline` and `xoong build --offline`: cached shell, stale reads, queued idempotent writes |
+| [docs/observe.md](docs/observe.md) | `@xoong/observe`: vitals, errors and API problems to one endpoint; the OpenAPI operation and recipes |
 | [docs/mock.md](docs/mock.md) | `xoong mock`: a development backend with a real SQLite database, made from any API document |
 | [docs/upgrading.md](docs/upgrading.md) | `xoong upgrade`: the codemods of the breaking changes, run on your project |
 | [docs/backend-contract.md](docs/backend-contract.md) | What a backend must do for xoong screens: lists, errors, ids, live events |

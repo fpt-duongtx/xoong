@@ -5,8 +5,9 @@ import { join, resolve, sep } from 'node:path';
 
 /**
  * Read `xoong.config.json` from `dir` (all fields optional):
- *   { "root": ".", "port": 5173, "base": "/admin", "proxy": { "/api": "http://localhost:8080" }, "spa": false, "allowedHosts": [], "packages": ["rainlet"], "model": "model.json", "backendPort": 8787, "spec": "openapi.json", "hints": "xoong.hints.json" }
+ *   { "root": ".", "port": 5173, "base": "/admin", "proxy": { "/api": "http://localhost:8080" }, "spa": false, "allowedHosts": [], "packages": ["rainlet"], "model": "model.json", "backendPort": 8787, "spec": "openapi.json", "observe": "/api/observe", "hints": "xoong.hints.json" }
  * `spec`: the API document (OpenAPI, or any description `xoong sync` reads; a folder too): it is synced again when it changes; `hints` is its hints file.
+ * `observe`: where `xoong dev` accepts the batches of @xoong/observe when the backend does not (`/api/observe`; false turns it off).
  * `packages`: installed packages (besides xoong's own) whose browser code the app imports; served at /@name and listed in the import map.
  */
 export async function loadConfig(dir = '.') {
@@ -73,7 +74,7 @@ export function watchProject(root, hub, model, also = () => []) {
 
 /**
  * Start the dev server.
- * @param {{ root?: string, port?: number, host?: string, base?: string, allowedHosts?: string[], proxy?: Record<string,string>, spa?: boolean, resolveFrom?: string, quiet?: boolean, packages?: string[], model?: string, backendPort?: number, db?: string, reset?: boolean, reload?: boolean, spec?: string, hints?: string, mock?: boolean }} [options]
+ * @param {{ root?: string, port?: number, host?: string, base?: string, allowedHosts?: string[], proxy?: Record<string,string>, spa?: boolean, resolveFrom?: string, quiet?: boolean, packages?: string[], model?: string, backendPort?: number, db?: string, reset?: boolean, reload?: boolean, observe?: string | false, spec?: string, hints?: string, mock?: boolean }} [options]
  */
 export async function startDev(options = {}) {
   const config = await loadConfig(options.root ?? '.');
@@ -100,11 +101,13 @@ export async function startDev(options = {}) {
       onApplied: (problem) => hub?.send(problem === null ? { type: 'reload' } : { type: 'error', message: problem }) });
     if (specDev.url && !proxy['/api']) proxy['/api'] = specDev.url;
   } else if (options.mock) throw new Error('xoong dev: --mock needs "spec" in xoong.config.json (the API document the mock is made from), and cannot be used with --model');
-  const handler = await createDevHandler({
+  let handler = await createDevHandler({
     root, resolveFrom: options.resolveFrom ?? root, proxy, packages: options.packages ?? config.packages ?? [], spa: options.spa ?? config.spa ?? false,
     base: options.base ?? config.base ?? '', reload: hub,
     onError: (error, request) => console.error(`xoong dev: ${request.method} ${new URL(request.url).pathname}: ${/** @type {Error} */ (error)?.message ?? error}`),
   });
+  const observePath = options.observe ?? config.observe ?? '/api/observe'; // ADR-0030: batches of @xoong/observe, when the backend has no operation for them (false: off)
+  if (observePath) { const { withObserve } = await import('./dev-observe.js'); handler = withObserve(handler, { path: observePath, log: options.quiet ? () => {} : undefined }); }
   const running = await serve(handler, { port: options.port ?? config.port ?? 5173, host: options.host ?? '127.0.0.1', allowedHosts: options.allowedHosts ?? config.allowedHosts ?? [] });
   const stopWatching = hub ? watchProject(root, hub, modelFile ? resolve(root, modelFile) : null, () => specDev?.files() ?? []) : () => {};
   if (modelDev) {

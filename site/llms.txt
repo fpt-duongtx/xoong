@@ -94,7 +94,8 @@ xoong.hints.json: `{ "idNames": ["id","gid"], "schemas": { "SessionResponse": { 
         <span slot="status" class="badge">{status}</span>   (slot="column": cell)
         <button xo-click="DELETE /users/{id}">Delete</button>   (other: last cell)
         <button slot="bulk" xo-click="DELETE /users/{id}" xo-selected>Delete ticked</button>
-      </xo-table>   (needs query params sort, limit, offset, filter fields; `total` in the response)
+      </xo-table>   (export="a.csv": CSV button; needs limit, offset)
+   (needs query params sort, limit, offset, filter fields; `total` in the response)
     </xo-view>
     <xo-view><xo-form op="POST /users" submit="Add"></xo-form></xo-view>   (inside an xo-view; also in a dialog)
     <xo-dialog id="add"> ...content, e.g. <xo-view><xo-form ...></xo-form></xo-view> </xo-dialog>  <button xo-open="#add">Add</button>  <button xo-close>Cancel</button>
@@ -138,6 +139,9 @@ JSON per message: {type:"patch", entity:"User", id:42, path:"/status", value:"x"
 
 ## Offline (opt-in)
 `xoong build --offline` + `createClient({ api, offline })` (@xoong/offline): reads fall back to the last answer (`$stale`); writes queue only with an idempotency key; `<xo-offline-status>`.
+
+## Observe (opt-in)
+`observe({ endpoint: '/api/observe', release, sample })` (@xoong/observe, ~2 kB): LCP/INP/CLS/FCP/TTFB, window errors and `xo-error`s (operation + template path, never ids) as JSON batches to your own origin. `xoong dev` accepts them and prints a line per event. docs/observe.md.
 
 ## Errors
 Failures become XoongError (problem+json, `{ error: { code, message } }`).

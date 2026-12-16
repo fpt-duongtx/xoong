@@ -77,6 +77,8 @@
     <a href="richtext.html">Rich text</a>
     <a href="auth.html">Sign-in and permissions</a>
     <a href="offline.html">Offline</a>
+    <a href="deploying.html">Deploying</a>
+    <a href="observe.html">Observe</a>
     </div>
     <div class="grp">
     <h2>Overlays</h2>
@@ -155,6 +157,8 @@
       <a href="richtext.html">Rich text</a>
       <a href="auth.html">Sign-in and permissions</a>
       <a href="offline.html">Offline</a>
+      <a href="deploying.html">Deploying</a>
+      <a href="observe.html">Observe</a>
       </div>
       <div class="grp">
       <h2>Overlays</h2>
@@ -347,7 +351,7 @@
 <div class="example">
   <div class="example-head"><div role="tablist"><button role="tab" aria-selected="true" tabindex="0">Preview</button><button role="tab" aria-selected="false" tabindex="-1">HTML</button></div><div class="actions-end"><button class="ghost icon-only sm" aria-label="Copy the code" title="Copy"><svg class="icon " aria-hidden="true"><use href="#i-copy"/></svg></button></div></div>
   <div class="preview"><xo-view get="listPeople">
-  <xo-table columns="name,email:E-mail,role" sortable filters="name:Search by name" selectable page-size="5" empty="Nobody here">
+  <xo-table columns="name,email:E-mail,role" sortable filters="name:Search by name" selectable page-size="5" export="people.csv" empty="Nobody here">
     <span slot="role" class="badge">{role}</span>
     <button class="danger" xo-click="deletePerson" xo-confirm="Delete {name}?" xo-notice="Deleted">Delete</button>
     <button slot="bulk" class="danger" xo-click="deletePerson" xo-selected>Delete ticked</button>

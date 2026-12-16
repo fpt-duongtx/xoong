@@ -77,6 +77,8 @@
     <a href="richtext.html">Rich text</a>
     <a href="auth.html">Sign-in and permissions</a>
     <a href="offline.html">Offline</a>
+    <a href="deploying.html">Deploying</a>
+    <a href="observe.html">Observe</a>
     </div>
     <div class="grp">
     <h2>Overlays</h2>
@@ -155,6 +157,8 @@
       <a href="richtext.html">Rich text</a>
       <a href="auth.html">Sign-in and permissions</a>
       <a href="offline.html">Offline</a>
+      <a href="deploying.html">Deploying</a>
+      <a href="observe.html">Observe</a>
       </div>
       <div class="grp">
       <h2>Overlays</h2>
@@ -238,7 +242,7 @@ configure({ api: operations, baseUrl: <span class="tok-s">'/api'</span> });</cod
 <xo-tabs label="xo-table" class="example">
   <section xo-tab="Preview"><div class="preview">
     <xo-view get="listPeople">
-      <xo-table columns="name,email:E-mail,role" sortable filters="name:Search by name" selectable page-size="5" empty="Nobody here">
+      <xo-table columns="name,email:E-mail,role" sortable filters="name:Search by name" selectable page-size="5" export="people.csv" empty="Nobody here">
         <span slot="role" class="badge">{role}</span>
         <button class="danger" xo-click="deletePerson" xo-confirm="Delete {name}?" xo-notice="Deleted">Delete</button>
         <button slot="bulk" class="danger" xo-click="deletePerson" xo-selected>Delete ticked</button>
@@ -246,7 +250,7 @@ configure({ api: operations, baseUrl: <span class="tok-s">'/api'</span> });</cod
     </xo-view>
   </div></section>
   <section xo-tab="HTML"><pre data-lang="html" tabindex="0"><code>&lt;<span class="tok-t">xo-view</span> <span class="tok-a">get</span>=<span class="tok-s">"listPeople"</span>&gt;
-  &lt;<span class="tok-t">xo-table</span> <span class="tok-a">columns</span>=<span class="tok-s">"name,email:E-mail,role"</span> <span class="tok-a">sortable</span> <span class="tok-a">filters</span>=<span class="tok-s">"name:Search by name"</span> <span class="tok-a">selectable</span> <span class="tok-a">page-size</span>=<span class="tok-s">"5"</span> <span class="tok-a">empty</span>=<span class="tok-s">"Nobody here"</span>&gt;
+  &lt;<span class="tok-t">xo-table</span> <span class="tok-a">columns</span>=<span class="tok-s">"name,email:E-mail,role"</span> <span class="tok-a">sortable</span> <span class="tok-a">filters</span>=<span class="tok-s">"name:Search by name"</span> <span class="tok-a">selectable</span> <span class="tok-a">page-size</span>=<span class="tok-s">"5"</span> <span class="tok-a">export</span>=<span class="tok-s">"people.csv"</span> <span class="tok-a">empty</span>=<span class="tok-s">"Nobody here"</span>&gt;
     &lt;<span class="tok-t">span</span> <span class="tok-a">slot</span>=<span class="tok-s">"role"</span> <span class="tok-a">class</span>=<span class="tok-s">"badge"</span>&gt;<span class="tok-i">{role}</span>&lt;/<span class="tok-t">span</span>&gt;
     &lt;<span class="tok-t">button</span> <span class="tok-a">class</span>=<span class="tok-s">"danger"</span> <span class="tok-a">xo-click</span>=<span class="tok-s">"deletePerson"</span> <span class="tok-a">xo-confirm</span>=<span class="tok-s">"Delete <span class="tok-i">{name}</span>?"</span> <span class="tok-a">xo-notice</span>=<span class="tok-s">"Deleted"</span>&gt;Delete&lt;/<span class="tok-t">button</span>&gt;
     &lt;<span class="tok-t">button</span> <span class="tok-a">slot</span>=<span class="tok-s">"bulk"</span> <span class="tok-a">class</span>=<span class="tok-s">"danger"</span> <span class="tok-a">xo-click</span>=<span class="tok-s">"deletePerson"</span> <span class="tok-a">xo-selected</span>&gt;Delete ticked&lt;/<span class="tok-t">button</span>&gt;

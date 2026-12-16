@@ -1,6 +1,6 @@
 # ADR-0030: `@xoong/observe`: vitals, errors and API problems to one endpoint
 
-Status: Proposed. Serves the "Next" list of the roadmap (second item). Builds on the error shape of `@xoong/data` (`XoongError`, `xo-error`,
+Status: Accepted, built (guide: [observe.md](../observe.md)). Serves the "Next" list of the roadmap (second item). Builds on the error shape of `@xoong/data` (`XoongError`, `xo-error`,
 `problem+json`) and on `<xo-router>`.
 
 ## Context
@@ -50,3 +50,26 @@ observe({ endpoint: '/api/observe', release: '2026.12.1', sample: 0.25 });
   to an OpenTelemetry collector.
 - Not in scope: dashboards, alerting, session replay, source-map upload, distributed tracing (a `traceparent` header on API calls is a
   possible later addition to `@xoong/data`, with its own decision).
+
+## Differences from this ADR
+
+What was built, where it differs from the text above:
+
+- **`XoongError` carries the call.** The error had only the operation id, so `@xoong/data` now sets `method`, `path` (the template, from the operation) and `ms`
+  (how long the call took) on the error it reports (`xo-error`). `@xoong/observe` reads them from the event; it does not import `@xoong/data`. Cost: +0.1 kB in
+  the `data` budget (21.7 to 21.8 kB).
+- **The batch is a flat array of events**, each with its own context (`view`, `t`, `release`, `route`, `user`), as the text says ("one JSON array", "context on every
+  event"). The vitals carry the route the page landed on; the other events carry the route at the time. The schema is `@xoong/observe/schema` and is also written as OpenAPI in
+  `docs/observe.md`. An API problem also has the `problem` type (its URL without the query).
+- **`xo-error` that is not a call** (a screen that did not load, an error of the router) is sent as an `error`, so it is not lost; an error already reported as an API problem is
+  not sent a second time as an unhandled rejection.
+- **A vital the browser cannot measure is left out**, never sent as 0. The CLS is 0 only in a browser that measures layout shifts and saw none. INP follows web.dev: the slowest
+  interaction, the 98th percentile from 50 interactions; the entries of one interaction count once.
+- **The queue holds 100 events** at most (a page that fails in a loop does not grow it); a batch is sent once and not retried.
+- **`observe()` refuses another origin** with an error that says to forward from the backend, rather than sending to it.
+- **The development server** accepts the batches at `/api/observe` (config key `observe`, `false` to turn it off) when the proxy answers 404, 405, 501 or 502 for it, or there is
+  no proxy. It checks only the shape of the batch and prints `observe  <event>` per event. It is in `@xoong/cli` (`dev-observe.js`), not in `@xoong/server`.
+- **No recipe for `xoong backend`.** The development backend's operations create one record per call, and a batch is one array, so the table recipe in `docs/observe.md` is a
+  handler in the app's own backend (Drizzle), next to the OpenTelemetry one. Both are sketches, not tested against a collector.
+- **Size:** 2.45 kB gzip of the code (budget 2.5 kB), with the schema. The real-browser test runs in Chromium only.
+- The package name is new on npm: the owner publishes `@xoong/observe` by hand once (docs/publishing.md) before the workflow can.

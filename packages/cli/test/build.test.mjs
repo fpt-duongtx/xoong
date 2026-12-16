@@ -326,7 +326,7 @@ describe('xoong build: options and warnings', () => {
     const r = await build({ root, out, bundle: true, include: ['worker.js', 'extra.js'] });
     expect(r.bundled).toBe(true);
     expect(r.warnings).toEqual([]);
-    expect(r.files).toHaveLength(13); // entry, 3 shared chunks, router, dialogs, stream, css, html, two operations.json, worker, --include
+    expect(r.files).toHaveLength(14); // entry, 3 shared chunks, router, dialogs, stream, export (the lazy CSV loop of xo-table export), css, html, two operations.json, worker, --include
     const paths = r.files.map((f) => f.path);
     expect(paths.filter((p) => p.startsWith('/@xoong/') && p.endsWith('.js'))).toEqual([]);
     for (const kept of ['/worker.js', '/extra.js', '/@xoong/ui/src/xoong.css', '/.xoong/operations.json', '/operations.json', '/src/main.js', '/index.html']) expect(paths).toContain(kept);
@@ -334,6 +334,7 @@ describe('xoong build: options and warnings', () => {
     expect(paths.filter((p) => /\/router-/.test(p))).toHaveLength(1);
     expect(paths.filter((p) => /\/dialogs-/.test(p))).toHaveLength(1);
     expect(paths.filter((p) => /\/stream-/.test(p))).toHaveLength(1);
+    expect(paths.filter((p) => /\/export-/.test(p))).toHaveLength(1);
     const js = (await Promise.all(paths.filter((p) => p.endsWith('.js')).map((p) => readFile(join(out, p), 'utf8')))).join('\n');
     expect(js).toContain('define("xo-view"'); // esbuild keeps the call; it prints double quotes
     expect(js).toContain('options-op');

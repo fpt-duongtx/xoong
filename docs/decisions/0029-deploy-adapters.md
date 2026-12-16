@@ -1,6 +1,6 @@
 # ADR-0029: Deploy adapters: the one handler on each host
 
-Status: Proposed. Follows [ADR-0019](0019-request-time-rendering.md) (request-time rendering) and [ADR-0020](0020-cache-from-the-contract.md) (the page cache).
+Status: Accepted (implemented; the differences are listed below). Follows [ADR-0019](0019-request-time-rendering.md) (request-time rendering) and [ADR-0020](0020-cache-from-the-contract.md) (the page cache).
 Serves the "Next" list of the roadmap (first item).
 
 ## Context
@@ -50,3 +50,14 @@ enough for most apps; the handler is needed only for the proxy (no CORS on the b
   as an issue, not in our CI.
 - Not in scope: provisioning (accounts, domains, secrets), a `xoong deploy` command that calls the hosts, edge rendering, AWS Lambda
   (a later target if asked for: the Vercel adapter's shape fits it).
+
+## Differences from the first proposal (as built)
+
+- **Default target.** `xoong build` with no `--target` and no `deploy` object writes nothing more than before, instead of `_headers` and `_redirects`: those files would appear in every existing output. A `deploy` object without a target means `static`.
+- **`static` writes inside `dist/`.** The host reads `_headers` and `_redirects` from the folder it publishes, so they cannot sit next to `dist/` like the other entries. They are not in `build-report.json`, and so not in the offline shell.
+- **"Hashed assets".** The build does not hash file names, so the immutable rule applies to a name that carries a content hash (`app.3f9a1c7e.js`; 8 or more letters and digits with both kinds, before the extension). Everything else is `no-cache`. `_headers` and `vercel.json` list the files of the build one by one, because neither format has a pattern for it; Cloudflare Pages reads 100 rules at most and the build warns when a site has more.
+- **The CSP is written into the entry** (`worker.js`, `server.mjs`, ...) at build time instead of read from `build-report.json` at run time: a Worker cannot read the file. It is regenerated on every build with `--target`.
+- **`render` is a `deploy.render` object** (the options of `nodeRender`), not a boolean. `static` refuses it too (a static host serves files only). The operations come from `dist/operations.json` and the revalidation secret from `XOONG_REVALIDATE_SECRET`; a `secret` written in the file is refused.
+- **Additions.** `deploy.allowedHosts` (the Host names of the Node server, default any), `deploy.name` (the project name in `wrangler.toml`), `deployHandler` exported from `@xoong/server`, and a warning when `static` has a proxy (Cloudflare Pages does not proxy to another origin).
+- **`base`.** The adapters use the `--base` the build used, not the `base` key of `xoong.config.json` (the build never read that key).
+- **Not verified.** Bun and Deno run the real binary only where it is installed (neither is in this repository's CI image, so those two tests show as skipped there). That Vercel gives the function the original path of a rewritten request is assumed from its documentation and not tested.

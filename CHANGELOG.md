@@ -5,9 +5,23 @@ projects run xoong in production. The `@xoong/*` packages are published to npm u
 
 ## Unreleased
 
+- Added (server, cli, docs): **deploy adapters** ([ADR-0029](docs/decisions/0029-deploy-adapters.md), guide [docs/deploying.md](docs/deploying.md)). `@xoong/server` gets the subpaths `/cloudflare` (`cloudflareWorker`, files from the `ASSETS` binding), `/bun` (`bunFiles`, `bunServe`), `/deno` (`denoFiles`, `denoServe`) and `/vercel` (`vercelFunction`, proxy routes only), and `deployHandler` (`createHandler` plus the build's CSP, `no-cache` for pages and `sw.js`, immutable caching for hashed file names). `xoong build --target static|node|bun|deno|cloudflare|vercel` writes the entry file and the host's configuration (`_headers` and `_redirects` inside `dist/`; `server.mjs`, `server.ts`, `worker.js` with `wrangler.toml`, `api/xoong.js` with `vercel.json` next to it) from the `deploy` object of `xoong.config.json` (`target`, `proxy`, `headers`, `render`, `allowedHosts`, `name`). The build refuses a `localhost` proxy target and `render` on a host that cannot run it. Tested with fakes of each host's API; the Bun and Deno tests also run the real binary when it is installed and are reported as skipped when it is not.
+  breaking: none (without `--target` and without a `deploy` object `xoong build` writes what it wrote before).
+- `@xoong/ui`: `<xo-table export="people.csv">` adds an Export button (ADR-0031): the ticked rows, or every page of the list with the current filters and sort
+  (`export.pageSize` hint, default 200; `export-limit`, default 10000, with a message when the file is cut), the visible columns with their labels and
+  raw values, as RFC 4180 CSV with a byte order mark and a formula-injection prefix. Progress and cancel on the button. The code loads on the first click.
+  A hinted server export (`"export": { "listUsers": "exportUsers" }`, answering `text/csv`) is used instead. `@xoong/data`: `client.download()` and `client.api`.
+  `@xoong/cli`: the `export` hint, `csv: true` on operations that answer `text/csv`, `xoong check` XO256 and XO257 (explained in the MCP server).
+  breaking: none (new attributes, hint and codes; a `text/csv` GET no longer gets XO120).
 - `@xoong/data`: after a `DELETE` of a record (`DELETE /users/{id}`), the queries of that record and of the paths under it are marked stale and no longer
   refetched at once. A detail screen whose Delete button goes on to the list (`xo-then`) no longer shows the server's 404 for a moment first.
   breaking: none (a view that shows the deleted record later still asks again and shows the error).
+- `@xoong/observe` (new package, ADR-0030): `observe({ endpoint, release, sample, user })` measures LCP, INP, CLS, FCP and TTFB, catches window errors and
+  `xo-error`s (the operation id and the template path, never ids, bodies, headers or query strings), and sends them in batches to one endpoint of the
+  app's own origin. Under 2.5 kB gzip, no dependency. The batch JSON Schema is `@xoong/observe/schema`; `docs/observe.md` has the OpenAPI operation and recipes.
+  `xoong dev` accepts the batches at `/api/observe` (config key `observe`) when the backend does not, and prints a line per event.
+  `@xoong/data`: the `XoongError` that `xo-error` reports now has `method`, `path` (the template) and `ms`.
+  breaking: none (a new opt-in package; the new fields are additions). The package name is new on npm: publish it by hand once before the workflow can (docs/publishing.md).
 
 ## 0.0.66 (sign-in, offline, a mock backend, upgrades, and every screen of a CRUD app from the API document)
 

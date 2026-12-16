@@ -26,6 +26,8 @@ const handler = createHandler({
 })
 ```
 
+**Other hosts.** `@xoong/server/cloudflare`, `/bun`, `/deno` and `/vercel` do the same for their host, and `xoong build --target` writes the entry and configuration ([docs/deploying.md](deploying.md)).
+
 On Node, `@xoong/server/node` provides the adapters (`nodeFiles(root)`, `stripTypes`, `createDevHandler`,
 `serve(handler, { port })`). `xoong dev` wires them together and reads `xoong.config.json`:
 

@@ -1,11 +1,15 @@
 {
   "name": "@xoong/server",
   "version": "0.0.66",
-  "description": "xoong server: one (Request) => Response handler for static files, an API proxy and TypeScript type stripping, plus a Node adapter. Dev and optional production use; never shipped to the browser.",
+  "description": "xoong server: one (Request) => Response handler for static files, an API proxy and TypeScript type stripping, plus adapters for Node, Bun, Deno, Cloudflare Workers and Vercel. Dev and optional production use; never shipped to the browser.",
   "type": "module",
   "exports": {
     ".": "./src/index.js",
-    "./node": "./src/node.js"
+    "./node": "./src/node.js",
+    "./cloudflare": "./src/cloudflare.js",
+    "./bun": "./src/bun.js",
+    "./deno": "./src/deno.js",
+    "./vercel": "./src/vercel.js"
   },
   "license": "MIT",
   "dependencies": {

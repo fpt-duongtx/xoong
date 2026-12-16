@@ -15,7 +15,7 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 /** Operations a document may declare that xoong does not generate (XO113). */
 const UNGENERATED_METHODS = ['head', 'options', 'trace'];
 /** The keys of xoong.hints.json. A key that is not one of these is a typo that would silently do nothing (XO171). */
-export const HINT_KEYS = ['idNames', 'schemas', 'unwrap', 'idempotencyKeys', 'fields', 'paths', 'operationIds', 'auth', 'offline', 'mock'];
+export const HINT_KEYS = ['idNames', 'schemas', 'unwrap', 'idempotencyKeys', 'fields', 'paths', 'operationIds', 'auth', 'offline', 'mock', 'export'];
 const MAX_DEPTH = 60; // schemas nest far less than this; deeper means a cycle
 const refName = (ref) => {
   const seg = ref.slice(ref.lastIndexOf('/') + 1);
@@ -90,6 +90,7 @@ export function analyze(doc, { hints } = {}) {
   }
   for (const ref of missing) problems.push({ level: 'error', code: 'XO150', where: ref, message: `$ref points to something that does not exist`, fix: 'Define the target or remove the reference' });
   const resolve = (s) => (s?.$ref ? schemas[refName(s.$ref)] : s);
+  const exportHint = hints?.export && typeof hints.export === 'object' ? hints.export : {}; // { pageSize, listUsers: "exportUsers" }: a list operation and the operation that answers its CSV
   const offlineExclude = new Set(Array.isArray(hints?.offline?.exclude) ? hints.offline.exclude.map(String) : []); // operations `xoong build --offline` never answers from a saved copy
 
   // --- entity detection: component schemas with an identity property
@@ -307,6 +308,7 @@ export function analyze(doc, { hints } = {}) {
       const okCode = Object.keys(o.responses ?? {}).find((c) => /^2\d\d$/.test(c));
       const okContent = okCode ? resolve(o.responses[okCode])?.content : undefined;
       const stream = !!okContent?.['text/event-stream'] && !okContent['application/json'];
+      const csv = !!okContent?.['text/csv'] && !okContent['application/json']; // an export: the answer is a file, not data
       let okSchema = okContent?.['application/json']?.schema;
       let unwrap;
       if (hints?.unwrap && okSchema && collectProps(resolve(okSchema), schemas)[hints.unwrap]) {
@@ -322,7 +324,7 @@ export function analyze(doc, { hints } = {}) {
       }
       const hasBody = !!o.requestBody;
       const response = describe(okSchema);
-      if (method === 'get' && okCode && !okSchema && okCode !== '204' && !stream) {
+      if (method === 'get' && okCode && !okSchema && okCode !== '204' && !stream && !csv) {
         problems.push({ level: 'warn', code: 'XO120', where: `GET ${path}`, message: 'success response has no application/json schema', fix: 'Describe the response schema so types and caching can be generated' });
       }
       const union = unresolvedUnion(okSchema);
@@ -349,6 +351,8 @@ export function analyze(doc, { hints } = {}) {
         ...(offlineExclude.has(id) ? { offline: false } : {}),
         ...(unwrap ? { unwrap } : {}),
         ...(stream ? { stream: true } : {}),
+        ...(csv ? { csv: true } : {}),
+        ...(typeof exportHint[id] === 'string' ? { export: exportHint[id] } : {}),
         ...(bodyFieldsOf(bodySchema, schemas) ? { bodyFields: bodyFieldsOf(bodySchema, schemas) } : {}),
         ...(bodySkippedOf(bodySchema, schemas) ? { bodySkipped: bodySkippedOf(bodySchema, schemas) } : {}),
         ...(bodySchema && !multipart && builtBody(bodySchema) ? { bodySchema: builtBody(bodySchema) } : {}),
@@ -368,6 +372,11 @@ export function analyze(doc, { hints } = {}) {
     if (!prop || !props) problems.push({ level: 'warn', code: 'XO172', where: `hints.fields.${key}`, message: prop ? `the schema "${schemaName}" does not exist` : `"${key}" is not "Schema.property"`, fix: prop ? `Use a schema of components.schemas${nearest(schemaName, Object.keys(schemas)) ? ` (closest: "${nearest(schemaName, Object.keys(schemas))}")` : ''}` : 'Write the schema name, a dot and the property: "Person.email"' });
     else if (!props[prop.split('.')[0]]) problems.push({ level: 'warn', code: 'XO172', where: `hints.fields.${key}`, message: `"${schemaName}" has no property "${prop}"`, fix: nearest(prop, Object.keys(props)) ? `Use "${schemaName}.${nearest(prop, Object.keys(props))}"` : 'Name an existing property or remove the hint' });
   }
+  for (const [id, target] of Object.entries(exportHint)) {
+    if (id === 'pageSize') { if (!(Number(target) >= 1)) problems.push({ level: 'warn', code: 'XO257', where: 'hints.export.pageSize', message: `pageSize is "${target}", not a number of rows (1 or more)`, fix: 'Write a number, for example "pageSize": 500' }); continue; }
+    if (!used.has(id)) problems.push({ level: 'warn', code: 'XO257', where: `hints.export.${id}`, message: `there is no operation "${id}"`, fix: nearest(id, [...used]) ? `Use "${nearest(id, [...used])}"` : 'Name the operationId of the list that has the export button' });
+    else if (typeof target !== 'string' || !operations[target]?.csv) problems.push({ level: 'warn', code: 'XO257', where: `hints.export.${id}`, message: `"${target}" ${typeof target === 'string' && operations[target] ? 'does not answer text/csv' : 'is not an operation of the document'}, so the export button of "${id}" exports the loaded pages instead`, fix: 'Name an operationId whose 2xx response has content "text/csv" (and no application/json), or remove the hint' });
+  }
   for (const id of offlineExclude) {
     if (!used.has(id)) problems.push({ level: 'warn', code: 'XO172', where: `hints.offline.exclude.${id}`, message: `there is no operation "${id}"`, fix: nearest(id, [...used]) ? `Use "${nearest(id, [...used])}"` : 'Name an operationId of the document or remove the entry' });
   }
@@ -381,7 +390,7 @@ export function analyze(doc, { hints } = {}) {
       problems.push({ level: 'warn', code: 'XO140', where: `#/components/schemas/${name}`, message: `${name} has "${candidate}" but is not treated as an entity, so it is stored inline and not shared between screens`, fix: `If instances repeat across responses, add a hint { "schemas": { "${name}": { "id": "${candidate}" } } } (or "x-xoong-id" in the document); otherwise ignore` });
     }
   }
-  return { operations, entities, schemas, problems, securitySchemes: security.schemes, auth: security.auth };
+  return { operations, entities, schemas, problems, ...(Number(exportHint.pageSize) >= 1 ? { exportPageSize: Math.floor(Number(exportHint.pageSize)) } : {}), securitySchemes: security.schemes, auth: security.auth };
 }
 
 /**
@@ -581,5 +590,5 @@ export function generateDts(a) {
 export function runtimeTable(a) {
   const operations = {};
   for (const [id, { _types, ...rest }] of Object.entries(a.operations)) operations[id] = rest;
-  return { version: 1, operations, entities: a.entities, ...(Object.keys(a.securitySchemes ?? {}).length ? { securitySchemes: a.securitySchemes } : {}), ...(a.auth && Object.keys(a.auth).length ? { auth: a.auth } : {}) };
+  return { version: 1, operations, entities: a.entities, ...(a.exportPageSize ? { export: { pageSize: a.exportPageSize } } : {}), ...(Object.keys(a.securitySchemes ?? {}).length ? { securitySchemes: a.securitySchemes } : {}), ...(a.auth && Object.keys(a.auth).length ? { auth: a.auth } : {}) };
 }

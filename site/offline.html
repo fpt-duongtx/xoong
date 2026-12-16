@@ -76,6 +76,8 @@
     <a href="richtext.html">Rich text</a>
     <a href="auth.html">Sign-in and permissions</a>
     <a href="offline.html" aria-current="page">Offline</a>
+    <a href="deploying.html">Deploying</a>
+    <a href="observe.html">Observe</a>
     </div>
     <div class="grp">
     <h2>Overlays</h2>
@@ -154,6 +156,8 @@
       <a href="richtext.html">Rich text</a>
       <a href="auth.html">Sign-in and permissions</a>
       <a href="offline.html" aria-current="page">Offline</a>
+      <a href="deploying.html">Deploying</a>
+      <a href="observe.html">Observe</a>
       </div>
       <div class="grp">
       <h2>Overlays</h2>
@@ -247,7 +251,7 @@ offline.register();               <span class="tok-c">// '/sw.js'</span></code><
 <h2 id="sign-out-and-shared-devices">Sign-out and shared devices</h2>
 <p>The kept answers are not separated by person. With <code>@xoong/auth</code>, signing out deletes the queue and the saved answers. When the session only expires, the saved answers are deleted but the queued writes are kept and sent after the next sign-in. Without <code>@xoong/auth</code>, call <code>await offline.clear()</code> next to <code>client.reset()</code>.</p>
 <aside class="notice info"><span class="ic" data-ic="info" aria-hidden="true"></span><p>Serve <code>sw.js</code> with <code>Cache-Control: no-cache</code>; a new build is used on the next load, or now with <code>await offline.update()</code>. The full text is <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/offline.md"><code>docs/offline.md</code></a>.</p></aside>
-<nav class="pager" aria-label="Pages"><a rel="prev" href="auth.html"><small>Previous</small><span>Sign-in and permissions</span></a><a rel="next" href="dialogs.html"><small>Next</small><span>Dialogs and modals</span></a></nav>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="auth.html"><small>Previous</small><span>Sign-in and permissions</span></a><a rel="next" href="deploying.html"><small>Next</small><span>Deploying</span></a></nav>
     </main>
     <aside class="rail" aria-label="On this page">
       <h2>On this page</h2>

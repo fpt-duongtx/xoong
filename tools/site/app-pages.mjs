@@ -1,5 +1,6 @@
 // The pages of the site for building a whole app: screens from the API (xoong generate), sign-in and xo-can (@xoong/auth),
-// working offline (@xoong/offline) and the mock backend (xoong mock). The longer text of each is in docs/ (generate.md, auth.md, offline.md, mock.md).
+// working offline (@xoong/offline), the mock backend (xoong mock), deploying (xoong build --target) and watching a running app (@xoong/observe).
+// The longer text of each is in docs/ (generate.md, auth.md, offline.md, mock.md, deploying.md, observe.md).
 import { code, tabs, callout, esc } from './lib.mjs';
 
 const c = (s) => `<code>${esc(s)}</code>`;
@@ -173,4 +174,84 @@ ${code('json', `{ "mock": { "archiveProduct": { "set": { "status": "archived" } 
 <h2>From the mock to the real backend</h2>
 <p>${c('xoong check-backend http://127.0.0.1:8787')} passes against the mock; run it against the real backend later to see that it behaves the same (<a href="backend.html">Backend contract</a>). ${c('--export-model model.json')} keeps the inferred model as your own, for ${c('xoong backend')}.</p>
 ${callout('info', `The findings XO293 to XO296 say what could not become a table and why (<a href="codes.html">Error codes</a>). The MCP tool ${c('mock_status')} lists them without starting anything. The full text is ${repo('docs/mock.md')}.`)}`,
+};
+
+export const deployPage = {
+  file: 'deploying.html', section: 'docs', group: 'Guides', nav: 'Deploying', title: 'Deploying',
+  description: 'xoong build --target writes what a host needs: _headers and _redirects, a Node, Bun or Deno server, a Cloudflare Worker or a Vercel function, each sending the build\'s CSP and cache headers.',
+  body: `
+<h1>Deploying</h1>
+<p class="lead">${c('xoong build')} writes a complete static site. ${c('--target')} also writes what one host needs to serve it with the right headers, so a first deploy is one command of xoong and one command of the host. xoong calls no host and needs no account.</p>
+${tabs('Build for a host', [
+  ['Cloudflare', 'bash', `
+npx xoong build --target cloudflare     # dist/, worker.js, wrangler.toml
+npx wrangler deploy`],
+  ['Vercel', 'bash', `
+npx xoong build --target vercel         # dist/, vercel.json, api/xoong.js
+npx vercel deploy`],
+  ['Static', 'bash', `
+npx xoong build --target static         # _headers and _redirects inside dist/
+npx wrangler pages deploy dist          # or: npx netlify deploy --dir dist --prod`],
+  ['Node, Bun, Deno', 'bash', `
+npx xoong build --target node           # server.mjs next to dist/ (bun: the same file; deno: server.ts)
+node server.mjs`],
+])}
+
+<h2>What each target writes</h2>
+${table(['Target', 'Writes', 'Files come from', 'Renders at request time'], [
+  ['<code>static</code>', '<code>_headers</code>, <code>_redirects</code> (inside <code>dist/</code>)', 'the host', 'no'],
+  ['<code>node</code>', '<code>server.mjs</code>', 'the disk', 'yes'],
+  ['<code>bun</code>', '<code>server.mjs</code>', 'the disk', 'yes'],
+  ['<code>deno</code>', '<code>server.ts</code>', 'the disk', 'no'],
+  ['<code>cloudflare</code>', '<code>worker.js</code>, <code>wrangler.toml</code>', 'the <code>ASSETS</code> binding', 'no'],
+  ['<code>vercel</code>', '<code>api/xoong.js</code>, <code>vercel.json</code>', 'the platform serves <code>dist/</code>; the function answers proxy routes', 'no'],
+])}
+<p>Every target sends the Content-Security-Policy of ${c('build-report.json')}, ${c('no-cache')} for pages and ${c('sw.js')}, and immutable caching for files whose name carries a content hash.</p>
+
+<h2>One setting for every host</h2>
+${code('json', `
+{
+  "spa": true,
+  "deploy": {
+    "target": "cloudflare",
+    "proxy": { "/api": "https://api.example.com" },
+    "headers": { "X-Frame-Options": "DENY" }
+  }
+}`)}
+<p>${c('deploy.proxy')} is the proxy of production, a key of its own: a ${c('localhost')} address is refused. ${c('deploy.render')} (request-time rendering) is accepted on ${c('node')} and ${c('bun')} only; on the other hosts the build stops and says which can run it.</p>
+${callout('info', `The commands of each host, the settings and what is not done are in ${repo('docs/deploying.md')}. The decision is ${repo('docs/decisions/0029-deploy-adapters.md')}.`)}`,
+};
+
+export const observePage = {
+  file: 'observe.html', section: 'docs', group: 'Guides', nav: 'Observe', title: 'Observing a running app',
+  description: '@xoong/observe sends Web Vitals, window errors and API problems, labelled with operation ids and route patterns, in batches to one endpoint of your own origin.',
+  body: `
+<h1>Observing a running app</h1>
+<p class="lead">${c('@xoong/observe')} tells the team when the app is slow or broken for the people using it. It measures LCP, INP, CLS, FCP and TTFB, catches the errors of the page and the failed API calls, and sends them in batches to <strong>one endpoint of your own origin</strong>. It stores nothing and draws no dashboard, has no dependency, uses no cookie and no storage, and is about 2 kB gzipped. It is opt-in: an app that does not import it loads nothing.</p>
+${tabs('Turn on observe', [
+  ['main.js', 'js', `
+import { observe } from '@xoong/observe';
+
+observe({ endpoint: '/api/observe', release: '2026.12.1', sample: 0.25 });
+// sample: { vitals: 0.1, errors: 1 } keeps errors and API problems at their own rate
+// user: () => session.id   only if you want a person id on the events`],
+  ['Terminal', 'bash', `
+npx xoong dev     # accepts the batches at /api/observe while the backend has no such operation, and prints a line per event`],
+  ['Output', 'text', `
+observe  LCP 1200 ms  /users/:id 3f9a0c2e
+observe  api getUser GET /users/{id} -> 500 oops  /users/:id 3f9a0c2e
+observe  error "x is not a function"  /orders 3f9a0c2e`],
+])}
+
+<h2>What is collected</h2>
+${table(['Event', 'Fields', 'Notes'], [
+  ['<code>vital</code>', '<code>name</code>, <code>value</code>', 'Measured with <code>PerformanceObserver</code> by the package. TTFB and FCP at once; LCP, INP and CLS when the page is hidden. A browser that does not know a vital leaves it out.'],
+  ['<code>error</code>', '<code>message</code>, <code>stack</code>, <code>source</code>', '<code>error</code> and <code>unhandledrejection</code> on the window. The first frames of the stack; script URLs without their query.'],
+  ['<code>api</code>', '<code>operation</code>, <code>method</code>, <code>path</code>, <code>status</code>, <code>code</code>, <code>ms</code>', 'Each <code>xo-error</code> of a call of <code>@xoong/data</code>: the <strong>template</strong> path (<code>/users/{id}</code>), never a body, a header, a query string or an id.'],
+])}
+<p>Every event also has the route <em>pattern</em> of ${c('<xo-router>')} (${c('/users/:id')}), the release, a random page-view id and the time. Sampling is decided once per page view, so a kept view is complete. Events go out with ${c('sendBeacon')} (or ${c('fetch')} with ${c('keepalive')}) when the page is hidden, at 20 events and every 30 seconds.</p>
+
+<h2>The endpoint is part of the contract</h2>
+<p>${c('@xoong/observe/schema')} exports the JSON Schema of the batch, and the guide gives the OpenAPI operation to add to your document: the backend validates the batch like any other request and ${c('xoong check-backend')} can test it. The same origin only, so the CSP needs nothing new. The guide also has recipes for writing the events to a table and for forwarding them to an OpenTelemetry collector.</p>
+${callout('info', `Not in scope: dashboards, alerting, session replay, source-map upload and tracing. The full text is ${repo('docs/observe.md')}; the decision is ${repo('docs/decisions/0030-observe.md')}.`)}`,
 };

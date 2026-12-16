@@ -76,6 +76,8 @@
     <a href="richtext.html">Rich text</a>
     <a href="auth.html">Sign-in and permissions</a>
     <a href="offline.html">Offline</a>
+    <a href="deploying.html">Deploying</a>
+    <a href="observe.html">Observe</a>
     </div>
     <div class="grp">
     <h2>Overlays</h2>
@@ -154,6 +156,8 @@
       <a href="richtext.html">Rich text</a>
       <a href="auth.html">Sign-in and permissions</a>
       <a href="offline.html">Offline</a>
+      <a href="deploying.html">Deploying</a>
+      <a href="observe.html">Observe</a>
       </div>
       <div class="grp">
       <h2>Overlays</h2>
@@ -436,7 +440,7 @@ screens/people.html:2:34  error XO270  xo-confirm-kind does nothing without xo-c
 <tr><td><a href="codes.html#xo220">XO220</a>, <a href="codes.html#xo221">XO221</a>, <a href="codes.html#xo222">XO222</a></td><td><strong>Forms and expressions.</strong> xo-submit away from a form, a form outside an xo-view (it never binds), an xo-each, xo-if or xo-body with no path.</td></tr>
 <tr><td><a href="codes.html#xo230">XO230</a></td><td><strong>Unknown names.</strong> An xo-* element or attribute that xoong does not define. Nearly always a typo; the message names the closest one.</td></tr>
 <tr><td><a href="codes.html#xo240">XO240</a>, <a href="codes.html#xo241">XO241</a>, <a href="codes.html#xo242">XO242</a>, <a href="codes.html#xo243">XO243</a></td><td><strong>Accessibility and images.</strong> A button without a name, a click that a keyboard cannot reach, an xo-image without alt, an img whose src is bound inside a view.</td></tr>
-<tr><td><a href="codes.html#xo250">XO250</a>, <a href="codes.html#xo251">XO251</a>, <a href="codes.html#xo252">XO252</a>, <a href="codes.html#xo253">XO253</a>, <a href="codes.html#xo254">XO254</a>, <a href="codes.html#xo255">XO255</a></td><td><strong>Tables, pagers, generated forms and selection.</strong> A table or pager asking for sorting, paging or filters that the operation does not offer, or sitting outside a view; a generated form with nothing to generate; xo-select and xo-selected used wrongly.</td></tr>
+<tr><td><a href="codes.html#xo250">XO250</a>, <a href="codes.html#xo251">XO251</a>, <a href="codes.html#xo252">XO252</a>, <a href="codes.html#xo253">XO253</a>, <a href="codes.html#xo254">XO254</a>, <a href="codes.html#xo255">XO255</a>, <a href="codes.html#xo256">XO256</a>, <a href="codes.html#xo257">XO257</a></td><td><strong>Tables, pagers, generated forms and selection.</strong> A table or pager asking for sorting, paging or filters that the operation does not offer, or sitting outside a view; a generated form with nothing to generate; xo-select and xo-selected used wrongly.</td></tr>
 <tr><td><a href="codes.html#xo260">XO260</a>, <a href="codes.html#xo261">XO261</a>, <a href="codes.html#xo262">XO262</a>, <a href="codes.html#xo263">XO263</a></td><td><strong>Routes and layouts.</strong> A route path that is missing, malformed or repeated, a layout that is not declared or has no outlet, a route parameter that the route does not have.</td></tr>
 <tr><td><a href="codes.html#xo270">XO270</a>, <a href="codes.html#xo271">XO271</a>, <a href="codes.html#xo272">XO272</a>, <a href="codes.html#xo273">XO273</a>, <a href="codes.html#xo274">XO274</a>, <a href="codes.html#xo275">XO275</a>, <a href="codes.html#xo276">XO276</a>, <a href="codes.html#xo277">XO277</a>, <a href="codes.html#xo278">XO278</a>, <a href="codes.html#xo279">XO279</a></td><td><strong>Attributes in the wrong place.</strong> An attribute that does nothing where it stands, a value outside its set or malformed, a name that the operation does not have, an attribute outside the element that gives it meaning.</td></tr>
 <tr><td><a href="codes.html#xo280">XO280</a>, <a href="codes.html#xo281">XO281</a>, <a href="codes.html#xo282">XO282</a></td><td><strong>Where the data of a screen reaches.</strong> A form that edits a record but sits in a view that does not load it, so it has neither the record nor the id; xo-use naming a template that does not exist, and xo-define in the wrong place or twice.</td></tr>
@@ -517,7 +521,7 @@ xoong dev  http://127.0.0.1:5173   (root: /home/you/people-app)
 <li>an inline <code>&lt;script&gt;</code> is removed (it cannot run under <code>script-src 'self'</code>). <code>--inline-scripts error</code> also exits 1. JSON and JSON-LD stay. When <code>.xoong/operations.json</code> exists it is also written at <code>/operations.json</code>, and an import of the dot path is rewritten to that.</li>
 <li>the default still writes the files you wrote: nothing is minified or bundled unless you ask.</li>
 </ul>
-<pre class="plain" data-lang="bash" tabindex="0"><code>xoong build [--root .] [--out dist] [--base /admin] [--include path]... [--exclude glob]... [--inline-scripts remove|error] [--no-preload] [--minify] [--bundle] [--offline] [--budget KB]</code></pre>
+<pre class="plain" data-lang="bash" tabindex="0"><code>xoong build [--root .] [--out dist] [--base /admin] [--include path]... [--exclude glob]... [--inline-scripts remove|error] [--no-preload] [--minify] [--bundle] [--offline] [--target host] [--budget KB]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
 <tbody>
@@ -531,6 +535,7 @@ xoong dev  http://127.0.0.1:5173   (root: /home/you/people-app)
 <tr><td><code>--minify</code></td><td>off</td><td>Minify the scripts and stylesheets (and JSON) with the esbuild your project has installed; the output stays strict-CSP and the imports are rewritten as usual. Without esbuild installed the build warns and writes the files as they are.</td></tr>
 <tr><td><code>--bundle</code></td><td>off</td><td>Bundle scripts into CSP-clean ESM with the esbuild your project has installed. Static imports go into the entry; a dynamic import() stays its own chunk. Without esbuild the build warns and copies every module. CSS stays separate.</td></tr>
 <tr><td><code>--offline</code></td><td>off</td><td>Write sw.js, a service worker that keeps the app shell (every file of the output, versioned by their content) and the last answer of every GET operation, so the app opens and shows what it last saw without a network. Also <code>"build": { "offline": true }</code>. See @xoong/offline.</td></tr>
+<tr><td><code>--target</code></td><td>none</td><td>Also write what a host needs to run the build: static (_headers and _redirects inside the output folder), node or bun (server.mjs), deno (server.ts), cloudflare (worker.js and wrangler.toml) or vercel (api/xoong.js and vercel.json), next to the output folder. Also <code>"deploy": { "target": "cloudflare", "proxy": { "/api": "https://api.example.com" }, "headers": {}, "render": {} }</code> in xoong.config.json. A localhost proxy target, and render on a host that cannot run it, are refused. See docs/deploying.md. One of <code>static</code> or <code>node</code> or <code>bun</code> or <code>deno</code> or <code>cloudflare</code> or <code>vercel</code>.</td></tr>
 <tr><td><code>--budget</code></td><td>none</td><td>Print the first load of every page (HTML, stylesheets, scripts and their static imports, gzip, no images or data) and exit 1 when one is above this many KB. Also <code>"build": { "budget": 120 }</code> in xoong.config.json. build-report.json always lists the sizes.</td></tr>
 </tbody></table></div>
 <p>HTML that is not a page (a partial, a fixture, a draft) is kept out with <code>--exclude</code>; a file that a page references is still published. What the build cannot see, such as a <code>fetch()</code> of a data file or an image named in JavaScript, is added with <code>--include</code>.</p>
@@ -823,6 +828,7 @@ catalogs/vi.json: "extra.key" is not used by the source
 <tr><td><code>base</code></td><td>dev, build</td><td>none</td><td>The URL path the app is served under, the same value as <code>--base</code>. Dev prefixes the import map and root-absolute asset URLs; a request that still carries the prefix is served from the root. <code>X-Forwarded-Prefix</code> overrides it when the header is a safe path.</td></tr>
 <tr><td><code>allowedHosts</code></td><td>dev</td><td><code>[]</code></td><td>Host names the dev server accepts besides localhost, 127.0.0.1 and ::1. Any other <code>Host</code> header gets a 403, which stops a web page from reaching your machine through DNS rebinding. Add a name when you reach the server through a tunnel. <code>"*"</code> turns the check off. <code>X-Forwarded-Host</code> is not trusted in place of <code>Host</code>.</td></tr>
 <tr><td><code>packages</code></td><td>dev, build</td><td><code>[]</code></td><td>Installed packages, besides xoong's own, whose browser code the app imports. They are served at <code>/@name</code>, listed in the import map and copied by the build.</td></tr>
+<tr><td><code>observe</code></td><td>dev</td><td><code>/api/observe</code></td><td>The path where the dev server accepts the batches of <code>@xoong/observe</code> when the backend does not handle it, printing a line per event. <code>false</code> turns it off.</td></tr>
 <tr><td><code>build.exclude</code></td><td>build</td><td><code>[]</code></td><td>Globs of HTML files that are not pages. They add to the <code>--exclude</code> flags of <code>build</code>.</td></tr>
 <tr><td><code>build.preload</code></td><td>build</td><td><code>true</code></td><td><code>false</code> turns off the <code>modulepreload</code> links, like <code>--no-preload</code>.</td></tr>
 <tr><td><code>build.minify</code></td><td>build</td><td><code>false</code></td><td><code>true</code> minifies scripts, stylesheets and JSON with the esbuild the project has installed, like <code>--minify</code>; without esbuild the build warns and does not minify.</td></tr>
@@ -859,6 +865,7 @@ catalogs/vi.json: "extra.key" is not used by the source
 <tr><td><code>auth</code></td><td><code>{ "login": "login", "refresh": "refreshToken", "logout": "logout", "me": "getMe", "permissions": "getMyPermissions" }</code></td><td>Which operations sign the person in, renew, sign out, read who they are, and list what they may call (<code>@xoong/auth</code>, <code>xo-can</code>). Each value is an operationId.</td></tr>
 <tr><td><code>offline</code></td><td><code>{ "exclude": ["getBalance"] }</code></td><td>For <code>xoong build --offline</code>: GET operations that are never answered from a saved copy (balances, stock). All other GETs fall back to the last answer when there is no network.</td></tr>
 <tr><td><code>mock</code></td><td><code>{ "archiveProduct": { "set": { "status": "archived" } } }</code></td><td>For <code>xoong mock</code>: turns an operation that is not a table's into a named write of one record, by its operationId. It must be a <code>POST</code> on the item path of a table and one more word (<code>POST /products/{id}/archive</code>); the write is <code>set</code>, <code>copy</code> or <code>delete</code> as in the model, and it changes the database.</td></tr>
+<tr><td><code>export</code></td><td><code>{ "pageSize": 500, "listUsers": "exportUsers" }</code></td><td>For <code>&lt;xo-table export&gt;</code>: <code>pageSize</code> is the rows per request of the export (default 200); a list operation id with the id of an operation that answers <code>text/csv</code> makes the Export button download that answer (with the current filters and sort) instead of reading the pages.</td></tr>
 </tbody></table></div>
 
 <h2 id="in-ci">In CI</h2>

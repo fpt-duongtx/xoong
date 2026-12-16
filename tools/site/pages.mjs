@@ -9,7 +9,7 @@ import { benchmarksPage, homeBenchmarks } from './benchmarks-page.mjs';
 import { iconsPage } from './icons-page.mjs';
 import { cliPage, backendPage, mcpPage, editorPage, codesPage } from './tooling-pages.mjs';
 import { referencePage } from './reference-page.mjs';
-import { generatePage, authPage, offlinePage, mockPage } from './app-pages.mjs';
+import { generatePage, authPage, offlinePage, mockPage, deployPage, observePage } from './app-pages.mjs';
 
 /** The inside of a page of the design kit (design/brand-kit/<file>): its content column with the icon sprite it uses; the crumbs are made by the layout. */
 const kit = (file) => {
@@ -122,7 +122,7 @@ const LAYOUT = `
 
 const TABLE = `
 <xo-view get="listPeople">
-  <xo-table columns="name,email:E-mail,role" sortable filters="name:Search by name" selectable page-size="5" empty="Nobody here">
+  <xo-table columns="name,email:E-mail,role" sortable filters="name:Search by name" selectable page-size="5" export="people.csv" empty="Nobody here">
     <span slot="role" class="badge">{role}</span>
     <button class="danger" xo-click="deletePerson" xo-confirm="Delete {name}?" xo-notice="Deleted">Delete</button>
     <button slot="bulk" class="danger" xo-click="deletePerson" xo-selected>Delete ticked</button>
@@ -820,6 +820,8 @@ ${tabs('Shell', [['HTML', 'html', `
   generatePage,
   authPage,
   offlinePage,
+  deployPage,
+  observePage,
   dialogsPage,
   recipesPage,
   cliPage,
@@ -1273,7 +1275,7 @@ ${example({
   preview: `
 <xo-view get="listPeople">
   <p class="toolbar"><button xo-open="#add">Add person</button></p>
-  <xo-table columns="name,email:E-mail,role,topics:Topics" sortable filters="name:Search by name" column-picker selectable page-size="5" empty="Nobody here">
+  <xo-table columns="name,email:E-mail,role,topics:Topics" sortable filters="name:Search by name" column-picker selectable page-size="5" export="people.csv" empty="Nobody here">
     <span slot="role" class="badge">{role}</span>
     <span slot="topics"><span class="badge" xo-each="topics">{.}</span></span>
     <button class="danger" xo-click="deletePerson" xo-confirm="Delete {name}?" xo-confirm-ok="Delete" xo-notice="Deleted">Delete</button>
