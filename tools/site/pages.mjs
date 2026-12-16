@@ -9,7 +9,7 @@ import { benchmarksPage, homeBenchmarks } from './benchmarks-page.mjs';
 import { iconsPage } from './icons-page.mjs';
 import { cliPage, backendPage, mcpPage, editorPage, codesPage } from './tooling-pages.mjs';
 import { referencePage } from './reference-page.mjs';
-import { generatePage, authPage, offlinePage, mockPage, deployPage } from './app-pages.mjs';
+import { generatePage, authPage, offlinePage, mockPage, deployPage, observePage } from './app-pages.mjs';
 
 /** The inside of a page of the design kit (design/brand-kit/<file>): its content column with the icon sprite it uses; the crumbs are made by the layout. */
 const kit = (file) => {
@@ -821,6 +821,7 @@ ${tabs('Shell', [['HTML', 'html', `
   authPage,
   offlinePage,
   deployPage,
+  observePage,
   dialogsPage,
   recipesPage,
   cliPage,

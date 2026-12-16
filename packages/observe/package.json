@@ -1,0 +1,42 @@
+{
+  "name": "@xoong/observe",
+  "version": "0.0.66",
+  "description": "xoong observe: Web Vitals, window errors and API problems sent in batches to one endpoint of your own origin. No dependency, no cookie, no storage.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./schema": "./src/schema.js"
+  },
+  "sideEffects": false,
+  "license": "MIT",
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "xoong",
+    "observability",
+    "web-vitals",
+    "errors",
+    "web-framework"
+  ],
+  "author": "Duong Tran Xuan <duongtx1505@icloud.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fpt-duongtx/xoong.git",
+    "directory": "packages/observe"
+  },
+  "bugs": {
+    "url": "https://github.com/fpt-duongtx/xoong/issues"
+  },
+  "homepage": "https://fpt-duongtx.github.io/xoong/",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "xoong": {
+    "stability": "experimental"
+  }
+}

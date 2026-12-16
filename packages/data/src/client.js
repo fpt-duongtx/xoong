@@ -167,6 +167,11 @@ export function createClient(options) {
 
   /** `meta.stale` is set when the answer is the last one a service worker kept (the network did not answer). */
   async function request(o, params, body, abort, meta) {
+    const t0 = Date.now();
+    try { return await send(o, params, body, abort, meta); } catch (e) { if (e instanceof XoongError) e.ms ??= Date.now() - t0; throw e; } // `ms`: how long the call took, for @xoong/observe
+  }
+
+  async function send(o, params, body, abort, meta) {
     const url = baseUrl + fillPath(o.path, params, o.id) + buildQuery(o.query, params);
     const extra = headers ? await headers() : {};
     const init = { method: o.method.toUpperCase(), headers: { accept: 'application/json', ...extra }, signal: abort, credentials };
@@ -201,6 +206,7 @@ export function createClient(options) {
   }
 
   function fail(err) {
+    try { const o = op(err.operation); err.method ??= o.method.toUpperCase(); err.path ??= o.path; } catch { /* an error that names no operation of this API */ } // the template path (/users/{id}), for @xoong/observe
     if (err.status === 401) onUnauthorized?.(err);
     if (onError) onError(err);
     else if (!err.status || err.status >= 500) console.error(`xoong: ${err.operation ?? 'request'} failed (${err.status || 'no answer'}): ${err.message}`, err); // nobody asked to handle errors: a server or network failure is never silent

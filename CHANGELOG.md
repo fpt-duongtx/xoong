@@ -10,6 +10,12 @@ projects run xoong in production. The `@xoong/*` packages are published to npm u
 - `@xoong/data`: after a `DELETE` of a record (`DELETE /users/{id}`), the queries of that record and of the paths under it are marked stale and no longer
   refetched at once. A detail screen whose Delete button goes on to the list (`xo-then`) no longer shows the server's 404 for a moment first.
   breaking: none (a view that shows the deleted record later still asks again and shows the error).
+- `@xoong/observe` (new package, ADR-0030): `observe({ endpoint, release, sample, user })` measures LCP, INP, CLS, FCP and TTFB, catches window errors and
+  `xo-error`s (the operation id and the template path, never ids, bodies, headers or query strings), and sends them in batches to one endpoint of the
+  app's own origin. Under 2.5 kB gzip, no dependency. The batch JSON Schema is `@xoong/observe/schema`; `docs/observe.md` has the OpenAPI operation and recipes.
+  `xoong dev` accepts the batches at `/api/observe` (config key `observe`) when the backend does not, and prints a line per event.
+  `@xoong/data`: the `XoongError` that `xo-error` reports now has `method`, `path` (the template) and `ms`.
+  breaking: none (a new opt-in package; the new fields are additions). The package name is new on npm: publish it by hand once before the workflow can (docs/publishing.md).
 
 ## 0.0.66 (sign-in, offline, a mock backend, upgrades, and every screen of a CRUD app from the API document)
 

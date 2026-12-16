@@ -23,6 +23,10 @@ export class XoongError extends Error {
   retryAfterS?: number;
   problem?: any;
   operation?: string;
+  /** Set when the error is reported (`xo-error`): the method and the template path of the operation (`/users/{id}`, never the concrete one), and how long the call took. */
+  method?: string;
+  path?: string;
+  ms?: number;
   /** Per-field messages when the server reports them (`{ email: 'is not valid' }`). */
   fields: Record<string, string>;
 }

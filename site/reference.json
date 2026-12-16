@@ -5191,7 +5191,7 @@
      "type": "class",
      "signature": "class XoongError extends Error",
      "returns": null,
-     "declaration": "class XoongError extends Error {\n  status: number;\n  title?: string;\n  detail?: string;\n  code?: string;\n  retryAfterS?: number;\n  problem?: any;\n  operation?: string;\n  /** Per-field messages when the server reports them (`{ email: 'is not valid' }`). */\n  fields: Record<string, string>;\n}",
+     "declaration": "class XoongError extends Error {\n  status: number;\n  title?: string;\n  detail?: string;\n  code?: string;\n  retryAfterS?: number;\n  problem?: any;\n  operation?: string;\n  /** Set when the error is reported (`xo-error`): the method and the template path of the operation (`/users/{id}`, never the concrete one), and how long the call took. */\n  method?: string;\n  path?: string;\n  ms?: number;\n  /** Per-field messages when the server reports them (`{ email: 'is not valid' }`). */\n  fields: Record<string, string>;\n}",
      "summary": "The error of a failed request.",
      "description": "Built from problem+json or `{ error: { code, message } }`. Fields: `status`, `title`, `detail`, `code`, `retryAfterS`, `operation`, and `fields`, the messages by field (`{ email: 'is not valid' }`).",
      "params": [],

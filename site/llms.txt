@@ -139,6 +139,9 @@ JSON per message: {type:"patch", entity:"User", id:42, path:"/status", value:"x"
 ## Offline (opt-in)
 `xoong build --offline` + `createClient({ api, offline })` (@xoong/offline): reads fall back to the last answer (`$stale`); writes queue only with an idempotency key; `<xo-offline-status>`.
 
+## Observe (opt-in)
+`observe({ endpoint: '/api/observe', release, sample })` (@xoong/observe, ~2 kB): LCP/INP/CLS/FCP/TTFB, window errors and `xo-error`s (operation + template path, never ids) as JSON batches to your own origin. `xoong dev` accepts them and prints a line per event. docs/observe.md.
+
 ## Errors
 Failures become XoongError (problem+json, `{ error: { code, message } }`).
 

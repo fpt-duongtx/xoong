@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Observing a running app · xoong</title>
+  <meta name="description" content="@xoong/observe sends Web Vitals, window errors and API problems, labelled with operation ids and route patterns, in batches to one endpoint of your own origin.">
+  <meta property="og:title" content="Observing a running app · xoong">
+  <meta property="og:description" content="@xoong/observe sends Web Vitals, window errors and API problems, labelled with operation ids and route patterns, in batches to one endpoint of your own origin.">
+  <meta property="og:image" content="brand/mist/social-card.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="brand/mist/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="brand/mist/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="brand/mist/apple-touch-icon.png">
+  <script src="src/palette.js"></script>
+  <link rel="stylesheet" href="/@xoong/ui/src/xoong.css">
+  <link rel="stylesheet" href="/@xoong/controls/controls.css">
+  <link rel="stylesheet" href="/@xoong/richtext/richtext.css">
+  <link rel="stylesheet" href="src/fonts.css">
+  <link rel="stylesheet" href="src/mist-tokens.css">
+  <link rel="stylesheet" href="src/brand.css">
+  <link rel="stylesheet" href="src/xo-map.css">
+  <link rel="stylesheet" href="src/standard.css">
+  <link rel="stylesheet" href="src/icons.css">
+  <link rel="stylesheet" href="src/components.css">
+  <link rel="stylesheet" href="src/states.css">
+  <link rel="stylesheet" href="src/controls-new.css">
+  <link rel="stylesheet" href="src/shell.css">
+  <link rel="stylesheet" href="src/mist.css">
+  <link rel="stylesheet" href="src/site.css">
+  <link rel="stylesheet" href="src/reference.css">
+  <link rel="stylesheet" href="src/print.css" media="print">
+  <script type="module" src="src/site.js"></script>
+  <script type="module" src="src/reference-menu.js"></script>
+  <script type="module" src="src/search.js"></script>
+</head>
+<body class="shell-page">
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="xoong, home"><picture><source media="(prefers-color-scheme: dark)" srcset="brand/mist/xoong-lockup-dark.svg"><img src="brand/mist/xoong-lockup.svg" alt="xoong" width="105" height="28"></picture></a>
+      <div class="hdr-tools">
+        <a class="hdr-btn hdr-ref" href="reference.html" data-ref-menu>Reference<span class="ic" data-ic="chevron-down" aria-hidden="true"></span></a>
+        <a class="hdr-btn hdr-search" href="reference.html" data-search aria-keyshortcuts="Control+K Meta+K"><span class="ic" data-ic="search" aria-hidden="true"></span><span class="hdr-label">Search</span><kbd class="hdr-kbd" aria-hidden="true">Ctrl K</kbd></a>
+      </div>
+      <nav aria-label="Main">
+        <a href="index.html">Home</a>
+        <a href="overview.html" aria-current="page">Docs</a>
+        <a href="demo.html">Demo</a>
+        <a href="brand.html">Brand</a>
+        <xo-menu class="palette" label="Colour palette" value="mist">
+          <button xo-menu-trigger xo-tooltip="Switch the colour palette"><span class="dot" aria-hidden="true"></span>Palette</button>
+          <button value="mist">Mist</button>
+          <button value="calm">Calm</button>
+          <button value="ember">Ember</button>
+          <hr>
+          <a href="theme-builder.html">Build your own theme</a>
+        </xo-menu>
+        <xo-theme-toggle></xo-theme-toggle>
+      </nav>
+    </div>
+  </header>
+  <details class="docs-menu"><summary><span>Menu · <span class="here">Observe</span></span></summary><nav aria-label="Documentation menu">
+    <div class="grp">
+    <h2>Start</h2>
+    <a href="overview.html">Overview</a>
+    <a href="install.html">Install</a>
+    <a href="how-it-works.html">How it works</a>
+    <a href="benchmarks.html">Benchmarks</a>
+    <a href="generate.html">An app from the API</a>
+    </div>
+    <div class="grp">
+    <h2>Guides</h2>
+    <a href="data.html">Data and tables</a>
+    <a href="forms.html">Forms</a>
+    <a href="data-states.html">Loading, empty, error</a>
+    <a href="richtext.html">Rich text</a>
+    <a href="auth.html">Sign-in and permissions</a>
+    <a href="offline.html">Offline</a>
+    <a href="deploying.html">Deploying</a>
+    <a href="observe.html" aria-current="page">Observe</a>
+    </div>
+    <div class="grp">
+    <h2>Overlays</h2>
+    <a href="dialogs.html">Dialogs and modals</a>
+    <a href="menu.html">Menu and tooltip</a>
+    <a href="overlays.html">All overlays</a>
+    </div>
+    <div class="grp">
+    <h2>Controls</h2>
+    <a href="controls.html">Introduction</a>
+    <a href="tabs.html">Tabs</a>
+    <a href="combobox.html">Combobox and tags</a>
+    <a href="more-controls.html">More controls</a>
+    <a href="carousel.html">Carousel</a>
+    <a href="controls-demo.html">All controls</a>
+    </div>
+    <div class="grp">
+    <h2>Reference</h2>
+    <a href="reference.html">All elements and attributes</a>
+    </div>
+    <div class="grp">
+    <h2>Design</h2>
+    <a href="theme-builder.html">Theme builder</a>
+    <a href="layout.html">Layout</a>
+    <a href="styling.html">Styling</a>
+    <a href="components.html">Controls standard</a>
+    <a href="focus-audit.html">Focus audit</a>
+    <a href="icons.html">Icons</a>
+    </div>
+    <div class="grp">
+    <h2>Extend</h2>
+    <a href="recipes.html">Recipes</a>
+    <a href="own-control.html">Your own control</a>
+    </div>
+    <div class="grp">
+    <h2>Tools</h2>
+    <a href="cli.html">Command line</a>
+    <a href="backend.html">Backend contract</a>
+    <a href="mock.html">Mock backend</a>
+    <a href="mcp.html">MCP server</a>
+    <a href="editor.html">Editor support</a>
+    <a href="codes.html">Error codes</a>
+    </div>
+    <div class="grp">
+    <h2>Architecture</h2>
+    <a href="arch-overview.html">Layers</a>
+    <a href="arch-data-flow.html">Data flow</a>
+    <a href="arch-forms.html">Forms flow</a>
+    <a href="arch-rendering.html">Rendering</a>
+    <a href="arch-routing.html">Router</a>
+    <a href="arch-build.html">Build and delivery</a>
+    <a href="arch-tooling.html">Tooling and tests</a>
+    </div>
+    <div class="grp">
+    <h2>Live demos</h2>
+    <a href="demo.html">All demos</a>
+    <a href="live-admin.html" title="A full-page demo, outside the docs">Admin app<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+    <a href="live-landing.html" title="A full-page demo, outside the docs">Landing site<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+    </div>
+  </nav></details>
+  <div class="shell">
+    <nav class="side" aria-label="Documentation">
+      <div class="grp">
+      <h2>Start</h2>
+      <a href="overview.html">Overview</a>
+      <a href="install.html">Install</a>
+      <a href="how-it-works.html">How it works</a>
+      <a href="benchmarks.html">Benchmarks</a>
+      <a href="generate.html">An app from the API</a>
+      </div>
+      <div class="grp">
+      <h2>Guides</h2>
+      <a href="data.html">Data and tables</a>
+      <a href="forms.html">Forms</a>
+      <a href="data-states.html">Loading, empty, error</a>
+      <a href="richtext.html">Rich text</a>
+      <a href="auth.html">Sign-in and permissions</a>
+      <a href="offline.html">Offline</a>
+      <a href="deploying.html">Deploying</a>
+      <a href="observe.html" aria-current="page">Observe</a>
+      </div>
+      <div class="grp">
+      <h2>Overlays</h2>
+      <a href="dialogs.html">Dialogs and modals</a>
+      <a href="menu.html">Menu and tooltip</a>
+      <a href="overlays.html">All overlays</a>
+      </div>
+      <div class="grp">
+      <h2>Controls</h2>
+      <a href="controls.html">Introduction</a>
+      <a href="tabs.html">Tabs</a>
+      <a href="combobox.html">Combobox and tags</a>
+      <a href="more-controls.html">More controls</a>
+      <a href="carousel.html">Carousel</a>
+      <a href="controls-demo.html">All controls</a>
+      </div>
+      <div class="grp">
+      <h2>Reference</h2>
+      <a href="reference.html">All elements and attributes</a>
+      </div>
+      <div class="grp">
+      <h2>Design</h2>
+      <a href="theme-builder.html">Theme builder</a>
+      <a href="layout.html">Layout</a>
+      <a href="styling.html">Styling</a>
+      <a href="components.html">Controls standard</a>
+      <a href="focus-audit.html">Focus audit</a>
+      <a href="icons.html">Icons</a>
+      </div>
+      <div class="grp">
+      <h2>Extend</h2>
+      <a href="recipes.html">Recipes</a>
+      <a href="own-control.html">Your own control</a>
+      </div>
+      <div class="grp">
+      <h2>Tools</h2>
+      <a href="cli.html">Command line</a>
+      <a href="backend.html">Backend contract</a>
+      <a href="mock.html">Mock backend</a>
+      <a href="mcp.html">MCP server</a>
+      <a href="editor.html">Editor support</a>
+      <a href="codes.html">Error codes</a>
+      </div>
+      <div class="grp">
+      <h2>Architecture</h2>
+      <a href="arch-overview.html">Layers</a>
+      <a href="arch-data-flow.html">Data flow</a>
+      <a href="arch-forms.html">Forms flow</a>
+      <a href="arch-rendering.html">Rendering</a>
+      <a href="arch-routing.html">Router</a>
+      <a href="arch-build.html">Build and delivery</a>
+      <a href="arch-tooling.html">Tooling and tests</a>
+      </div>
+      <div class="grp">
+      <h2>Live demos</h2>
+      <a href="demo.html">All demos</a>
+      <a href="live-admin.html" title="A full-page demo, outside the docs">Admin app<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+      <a href="live-landing.html" title="A full-page demo, outside the docs">Landing site<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+      </div>
+    </nav>
+    <main class="content" id="main">
+      <div class="crumbs"><a href="overview.html">Docs</a><span class="ic" data-ic="chevron-right" aria-hidden="true"></span><span>Guides</span><span class="ic" data-ic="chevron-right" aria-hidden="true"></span><span>Observe</span></div>
+
+<h1>Observing a running app</h1>
+<p class="lead"><code>@xoong/observe</code> tells the team when the app is slow or broken for the people using it. It measures LCP, INP, CLS, FCP and TTFB, catches the errors of the page and the failed API calls, and sends them in batches to <strong>one endpoint of your own origin</strong>. It stores nothing and draws no dashboard, has no dependency, uses no cookie and no storage, and is about 2 kB gzipped. It is opt-in: an app that does not import it loads nothing.</p>
+<xo-tabs label="Turn on observe" class="example">
+  <section xo-tab="main.js"><pre data-lang="js" tabindex="0"><code><span class="tok-k">import</span> { observe } <span class="tok-k">from</span> <span class="tok-s">'@xoong/observe'</span>;
+
+observe({ endpoint: <span class="tok-s">'/api/observe'</span>, release: <span class="tok-s">'2026.12.1'</span>, sample: <span class="tok-n">0.25</span> });
+<span class="tok-c">// sample: { vitals: 0.1, errors: 1 } keeps errors and API problems at their own rate</span>
+<span class="tok-c">// user: () =&gt; session.id   only if you want a person id on the events</span></code></pre></section>
+  <section xo-tab="Terminal"><pre data-lang="bash" tabindex="0"><code>npx xoong dev     <span class="tok-c"># accepts the batches at /api/observe while the backend has no such operation, and prints a line per event</span></code></pre></section>
+  <section xo-tab="Output"><pre data-lang="text" tabindex="0"><code>observe  LCP 1200 ms  /users/:id 3f9a0c2e
+observe  api getUser GET /users/{id} -&gt; 500 oops  /users/:id 3f9a0c2e
+observe  error "x is not a function"  /orders 3f9a0c2e</code></pre></section>
+</xo-tabs>
+
+<h2 id="what-is-collected">What is collected</h2>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Event</th><th>Fields</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>vital</code></td><td><code>name</code>, <code>value</code></td><td>Measured with <code>PerformanceObserver</code> by the package. TTFB and FCP at once; LCP, INP and CLS when the page is hidden. A browser that does not know a vital leaves it out.</td></tr>
+<tr><td><code>error</code></td><td><code>message</code>, <code>stack</code>, <code>source</code></td><td><code>error</code> and <code>unhandledrejection</code> on the window. The first frames of the stack; script URLs without their query.</td></tr>
+<tr><td><code>api</code></td><td><code>operation</code>, <code>method</code>, <code>path</code>, <code>status</code>, <code>code</code>, <code>ms</code></td><td>Each <code>xo-error</code> of a call of <code>@xoong/data</code>: the <strong>template</strong> path (<code>/users/{id}</code>), never a body, a header, a query string or an id.</td></tr>
+</tbody></table></div>
+<p>Every event also has the route <em>pattern</em> of <code>&lt;xo-router&gt;</code> (<code>/users/:id</code>), the release, a random page-view id and the time. Sampling is decided once per page view, so a kept view is complete. Events go out with <code>sendBeacon</code> (or <code>fetch</code> with <code>keepalive</code>) when the page is hidden, at 20 events and every 30 seconds.</p>
+
+<h2 id="the-endpoint-is-part-of-the-contract">The endpoint is part of the contract</h2>
+<p><code>@xoong/observe/schema</code> exports the JSON Schema of the batch, and the guide gives the OpenAPI operation to add to your document: the backend validates the batch like any other request and <code>xoong check-backend</code> can test it. The same origin only, so the CSP needs nothing new. The guide also has recipes for writing the events to a table and for forwarding them to an OpenTelemetry collector.</p>
+<aside class="notice info"><span class="ic" data-ic="info" aria-hidden="true"></span><p>Not in scope: dashboards, alerting, session replay, source-map upload and tracing. The full text is <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/observe.md"><code>docs/observe.md</code></a>; the decision is <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/decisions/0030-observe.md"><code>docs/decisions/0030-observe.md</code></a>.</p></aside>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="deploying.html"><small>Previous</small><span>Deploying</span></a><a rel="next" href="dialogs.html"><small>Next</small><span>Dialogs and modals</span></a></nav>
+    </main>
+    <aside class="rail" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol><li><a href="#what-is-collected" aria-current="true">What is collected</a></li><li><a href="#the-endpoint-is-part-of-the-contract">The endpoint is part of the contract</a></li></ol>
+    </aside>
+  </div>
+  <footer class="foot">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="xoong, home"><picture><source media="(prefers-color-scheme: dark)" srcset="brand/mist/xoong-lockup-dark.svg"><img src="brand/mist/xoong-lockup.svg" alt="xoong" width="105" height="28"></picture></a>
+      <p>A working prototype (0.0.x). MIT licence. Made with xoong itself.</p>
+      <nav aria-label="Footer"><a href="install.html">Install</a><a href="overview.html">Docs</a><a href="brand.html">Brand kit</a></nav>
+    </div>
+  </footer>
+</body>
+</html>

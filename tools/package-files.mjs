@@ -159,6 +159,12 @@ createClient({ api, baseUrl: '/api', offline });   // a write with no network wa
 offline.register();                                // /sw.js, from \`npx xoong build --offline\`
 \`\`\`
 \`offline.status\` and \`offline.pending\` are signals; \`<xo-offline-status>\` shows them. Signing out: \`await offline.clear()\`. See docs/offline.md.` },
+  observe: { intro: 'Vitals (LCP, INP, CLS, FCP, TTFB), window errors and API problems (the operation and the template path, never the ids), sent in batches to one endpoint of your own origin. No dependency, no cookie, no storage.', use: `
+\`\`\`js
+import { observe } from '@xoong/observe';
+observe({ endpoint: '/api/observe', release: '2026.12.1', sample: 0.25 });   // sample: { vitals: 0.1, errors: 1 } for two rates
+\`\`\`
+\`npx xoong dev\` accepts the batches at \`/api/observe\` and prints a line per event while the backend has no such operation. The batch schema is \`@xoong/observe/schema\`; the OpenAPI operation and recipes are in docs/observe.md.` },
   ssr: { intro: 'Prerender xoong pages: runs the real `<xo-view>` runtime in Node (happy-dom), waits for the data and writes HTML. There is no hydration step: the browser re-renders from the saved template.', use: `
 \`\`\`bash
 npx xoong render page.html --api https://api.example.org --out page.prerendered.html

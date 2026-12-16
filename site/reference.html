@@ -78,6 +78,7 @@
     <a href="auth.html">Sign-in and permissions</a>
     <a href="offline.html">Offline</a>
     <a href="deploying.html">Deploying</a>
+    <a href="observe.html">Observe</a>
     </div>
     <div class="grp">
     <h2>Overlays</h2>
@@ -157,6 +158,7 @@
       <a href="auth.html">Sign-in and permissions</a>
       <a href="offline.html">Offline</a>
       <a href="deploying.html">Deploying</a>
+      <a href="observe.html">Observe</a>
       </div>
       <div class="grp">
       <h2>Overlays</h2>
@@ -2467,6 +2469,10 @@ effect(() =&gt; console.log(query.status.value, query.data.value));</code></pre>
   retryAfterS?: number;
   problem?: any;
   operation?: string;
+  <span class="tok-c">/** Set when the error is reported (`xo-error`): the method and the template path of the operation (`/users/{id}`, never the concrete one), and how long the call took. */</span>
+  method?: string;
+  path?: string;
+  ms?: number;
   <span class="tok-c">/** Per-field messages when the server reports them (`{ email: 'is not valid' }`). */</span>
   fields: Record&lt;string, string&gt;;
 }</code></pre></details>
