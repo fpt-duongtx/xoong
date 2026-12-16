@@ -5,6 +5,8 @@ projects run xoong in production. The `@xoong/*` packages are published to npm u
 
 ## Unreleased
 
+- Added (server, cli, docs): **deploy adapters** ([ADR-0029](docs/decisions/0029-deploy-adapters.md), guide [docs/deploying.md](docs/deploying.md)). `@xoong/server` gets the subpaths `/cloudflare` (`cloudflareWorker`, files from the `ASSETS` binding), `/bun` (`bunFiles`, `bunServe`), `/deno` (`denoFiles`, `denoServe`) and `/vercel` (`vercelFunction`, proxy routes only), and `deployHandler` (`createHandler` plus the build's CSP, `no-cache` for pages and `sw.js`, immutable caching for hashed file names). `xoong build --target static|node|bun|deno|cloudflare|vercel` writes the entry file and the host's configuration (`_headers` and `_redirects` inside `dist/`; `server.mjs`, `server.ts`, `worker.js` with `wrangler.toml`, `api/xoong.js` with `vercel.json` next to it) from the `deploy` object of `xoong.config.json` (`target`, `proxy`, `headers`, `render`, `allowedHosts`, `name`). The build refuses a `localhost` proxy target and `render` on a host that cannot run it. Tested with fakes of each host's API; the Bun and Deno tests also run the real binary when it is installed and are reported as skipped when it is not.
+  breaking: none (without `--target` and without a `deploy` object `xoong build` writes what it wrote before).
 - `@xoong/data`: after a `DELETE` of a record (`DELETE /users/{id}`), the queries of that record and of the paths under it are marked stale and no longer
   refetched at once. A detail screen whose Delete button goes on to the list (`xo-then`) no longer shows the server's 404 for a moment first.
   breaking: none (a view that shows the deleted record later still asks again and shows the error).

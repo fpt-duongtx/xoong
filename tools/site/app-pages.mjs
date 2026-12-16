@@ -1,5 +1,5 @@
 // The pages of the site for building a whole app: screens from the API (xoong generate), sign-in and xo-can (@xoong/auth),
-// working offline (@xoong/offline) and the mock backend (xoong mock). The longer text of each is in docs/ (generate.md, auth.md, offline.md, mock.md).
+// working offline (@xoong/offline) and the mock backend (xoong mock). The longer text of each is in docs/ (generate.md, auth.md, offline.md, mock.md, deploying.md).
 import { code, tabs, callout, esc } from './lib.mjs';
 
 const c = (s) => `<code>${esc(s)}</code>`;
@@ -173,4 +173,50 @@ ${code('json', `{ "mock": { "archiveProduct": { "set": { "status": "archived" } 
 <h2>From the mock to the real backend</h2>
 <p>${c('xoong check-backend http://127.0.0.1:8787')} passes against the mock; run it against the real backend later to see that it behaves the same (<a href="backend.html">Backend contract</a>). ${c('--export-model model.json')} keeps the inferred model as your own, for ${c('xoong backend')}.</p>
 ${callout('info', `The findings XO293 to XO296 say what could not become a table and why (<a href="codes.html">Error codes</a>). The MCP tool ${c('mock_status')} lists them without starting anything. The full text is ${repo('docs/mock.md')}.`)}`,
+};
+
+export const deployPage = {
+  file: 'deploying.html', section: 'docs', group: 'Guides', nav: 'Deploying', title: 'Deploying',
+  description: 'xoong build --target writes what a host needs: _headers and _redirects, a Node, Bun or Deno server, a Cloudflare Worker or a Vercel function, each sending the build\'s CSP and cache headers.',
+  body: `
+<h1>Deploying</h1>
+<p class="lead">${c('xoong build')} writes a complete static site. ${c('--target')} also writes what one host needs to serve it with the right headers, so a first deploy is one command of xoong and one command of the host. xoong calls no host and needs no account.</p>
+${tabs('Build for a host', [
+  ['Cloudflare', 'bash', `
+npx xoong build --target cloudflare     # dist/, worker.js, wrangler.toml
+npx wrangler deploy`],
+  ['Vercel', 'bash', `
+npx xoong build --target vercel         # dist/, vercel.json, api/xoong.js
+npx vercel deploy`],
+  ['Static', 'bash', `
+npx xoong build --target static         # _headers and _redirects inside dist/
+npx wrangler pages deploy dist          # or: npx netlify deploy --dir dist --prod`],
+  ['Node, Bun, Deno', 'bash', `
+npx xoong build --target node           # server.mjs next to dist/ (bun: the same file; deno: server.ts)
+node server.mjs`],
+])}
+
+<h2>What each target writes</h2>
+${table(['Target', 'Writes', 'Files come from', 'Renders at request time'], [
+  ['<code>static</code>', '<code>_headers</code>, <code>_redirects</code> (inside <code>dist/</code>)', 'the host', 'no'],
+  ['<code>node</code>', '<code>server.mjs</code>', 'the disk', 'yes'],
+  ['<code>bun</code>', '<code>server.mjs</code>', 'the disk', 'yes'],
+  ['<code>deno</code>', '<code>server.ts</code>', 'the disk', 'no'],
+  ['<code>cloudflare</code>', '<code>worker.js</code>, <code>wrangler.toml</code>', 'the <code>ASSETS</code> binding', 'no'],
+  ['<code>vercel</code>', '<code>api/xoong.js</code>, <code>vercel.json</code>', 'the platform serves <code>dist/</code>; the function answers proxy routes', 'no'],
+])}
+<p>Every target sends the Content-Security-Policy of ${c('build-report.json')}, ${c('no-cache')} for pages and ${c('sw.js')}, and immutable caching for files whose name carries a content hash.</p>
+
+<h2>One setting for every host</h2>
+${code('json', `
+{
+  "spa": true,
+  "deploy": {
+    "target": "cloudflare",
+    "proxy": { "/api": "https://api.example.com" },
+    "headers": { "X-Frame-Options": "DENY" }
+  }
+}`)}
+<p>${c('deploy.proxy')} is the proxy of production, a key of its own: a ${c('localhost')} address is refused. ${c('deploy.render')} (request-time rendering) is accepted on ${c('node')} and ${c('bun')} only; on the other hosts the build stops and says which can run it.</p>
+${callout('info', `The commands of each host, the settings and what is not done are in ${repo('docs/deploying.md')}. The decision is ${repo('docs/decisions/0029-deploy-adapters.md')}.`)}`,
 };

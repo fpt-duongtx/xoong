@@ -16,6 +16,7 @@
  * HTML files that are not pages (partials, fixtures, drafts) are kept out of the start list with `--exclude <glob>` (repeatable) or `"build": { "exclude": [...] }` in
  * xoong.config.json (paths relative to the root; see exclude.js). A file that a page references is still published.
  * `--offline` (or `"build": { "offline": true }`) writes sw.js, the service worker of @xoong/offline (see offline.js).
+ * `--target static|node|bun|deno|cloudflare|vercel` also writes the host's entry file and configuration (see deploy.js, docs/deploying.md).
  * What cannot be seen (a fetch() of a data file, an image named in JavaScript) is added with `--include <file-or-folder>`.
  */
 import { readFile, writeFile, mkdir, readdir, stat, copyFile, realpath, mkdtemp, rm } from 'node:fs/promises';
@@ -30,6 +31,7 @@ import { loadConfig } from './dev.js';
 import { excluder } from './exclude.js';
 import { buildImportMap } from '@xoong/server';
 import { offlineWorker } from './offline.js';
+import { resolveDeploy, deployFiles } from './deploy.js';
 
 const SCRIPT_EXT = new Set(['.js', '.mjs', '.ts', '.mts']);
 const toJs = (p) => p.replace(/\.m?ts$/, (m) => (m === '.mts' ? '.mjs' : '.js'));
@@ -196,16 +198,17 @@ export function addSpeculation(written, basePath, mode, noPrefetch) {
 }
 
 /**
- * @param {{ root?: string, out?: string, base?: string, include?: string[], exclude?: string[], preload?: boolean, minify?: boolean, bundle?: boolean, inlineScripts?: string, budget?: number, packages?: string[], speculation?: boolean | string, noPrefetch?: string[] }} [options]
+ * @param {{ root?: string, out?: string, base?: string, include?: string[], exclude?: string[], preload?: boolean, minify?: boolean, bundle?: boolean, inlineScripts?: string, budget?: number, packages?: string[], speculation?: boolean | string, noPrefetch?: string[], offline?: boolean, target?: string }} [options]
  * @returns {Promise<{ out: string, files: { path: string, bytes: number, gzip: number }[], warnings: string[], csp: string, minified: boolean, bundled: boolean, failed: boolean, preloads: number | null, firstLoad: { page: string, files: number, bytes: number, gzip: number, over?: boolean }[] }>}
  */
-export async function build({ root = '.', out = 'dist', base = '', include = [], exclude, preload, minify, bundle, inlineScripts, budget, packages: extra, speculation, noPrefetch, offline } = {}) {
+export async function build({ root = '.', out = 'dist', base = '', include = [], exclude, preload, minify, bundle, inlineScripts, budget, packages: extra, speculation, noPrefetch, offline, target: hostTarget } = {}) {
   const rootDir = await realpath(resolve(root)); // real path: packages are found by theirs, so an app inside a symlinked package must compare equal
   // the output folder may not exist yet: resolve the part that does
   const realOut = async (p) => { try { return await realpath(p); } catch { const up = dirname(p); return up === p ? p : join(await realOut(up), basename(p)); } };
   const outDir = await realOut(resolve(out));
   const basePath = base ? `/${base.replace(/^\/+|\/+$/g, '')}` : '';
   const config = await loadConfig(rootDir);
+  const deploy = resolveDeploy({ target: hostTarget, config, spa: config.spa === true, basePath }); // refused before any work when it asks for what the host cannot do
   const inlineMode = inlineScripts ?? config.build?.inlineScripts ?? 'remove';
   if (inlineMode !== 'remove' && inlineMode !== 'error') throw new Error(`xoong build: --inline-scripts must be remove or error, not "${inlineMode}"`);
   const packages = await findPackages(rootDir, undefined, extra ?? config.packages ?? []);
@@ -552,7 +555,22 @@ export async function build({ root = '.', out = 'dist', base = '', include = [],
   report.sort((a, b) => a.path.localeCompare(b.path));
   await writeFile(join(outDir, 'build-report.json'), JSON.stringify({ csp, minified, bundled, files: report, firstLoad: loads, warnings }, null, 2) + '\n');
   void copyFile;
-  return { out: outDir, offline: worker ? { version: worker.version, files: worker.files } : null, files: report, warnings, csp, minified, bundled, failed: (inlineMode === 'error' && removedInline > 0) || loads.some((p) => p.over), preloads, firstLoad: loads };
+  /** @type {{ target: string, files: string[] } | null} */
+  let deployed = null;
+  if (deploy) {
+    if (deploy.render && !written.has('/operations.json')) throw new Error('xoong build: deploy.render needs the operations of the API (.xoong/operations.json) in the build; run xoong sync first');
+    const plan = deployFiles(deploy, { csp, paths: [...written.keys()], outName: basename(outDir), rootName: basename(rootDir) });
+    const files = [];
+    for (const f of plan.files) {
+      const dest = f.inOutput ? join(outDir, f.path) : join(dirname(outDir), f.path);
+      await mkdir(dirname(dest), { recursive: true });
+      await writeFile(dest, f.content);
+      files.push(relative(process.cwd(), dest) || f.path);
+    }
+    warnings.push(...plan.warnings);
+    deployed = { target: deploy.target, files };
+  }
+  return { out: outDir, deploy: deployed, offline: worker ? { version: worker.version, files: worker.files } : null, files: report, warnings, csp, minified, bundled, failed: (inlineMode === 'error' && removedInline > 0) || loads.some((p) => p.over), preloads, firstLoad: loads };
 }
 
 /** esbuild as the project has it installed (xoong does not depend on it); null when it is not there. */

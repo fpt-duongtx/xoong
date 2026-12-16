@@ -32,12 +32,12 @@ criteria pass.
 | [ADR-0026](decisions/0026-mock-backend-from-any-document.md) | `xoong mock`: a model inferred from any document, seeded, on the dev backend's SQLite; multi-file `load()` | 0.2 Data basics (a start without a backend) |
 | [ADR-0027](decisions/0027-codemods.md) | Codemods per breaking change, `xoong upgrade`, the changelog rule | 0.8 Upgrades |
 | [ADR-0028](decisions/0028-generate-screens.md) | `xoong generate`: list, detail, new and edit screens per resource; `xoong new` uses it | 0.5 Admin (a whole app from the document) |
+| [ADR-0029](decisions/0029-deploy-adapters.md) | Deploy adapters: `xoong build --target` (static, node, bun, deno, cloudflare, vercel), one subpath of `@xoong/server` per host | Real apps (a first deploy) |
 
 ## Proposed decisions (written, not built yet)
 
 | Decision | Scope | Where it lives |
 |---|---|---|
-| [ADR-0029](decisions/0029-deploy-adapters.md) | Deploy adapters: `xoong build --target` (static, node, bun, deno, cloudflare, vercel), one subpath of `@xoong/server` per host | `@xoong/server`, `@xoong/cli` |
 | [ADR-0030](decisions/0030-observe.md) | `@xoong/observe`: Web Vitals, JavaScript errors and API problems sent to one endpoint of the app, no dependency | New browser package |
 | [ADR-0031](decisions/0031-table-export.md) | CSV export from `<xo-table export>`: all pages with the current filters and sort, or the ticked rows; a server export when hinted | `@xoong/ui` |
 
