@@ -187,6 +187,20 @@
        "default": null,
        "values": null,
        "description": "With `column-picker`: a name under which the choice is remembered in this browser (localStorage)."
+      },
+      {
+       "name": "export",
+       "type": "text",
+       "default": null,
+       "values": null,
+       "description": "An Export button: the ticked rows, or every page of the list with the current filters and sort, as CSV (visible columns, raw values). The value is the file name. The list needs `limit` and `offset`."
+      },
+      {
+       "name": "export-limit",
+       "type": "number",
+       "default": "10000",
+       "values": null,
+       "description": "With `export`: the most rows in the file (default 10000); the button says when it is cut."
       }
      ],
      "events": [

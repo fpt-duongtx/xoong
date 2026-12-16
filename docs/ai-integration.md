@@ -43,6 +43,7 @@ Codes (every one has a message that names the fix, and the MCP tool `explain_err
 | XO240 / XO241 | a button or link triggered by `xo-click` without an accessible name / an `xo-click` that keyboards cannot reach |
 | XO242 / XO243 | `<xo-image>` without `alt` / `<img src="{path}">` inside a view |
 | XO250 / XO251 | `<xo-table>` with `sortable` or `page-size`, or `<xo-pager>`, and the view's operation lacks `sort`, `limit` or `offset` / the table or pager is outside `<xo-view get>` |
+| XO256 / XO257 | `<xo-table export>` on a list with no `limit`/`offset` (only the loaded page is exported) / an `export` hint that names no `text/csv` operation |
 | XO252 / XO255 | `<xo-form op>` has no simple request fields / requires nested fields it cannot generate without a request schema |
 | XO253 | `<xo-table filters="f">` and the operation has no query parameter `f` |
 | XO254 | `xo-selected` without `xo-click`, `xo-select` off a checkbox |

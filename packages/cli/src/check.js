@@ -23,6 +23,8 @@
  *   XO261 layout="x" names a layout the router does not declare
  *   XO262 a layout template without an xo-outlet
  *   XO263 p-x=":name" outside a route, or naming a parameter the route does not have
+ *   XO256 <xo-table export> but the view's list operation has no limit/offset query parameters: only the loaded page can be exported
+ *   XO257 an export hint (or <xo-table export>) names an operation that is not in the document or does not answer text/csv (also reported while reading the hints)
  *   XO253 <xo-table filters="f"> but the view's operation has no query parameter "f"
  *   XO251 <xo-table> outside an <xo-view get>
  *   XO252 <xo-form op> operation has no simple request fields to generate a form from
@@ -275,6 +277,10 @@ export function checkHtml(source, table, file = '<input>', { fragment = false } 
           const lacking = need.filter((q) => !(op.query ?? []).includes(q));
           for (const f of (attr(node, 'filters')?.value ?? '').split(',').map((x) => x.trim().split(':')[0]).filter(Boolean)) { // "q:Search": the part before the colon is the query parameter
             if (!(op.query ?? []).includes(f)) report('error', 'XO253', node, 'filters', `${op.method} ${op.path} has no query parameter "${f}", which the filter box for "${f}" sets`, `Add "${f}" to the operation's parameters, or remove it from filters`);
+          }
+          if (tag === 'xo-table' && attr(node, 'export') !== undefined) {
+            if (!['limit', 'offset'].every((q) => (op.query ?? []).includes(q))) report('warn', 'XO256', node, 'export', `${op.method} ${op.path} has no "limit" and "offset" query parameters, so the Export button can only export the rows that are loaded`, 'Add limit and offset to the operation (the export then fetches every page), or name a server export in the hints: "export": { "' + op.id + '": "exportOperationId" }');
+            if (op.export && !ops.get(op.export)?.csv) report('warn', 'XO257', node, 'export', `the export hint of ${op.id} names "${op.export}", which ${ops.get(op.export) ? 'does not answer text/csv' : 'is not an operation of the document'}, so the button exports the loaded pages instead`, 'Name an operation whose 2xx response has content "text/csv", or remove the hint');
           }
           if (lacking.length) report('error', 'XO250', node, attr(node, 'sortable') && lacking.includes('sort') ? 'sortable' : 'page-size', `${op.method} ${op.path} has no query parameter ${lacking.map((q) => `"${q}"`).join(', ')}, which <${tag}> needs for ${attr(node, 'sortable') && lacking.includes('sort') ? 'sorting' : 'paging'}`, `Add ${lacking.join(', ')} to the operation's parameters, or remove ${tag === 'xo-pager' ? 'the pager' : lacking.includes('sort') ? 'sortable' : 'page-size'}`);
         }

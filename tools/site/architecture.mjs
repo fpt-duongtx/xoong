@@ -1292,6 +1292,7 @@ ${tabs('xoong check', [['Terminal', 'bash', CHECK_OUT]])}
 <tbody>
 <tr><td>XO201 to XO204</td><td>an unknown operation (with the closest name), ${c('xo-click')} on a GET, ${c('get')} on a non-GET, a read or write method on the wrong kind of operation in JavaScript</td></tr>
 <tr><td>XO210, XO251 to XO253</td><td>a missing ${c('p-*')} for a path parameter; ${c('<xo-table>')} outside a view, or sorting, paging and filters that the operation has no query parameters for</td></tr>
+<tr><td>XO256, XO257</td><td>${c('<xo-table export>')} on a list without ${c('limit')} and ${c('offset')}; an ${c('export')} hint that names no ${c('text/csv')} operation</td></tr>
 <tr><td>XO220, XO221, XO252, XO254, XO255</td><td>${c('xo-submit')} not on a form, an empty ${c('xo-each')} or ${c('xo-if')}, a ${c('<xo-form>')} with nothing it can draw or that can never satisfy the server, ${c('xo-selected')} or ${c('xo-select')} in the wrong place</td></tr>
 <tr><td>XO230</td><td>an ${c('xo-*')} element or attribute that xoong does not define (usually a typo, with the closest name)</td></tr>
 <tr><td>XO240, XO241</td><td>a button or link without an accessible name; ${c('xo-click')} on something a keyboard cannot reach</td></tr>

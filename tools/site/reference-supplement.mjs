@@ -31,7 +31,7 @@ export const ELEMENTS = {
   },
   'xo-table': {
     guide: 'data.html', events: ['xo-columns-change'], keywords: 'grid list rows columns sort filter search page pagination select bulk cards',
-    types: { of: 'path', columns: 'list', sortable: 'flag', selectable: 'flag', filters: 'list', 'page-size': 'number', cards: 'flag', title: 'text', status: 'text', empty: 'text', 'page-sizes': 'list', 'column-picker': 'flag', 'hidden-columns': 'list', 'columns-key': 'text' },
+    types: { of: 'path', columns: 'list', sortable: 'flag', selectable: 'flag', filters: 'list', 'page-size': 'number', cards: 'flag', title: 'text', status: 'text', empty: 'text', 'page-sizes': 'list', 'column-picker': 'flag', 'hidden-columns': 'list', 'columns-key': 'text', export: 'text', 'export-limit': 'number' },
     defaults: { of: 'items' },
     example: `
 <xo-view get="listPeople">

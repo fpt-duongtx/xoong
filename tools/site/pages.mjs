@@ -122,7 +122,7 @@ const LAYOUT = `
 
 const TABLE = `
 <xo-view get="listPeople">
-  <xo-table columns="name,email:E-mail,role" sortable filters="name:Search by name" selectable page-size="5" empty="Nobody here">
+  <xo-table columns="name,email:E-mail,role" sortable filters="name:Search by name" selectable page-size="5" export="people.csv" empty="Nobody here">
     <span slot="role" class="badge">{role}</span>
     <button class="danger" xo-click="deletePerson" xo-confirm="Delete {name}?" xo-notice="Deleted">Delete</button>
     <button slot="bulk" class="danger" xo-click="deletePerson" xo-selected>Delete ticked</button>
@@ -1275,7 +1275,7 @@ ${example({
   preview: `
 <xo-view get="listPeople">
   <p class="toolbar"><button xo-open="#add">Add person</button></p>
-  <xo-table columns="name,email:E-mail,role,topics:Topics" sortable filters="name:Search by name" column-picker selectable page-size="5" empty="Nobody here">
+  <xo-table columns="name,email:E-mail,role,topics:Topics" sortable filters="name:Search by name" column-picker selectable page-size="5" export="people.csv" empty="Nobody here">
     <span slot="role" class="badge">{role}</span>
     <span slot="topics"><span class="badge" xo-each="topics">{.}</span></span>
     <button class="danger" xo-click="deletePerson" xo-confirm="Delete {name}?" xo-confirm-ok="Delete" xo-notice="Deleted">Delete</button>

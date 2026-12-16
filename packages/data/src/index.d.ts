@@ -76,6 +76,10 @@ export interface Client<Ops extends Record<keyof Ops, OperationType> = any> {
   mutate<K extends Id<Ops>>(op: K, params: Ops[K]['params'], ...body: [Ops[K]['body']] extends [never] ? [] : [body: Ops[K]['body']]): Promise<Ops[K]['response']>;
   /** With the third argument an options object: `{ optimistic, origin, replay }` (see client.js). */
   stream<K extends Id<Ops>>(op: K, params: Ops[K]['params'], body?: Ops[K]['body'], options?: { signal?: AbortSignal }): AsyncGenerator<SseEvent>;
+  /** Fetch an operation's answer as text (a CSV export): same url, headers and errors; `accept` defaults to text/csv. Not cached. */
+  download(op: string, params?: Record<string, unknown>, options?: { signal?: AbortSignal; accept?: string }): Promise<{ text: string; type: string }>;
+  /** The operations table the client was made from. */
+  readonly api: { operations: Record<string, any>; export?: { pageSize?: number } };
   invalidateAll(): void;
   /** Forget everything loaded (a logout, another user): cancel requests in flight, drop cached queries and entities; mounted views load again. */
   reset(): void;

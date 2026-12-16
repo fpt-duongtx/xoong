@@ -318,7 +318,26 @@ export function createClient(options) {
   }
 
   const client = {
-    store, op,
+    store, op, api,
+
+    /**
+     * Fetch an operation's answer as text, not as JSON (a CSV export): same url, headers and credentials, same errors; `accept` defaults to text/csv.
+     * Resolves with `{ text, type }`. Not cached. Pass { signal } to cancel.
+     */
+    async download(ref, params = {}, { signal: abort, accept = 'text/csv' } = {}) {
+      const o = op(ref);
+      const extra = headers ? await headers() : {};
+      let res;
+      try { res = await doFetch(baseUrl + fillPath(o.path, params, o.id) + buildQuery(o.query, params), { method: o.method.toUpperCase(), headers: { accept, ...extra }, signal: abort, credentials }); } catch (cause) {
+        if (abort?.aborted) throw cause;
+        const e = new XoongError({ operation: o.id, cause }); fail(e); throw e;
+      }
+      if (!res.ok) {
+        let problem; try { problem = await res.json(); } catch { /* not JSON */ }
+        const e = errorFromBody(res.status, res.statusText, problem, o.id); fail(e); throw e;
+      }
+      return { text: await res.text(), type: res.headers?.get?.('content-type') ?? '' };
+    },
 
     /** Get (or create) the shared Query for an operation + params. Does not fetch. */
     query(ref, params = {}) {

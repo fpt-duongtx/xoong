@@ -262,7 +262,7 @@
 &lt;/<span class="tok-t">xo-view</span>&gt;</code></pre>
 <p class="ref-guide"><span class="ref-label">Guide</span> <a href="data.html">Data and tables</a></p>
 </section>
-<section class="ref-entry" id="xo-table" data-find="xo-table a table for the list in the enclosing  xo-view get . grid list rows columns sort filter search page pagination select bulk cards of columns sortable selectable filters page-size cards title status empty page-sizes column-picker hidden-columns columns-key">
+<section class="ref-entry" id="xo-table" data-find="xo-table a table for the list in the enclosing  xo-view get . grid list rows columns sort filter search page pagination select bulk cards of columns sortable selectable filters page-size cards title status empty page-sizes column-picker hidden-columns columns-key export export-limit">
 <h3><code>&lt;xo-table&gt;</code></h3>
 <p class="ref-meta"><span class="ref-chip pkg">@xoong/ui</span> <code class="ref-import">import '@xoong/ui';</code></p>
 <p>A table for the list in the enclosing &lt;xo-view get&gt;. Children become the actions cell of each row.</p>
@@ -284,6 +284,8 @@
 <tr><th scope="row"><code>column-picker</code><span class="ref-inline-meta">flag</span></th><td class="ref-type">flag</td><td class="ref-default">off</td><td>A "Columns" dropdown at the right end of the search row: tick a column to show it, untick to hide it (the last visible one stays). Fires <a href="#event-xo-columns-change"><code>xo-columns-change</code></a> with <code>{ visible, hidden }</code>.</td></tr>
 <tr><th scope="row"><code>hidden-columns</code><span class="ref-inline-meta">list</span></th><td class="ref-type">list</td><td class="ref-default"><span class="ref-dash" aria-label="none">&mdash;</span></td><td>With <code>column-picker</code>: comma-separated fields that start hidden.</td></tr>
 <tr><th scope="row"><code>columns-key</code><span class="ref-inline-meta">text</span></th><td class="ref-type">text</td><td class="ref-default"><span class="ref-dash" aria-label="none">&mdash;</span></td><td>With <code>column-picker</code>: a name under which the choice is remembered in this browser (localStorage).</td></tr>
+<tr><th scope="row"><code>export</code><span class="ref-inline-meta">text</span></th><td class="ref-type">text</td><td class="ref-default"><span class="ref-dash" aria-label="none">&mdash;</span></td><td>An Export button: the ticked rows, or every page of the list with the current filters and sort, as CSV (visible columns, raw values). The value is the file name. The list needs <code>limit</code> and <code>offset</code>.</td></tr>
+<tr><th scope="row"><code>export-limit</code><span class="ref-inline-meta">number, default 10000</span></th><td class="ref-type">number</td><td class="ref-default"><code>10000</code></td><td>With <code>export</code>: the most rows in the file (default 10000); the button says when it is cut.</td></tr>
 </tbody>
 </table></div>
 <h4>Events</h4>

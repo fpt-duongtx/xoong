@@ -296,6 +296,8 @@
 <tr><td><span id="xo253"><code>XO253</code></span></td><td>A filter box of &lt;xo-table filters="..."&gt; sets a query parameter of the same name, and the view's operation does not declare it. Add the parameter to the API or remove the filter.</td></tr>
 <tr><td><span id="xo254"><code>XO254</code></span></td><td>xo-selected only makes sense on an xo-click button, and xo-select on a checkbox. Move the attribute.</td></tr>
 <tr><td><span id="xo255"><code>XO255</code></span></td><td>This operation has no request schema (for example a multipart body), so &lt;xo-form&gt; can only draw simple fields, and the operation requires nested objects, arrays or unions: the generated form can never satisfy the server. Write the &lt;form xo-submit&gt; by hand.</td></tr>
+<tr><td><span id="xo256"><code>XO256</code></span></td><td>&lt;xo-table export&gt; fetches every page of the list through its limit and offset query parameters, with the current filters and sort. An operation without them can only export the rows that are loaded. Add limit and offset to the operation, or name a server export in the hints ("export": { "listUsers": "exportUsers" }).</td></tr>
+<tr><td><span id="xo257"><code>XO257</code></span></td><td>An "export" hint names an operation that is not in the document, or whose success response is not text/csv (without an application/json answer), or its pageSize is not a number. The Export button then exports the pages of the list instead. Fix the operationId in the hint, or describe the CSV response.</td></tr>
 </tbody></table></div>
 <h3>Routes and layouts</h3>
 <p>A route path that is missing, malformed or repeated, a layout that is not declared or has no outlet, a route parameter that the route does not have.</p>

@@ -1,6 +1,14 @@
 # ADR-0031: CSV export from `<xo-table>`
 
-Status: Proposed. Serves the "Next" list of the roadmap (third item). Follows [ADR-0008](0008-admin-set.md) (the admin set).
+Status: Accepted, implemented (`<xo-table export>`, `client.download()`, the `export` hint, XO256 and XO257). Differences:
+
+- A number is never prefixed, even a negative one (`-5` is data, not a formula); only text that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is.
+- `export.pageSize` and the operation names live in one hint object: `"export": { "pageSize": 500, "listUsers": "exportUsers" }`. The runtime reads the list's `export` operation and the page size from `operations.json` (`csv: true` marks an operation that answers `text/csv`).
+- Pages are read with `client.load`, so they pass through the entity store like any list; the loop checks the cancel between pages (a request in flight finishes).
+- The progress and the "cut" message on the button are English text, not yet in the i18n catalog (the button label is: `xoong.table.export`). XO257 is also reported while the hints are read.
+- A list with no `limit`/`offset` exports the single answer it gets and says so (XO256 warns).
+
+Serves the "Next" list of the roadmap (third item). Follows [ADR-0008](0008-admin-set.md) (the admin set).
 
 ## Context
 

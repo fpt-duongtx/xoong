@@ -51,6 +51,8 @@ export const EXPLANATIONS = {
   XO250: '<xo-table sortable> needs a `sort` query parameter on the view\'s operation, and page-size (and every <xo-pager>) needs `limit` and `offset`. Add them to the API or remove the attribute or the pager.',
   XO253: 'A filter box of <xo-table filters="..."> sets a query parameter of the same name, and the view\'s operation does not declare it. Add the parameter to the API or remove the filter.',
   XO204: 'client.load()/query() were given a write operation, or client.mutate()/stream() a GET. Reads: load/query. Writes: mutate.',
+  XO256: '<xo-table export> fetches every page of the list through its limit and offset query parameters, with the current filters and sort. An operation without them can only export the rows that are loaded. Add limit and offset to the operation, or name a server export in the hints ("export": { "listUsers": "exportUsers" }).',
+  XO257: 'An "export" hint names an operation that is not in the document, or whose success response is not text/csv (without an application/json answer), or its pageSize is not a number. The Export button then exports the pages of the list instead. Fix the operationId in the hint, or describe the CSV response.',
   XO254: 'xo-selected only makes sense on an xo-click button, and xo-select on a checkbox. Move the attribute.',
   XO260: 'A route path must start with "/" (or be "*" for not found) and each path may be declared once per router. Write xo-route="/users/:id".',
   XO261: 'layout="x" on a route (or layout) names a layout that is not declared in the same <xo-router>. Declare <template xo-layout="x">, or use the closest name the message gives.',

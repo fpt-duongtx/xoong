@@ -94,7 +94,8 @@ xoong.hints.json: `{ "idNames": ["id","gid"], "schemas": { "SessionResponse": { 
         <span slot="status" class="badge">{status}</span>   (slot="column": cell)
         <button xo-click="DELETE /users/{id}">Delete</button>   (other: last cell)
         <button slot="bulk" xo-click="DELETE /users/{id}" xo-selected>Delete ticked</button>
-      </xo-table>   (needs query params sort, limit, offset, filter fields; `total` in the response)
+      </xo-table>   (export="a.csv": CSV button; needs limit, offset)
+   (needs query params sort, limit, offset, filter fields; `total` in the response)
     </xo-view>
     <xo-view><xo-form op="POST /users" submit="Add"></xo-form></xo-view>   (inside an xo-view; also in a dialog)
     <xo-dialog id="add"> ...content, e.g. <xo-view><xo-form ...></xo-form></xo-view> </xo-dialog>  <button xo-open="#add">Add</button>  <button xo-close>Cancel</button>
