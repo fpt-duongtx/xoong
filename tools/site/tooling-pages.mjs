@@ -206,7 +206,7 @@ ${table(['Rule', 'Why'], [
 
 <h2>Writes</h2>
 <ul>
-<li>The REST path says what changed. After a mutation succeeds, every cached read whose path shares a prefix with the mutation's path is refetched, whatever the HTTP method: ${c('POST /users')}, ${c('PATCH /users/{id}')}, ${c('DELETE /users/{id}')} and ${c('POST /users/{id}/disable')} refresh the list and the record with no configuration.</li>
+<li>The REST path says what changed. After a mutation succeeds, every cached read whose path shares a prefix with the mutation's path is refetched, whatever the HTTP method: ${c('POST /users')}, ${c('PATCH /users/{id}')}, ${c('DELETE /users/{id}')} and ${c('POST /users/{id}/disable')} refresh the list and the record with no configuration (a ${c('DELETE')} of a record does not ask for that record again: it would answer 404).</li>
 <li><strong>Return the changed record</strong> from ${c('POST')}, ${c('PUT')} and ${c('PATCH')} (the full object). It goes into the entity store at once, so other screens update without a refetch. ${c('DELETE')} may answer ${c('204')}.</li>
 <li>An action that is not CRUD is a ${c('POST')} on a sub-path, named by its operation.</li>
 <li>A bulk action needs no bulk endpoint: a selectable table calls the single-record operation once per ticked row.</li>

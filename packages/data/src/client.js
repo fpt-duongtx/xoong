@@ -3,6 +3,7 @@ import { signal, computed, batch, disposeComputed } from '@xoong/core/signals';
 import { nearest } from '@xoong/core/closest';
 import { createStore, normalize } from './store.js';
 import { fillPath, pathsOverlap } from './invalidate.js';
+const segments = (/** @type {string} */ p) => p.split('/').filter(Boolean);
 
 /** Normalized API error. Built from application/problem+json when available. */
 export class XoongError extends Error {
@@ -386,8 +387,12 @@ export function createClient(options) {
         root = json == null ? json : normalize(store, o.response, json, touched);
         const concrete = fillPath(o.path, params, o.id);
         const extra = new Set((overrides[o.id] ?? []).map((r) => op(r).id));
+        const gone = o.method.toUpperCase() === 'DELETE' && /\}$/.test(o.path) ? segments(concrete).length : 0; // a record (/users/{id}), not a whole collection
         for (const q of queries.values()) {
           if (!(extra.has(q.op.id) || pathsOverlap(q.path, concrete))) continue;
+          // A DELETE removed the record at its path: asking for it (or for what lies under it) again would only answer 404 while the screen moves on
+          // (xo-then). Such a query is stale, so a view that shows it later asks again; it is not refetched now.
+          if (gone && !extra.has(q.op.id) && segments(q.path).length >= gone) { q.stale = true; continue; }
           // The response just rewrote the very entity this detail query shows: it is already fresh.
           const shown = q.root.peek();
           if (!extra.has(q.op.id) && shown && typeof shown.$ref === 'string' && touched.has(shown.$ref)) {

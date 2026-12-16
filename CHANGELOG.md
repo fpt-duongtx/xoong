@@ -5,6 +5,10 @@ projects run xoong in production. The `@xoong/*` packages are published to npm u
 
 ## Unreleased
 
+- `@xoong/data`: after a `DELETE` of a record (`DELETE /users/{id}`), the queries of that record and of the paths under it are marked stale and no longer
+  refetched at once. A detail screen whose Delete button goes on to the list (`xo-then`) no longer shows the server's 404 for a moment first.
+  breaking: none (a view that shows the deleted record later still asks again and shows the error).
+
 ## 0.0.66 (sign-in, offline, a mock backend, upgrades, and every screen of a CRUD app from the API document)
 
 breaking: none.

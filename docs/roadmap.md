@@ -33,15 +33,20 @@ criteria pass.
 | [ADR-0027](decisions/0027-codemods.md) | Codemods per breaking change, `xoong upgrade`, the changelog rule | 0.8 Upgrades |
 | [ADR-0028](decisions/0028-generate-screens.md) | `xoong generate`: list, detail, new and edit screens per resource; `xoong new` uses it | 0.5 Admin (a whole app from the document) |
 
+## Proposed decisions (written, not built yet)
+
+| Decision | Scope | Where it lives |
+|---|---|---|
+| [ADR-0029](decisions/0029-deploy-adapters.md) | Deploy adapters: `xoong build --target` (static, node, bun, deno, cloudflare, vercel), one subpath of `@xoong/server` per host | `@xoong/server`, `@xoong/cli` |
+| [ADR-0030](decisions/0030-observe.md) | `@xoong/observe`: Web Vitals, JavaScript errors and API problems sent to one endpoint of the app, no dependency | New browser package |
+| [ADR-0031](decisions/0031-table-export.md) | CSV export from `<xo-table export>`: all pages with the current filters and sort, or the ticked rows; a server export when hinted | `@xoong/ui` |
+
 ## Next (no decision written yet)
 
 Ordered by what a real app needs first. Each gets an ADR when it is picked up.
 
 | Item | What | Where it would live |
 |---|---|---|
-| Deploy adapters | Wrap the `(Request) => Response` handler for Cloudflare Workers, Vercel, Deno, Bun | Subpaths of `@xoong/server` |
-| `@xoong/observe` | Web Vitals, JavaScript errors and API problems (already `problem+json`) sent to one endpoint, no dependency | New browser package |
-| CSV export from `xo-table` | The current filter and sort, all pages through the list operation | `@xoong/ui` |
 | Resumable uploads | tus protocol, client-side image resizing, progress | `@xoong/data` (multipart exists) |
 | `@xoong/content` | Markdown pages and collections for marketing pages, blogs and docs, prerendered | New package (build time only) |
 | Stream gateway | Already planned in server.md section 4 | `@xoong/server` |
