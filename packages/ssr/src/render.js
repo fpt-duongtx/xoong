@@ -85,6 +85,34 @@ export function renderDocument(html, options) {
   return run;
 }
 
+/** Which head element takes data from a view: its kind, or null. */
+function headKind(el) {
+  const tag = el.tagName;
+  if (tag === 'TITLE') return 'title';
+  if (tag === 'META') return 'meta';
+  if (tag === 'LINK') return 'link';
+  if (tag === 'SCRIPT' && /^application\/ld\+json$/i.test(el.getAttribute('type') ?? '')) return 'jsonld';
+  return null;
+}
+
+// The `{path}` bindings of a JSON-LD template are wrapped in two private characters so the values can be found again in the answer and escaped as JSON strings.
+// (The same path shape the view accepts; braces of the JSON itself are not bindings and stay as they are.)
+const BIND = /^\.?[\p{L}_$@][\p{L}\p{N}_$@-]*(?:\.[\p{L}\p{N}_$@-]+|\[\d+\])*(?:\s*\|[^{}]*)?$/u;
+const OPEN = '\uE000', CLOSE = '\uE001';
+function markBindings(source) {
+  const raw = source.split(/(\\?\{[^{}]+\})/);
+  return raw.map((p, i) => (i % 2 === 1 && p[0] !== '\\' && BIND.test(p.slice(1, -1).trim()) && !(raw[i - 1].endsWith('{') && raw[i + 1].startsWith('}')) ? OPEN + p + CLOSE : p)).join('');
+}
+/** The JSON-LD text with each value escaped for a JSON string, parsed and written back small (and safe inside <script>), or null when it is not JSON. */
+function jsonLd(text) {
+  const filled = text.replace(new RegExp(`${OPEN}([\\s\\S]*?)${CLOSE}`, 'g'), (_, value) => JSON.stringify(value).slice(1, -1));
+  try { return JSON.stringify(JSON.parse(filled)).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029'); } catch { return null; }
+}
+/** A canonical URL is absolute: a path is completed with the origin of the request. */
+function absoluteUrl(value, base) {
+  try { return new URL(value, base).href; } catch { return value; }
+}
+
 const escapeAttr = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
 async function render(html, { operations, baseUrl = '', fetch: fetchImpl, headers, timeoutMs = 10_000, url = 'http://xoong.local/', pattern, params, onError, failOnError = false, onShell }) {
@@ -118,13 +146,15 @@ async function render(html, { operations, baseUrl = '', fetch: fetchImpl, header
   const views = [...parsed.body.querySelectorAll('xo-view')].filter((v) => !v.parentElement?.closest('xo-view'));
   views.forEach((v, i) => v.setAttribute('data-xo-ssr', String(i)));
   const originals = views.map((v) => v.innerHTML);
-  // <title xo-from="view"> and <meta xo-from="view" content="..."> use the data of a view: the text is drawn inside the view (hidden, not in its saved template) and read back.
-  const fromHead = [...parsed.head.querySelectorAll('[xo-from]')].filter((el) => ['TITLE', 'META'].includes(el.tagName));
+  // <title xo-from="view">, <meta xo-from="view" content="...">, <link rel="canonical" xo-from="view" href="..."> and <script type="application/ld+json" xo-from="view"> use the data of a view:
+  // the text is drawn inside the view (hidden, not in its saved template) and read back.
+  const fromHead = [...parsed.head.querySelectorAll('[xo-from]')].filter((el) => headKind(el));
   const heads = fromHead.map((el, i) => {
     const view = views.find((v) => v.getAttribute('id') === el.getAttribute('xo-from'));
-    const source = el.tagName === 'TITLE' ? el.textContent : el.getAttribute('content') ?? '';
-    if (view) { const span = parsed.createElement('span'); span.hidden = true; span.setAttribute('data-xo-meta', String(i)); span.textContent = source; view.append(span); }
-    return { el, view: view?.getAttribute('data-xo-ssr'), source, i };
+    const kind = headKind(el);
+    const source = kind === 'title' || kind === 'jsonld' ? el.textContent : el.getAttribute(kind === 'link' ? 'href' : 'content') ?? '';
+    if (view) { const span = parsed.createElement('span'); span.hidden = true; span.setAttribute('data-xo-meta', String(i)); span.textContent = kind === 'jsonld' ? markBindings(source) : source; view.append(span); }
+    return { el, view: view?.getAttribute('data-xo-ssr'), source, i, kind };
   });
   // The head of the page is known before the data is, unless the head itself needs data or a router sets the title: it can be sent at once.
   const shell = onShell && !fromHead.length && !parsed.querySelector('xo-router') ? headText(parsed) : null;
@@ -144,10 +174,22 @@ async function render(html, { operations, baseUrl = '', fetch: fetchImpl, header
     const status = code === 404 || code === 401 ? code : 200; // other failures show the view's $error branch and the page still answers 200
     for (const m of heads) { // resolve the metadata of the head
       const text = m.view != null ? body.querySelector(`xo-view[data-xo-ssr="${m.view}"]`)?.querySelector(`[data-xo-meta="${m.i}"]`)?.textContent : undefined;
-      const failed = m.view == null || body.querySelector(`xo-view[data-xo-ssr="${m.view}"]`)?.error;
-      const value = (failed || text === undefined ? m.source.replace(/\{[^}]*\}/g, '') : text).replace(/\s+/g, ' ').trim();
+      const failed = m.view == null || body.querySelector(`xo-view[data-xo-ssr="${m.view}"]`)?.error || text === undefined;
+      if (m.kind === 'jsonld') { // structured data: a value is JSON-escaped where it lands, and a document that does not parse is left out rather than sent broken
+        const json = failed ? null : jsonLd(text);
+        if (json === null) m.el.remove(); else { m.el.setAttribute('data-xo-source', m.source); m.el.textContent = json; }
+        continue;
+      }
+      const value = (failed ? m.source.replace(/\{[^}]*\}/g, '') : text).replace(/\s+/g, ' ').trim();
+      const claims = m.kind === 'link' || (m.kind === 'meta' && (m.el.getAttribute('name') === 'robots' || /^og:/.test(m.el.getAttribute('property') ?? '')));
+      if (claims && (failed || !value)) { m.el.remove(); continue; } // a canonical, an og:* or a robots built from nothing would say something wrong: it is left out
       m.el.setAttribute('data-xo-source', m.source);
-      if (m.el.tagName === 'TITLE') m.el.textContent = value; else m.el.setAttribute('content', value);
+      if (m.kind === 'title') m.el.textContent = value;
+      else if (m.kind === 'link') m.el.setAttribute('href', absoluteUrl(value, url));
+      else m.el.setAttribute('content', value);
+    }
+    if (status !== 200 && !parsed.head.querySelector('meta[name="robots"]')) { // an error page is not for the index; its links are still followed
+      const robots = parsed.createElement('meta'); robots.setAttribute('name', 'robots'); robots.setAttribute('content', 'noindex,follow'); parsed.head.append(robots);
     }
     body.querySelectorAll('[data-xo-meta]').forEach((n) => n.remove());
     if (failOnError && failures.length) throw Object.assign(new Error(`xoong ssr: ${failures.length} API call(s) failed: ${failures.map((e) => e.operation ?? e.message).join(', ')}`), { errors: failures });
