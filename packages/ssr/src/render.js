@@ -8,6 +8,8 @@
  *   const html = await renderPage(pageHtml, { operations, baseUrl: 'http://localhost:8080' });
  *
  * Render pages one after another: the DOM globals are process-wide, so calls are queued.
+ * This is for build scripts. A server answering visitors uses `createRenderer` (renderer.js): each worker thread has its own DOM, so concurrent
+ * requests never share globals, data or credentials (tested with 50 requests at once in test/concurrent.test.mjs).
  *
  * Two things to know: (1) the first render installs `window`, `document` and friends on `globalThis` for the rest of the process,
  * so libraries that detect a browser by `typeof window` will think they run in one: prerender in a build script or a
