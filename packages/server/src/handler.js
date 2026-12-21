@@ -12,6 +12,7 @@
  */
 
 import { createPages, matchPath } from './render.js';
+import { createSeoRoutes } from './sitemap.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -155,6 +156,8 @@ function redirectFor(redirects, url, pathname, request, base) {
  *   headers?: Record<string, string>,
  *   onError?: (error: unknown, request: Request) => void,
  *   redirects?: Redirects,
+ *   sitemap?: Parameters<typeof createSeoRoutes>[0],
+ *   robots?: Parameters<typeof createSeoRoutes>[1],
  *   render?: { renderer: { render: Function }, pages?: any, forward?: string[], cache?: { maxAge: number, staleWhileRevalidate?: number }, operations?: any, invalidate?: Record<string, string[]>, secret?: string, store?: any },
  * }} options
  * `base`: the path the app is mounted under (`/admin`). `X-Forwarded-Prefix` overrides it per request when the header is a safe path
@@ -166,6 +169,7 @@ export function createHandler(options = {}) {
   if (configuredBase == null) throw new Error(`xoong server: base must be a path like /admin, not "${options.base}"`);
   const upstreamFetch = options.fetch ?? globalThis.fetch;
   const pages = options.render ? createPages({ ...options.render, onError }) : null; // request-time rendering and its cache (ADR-0019, ADR-0020)
+  const seo = options.sitemap || options.robots ? createSeoRoutes(options.sitemap && { onError, ...options.sitemap }, options.robots) : null; // /sitemap.xml and /robots.txt (ADR-0034)
   const importMap = Object.keys(packages).length ? buildImportMap(packages) : null;
   // Longest prefix first so "/api/v2" wins over "/api".
   const proxies = Object.entries(proxy).sort((a, b) => b[0].length - a[0].length);
@@ -251,6 +255,7 @@ export function createHandler(options = {}) {
       const moved = redirectFor(options.redirects, url, pathname, request, base);
       if (moved) return moved;
     }
+    if (seo) { const answered = await seo(request, pathname); if (answered) return answered; }
     // Match on the encoded path so the forwarded path is sliced from the same string that was matched.
     for (const [prefix, target] of proxies) {
       const rest = below(rawPath, prefix);
