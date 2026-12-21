@@ -35,6 +35,10 @@ criteria pass.
 | [ADR-0029](decisions/0029-deploy-adapters.md) | Deploy adapters: `xoong build --target` (static, node, bun, deno, cloudflare, vercel), one subpath of `@xoong/server` per host | Real apps (a first deploy) |
 | [ADR-0030](decisions/0030-observe.md) | `@xoong/observe`: Web Vitals, JavaScript errors and API problems sent to one endpoint of the app, no dependency | Real apps (knowing when it is slow or broken) |
 | [ADR-0031](decisions/0031-table-export.md) | CSV export from `<xo-table export>`: all pages with the current filters and sort, or the ticked rows; a server export when hinted | 0.5 Admin (export to a spreadsheet) |
+| [ADR-0032](decisions/0032-render-on-vercel-and-in-process-data.md) | Rendering on Vercel Functions with the app's own data in-process (`dataApi`, `vercelSSR`, `redirects`) | Real apps (a public content site) |
+| [ADR-0033](decisions/0033-cdn-cache-headers-and-purge.md) | `s-maxage`, cache tags and a purge hook for CDNs | Real apps |
+| [ADR-0034](decisions/0034-sitemap-and-robots.md) | `sitemap.xml` with an index past 50,000 URLs, `robots.txt`, at build time and as routes | Real apps |
+| [ADR-0035](decisions/0035-page-url-pattern.md) | `<meta name="xo-pattern">`: a page names its own URL for check, render and the browser | Real apps |
 
 ## Next (no decision written yet)
 

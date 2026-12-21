@@ -1,6 +1,6 @@
 {
   "name": "@xoong/offline",
-  "version": "0.0.66",
+  "version": "0.0.67",
   "description": "xoong offline: a service worker made by `xoong build --offline` and a queue of the writes that are safe to send twice. Depends only on @xoong/core.",
   "type": "module",
   "main": "src/index.js",
@@ -13,7 +13,7 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@xoong/core": "0.0.66"
+    "@xoong/core": "0.0.67"
   },
   "files": [
     "src"

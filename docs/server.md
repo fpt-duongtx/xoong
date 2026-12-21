@@ -131,6 +131,31 @@ const handler = createHandler({
 * **Timeout and failure.** A render that exceeds `timeoutMs` (default 3 s) or fails is replaced by the client-rendered page, with `Server-Timing: xo-render;desc="timeout"` (or `"error"`) and `Cache-Control: no-store`. The page always works, only later.
 * **Streaming.** A page with `stream: true` sends `<head>` as soon as the document is read and the body when the data is in, so the browser loads CSS and modules while the API answers. The status is then always 200 (the headers are gone), so use it for pages that do not need to answer 404 or 401. A head that needs data (`xo-from`) or a router page is sent whole. A failure after the head sends the client-rendered body.
 
+### Your own data in the process, redirects, sitemaps
+
+[ADR-0032](decisions/0032-render-on-vercel-and-in-process-data.md), [ADR-0034](decisions/0034-sitemap-and-robots.md), [ADR-0035](decisions/0035-page-url-pattern.md).
+
+```js
+import { dataApi } from '@xoong/ssr';
+const api = dataApi({ '/days/:date': async ({ params }) => days[params.date] ?? null }, { base: '/api' }); // null: 404
+
+createHandler({
+  render: await nodeRender({ operations, baseUrl: '/api', api, pages: [{ file: '/ngay.html' }] }), // the URL comes from <meta name="xo-pattern">
+  proxy: { '/api': api },                      // the browser asks the same data: a proxy target may be a function
+  redirects: [{ from: '/hom-nay', to: '/ngay/today' }],  // or (url, request) => '/path' | { location, status } | null; 301 by default
+  sitemap: { origin: 'https://hom-nay.example', urls: async () => [{ loc: '/ngay/2026-01-05', lastmod: '2026-01-05' }] },
+  robots: { disallow: ['/admin'] },
+});
+```
+
+* **`api`** answers the page's API calls inside the process instead of over HTTP. It is the app's `(Request) => Response`; `dataApi` builds one from `{ '/path/:param': async (ctx) => value }` (`null` is 404, a `Response` is used as it is, a thrown error is a 500 without its message). The functions run on the main thread, the renders in the workers, so keep them to lookups. The contract stays the OpenAPI operations; this is a transport, not a backend inside xoong.
+* **`proxy`** takes a function as a target. The request goes to it as it came (prefix included).
+* **`redirects`** run first, for GET and HEAD. A location must be a path or an http(s) URL; the query string is kept.
+* **`sitemap`** and **`robots`** answer `/sitemap.xml`, `/sitemap-N.xml` (past `maxUrls`, default 50,000) and `/robots.txt`. `urls` is a function returning an array or (async) iterable, or `{ count(), page({ offset, limit }) }`. At build time use `writeSitemaps(dir, options)` from `@xoong/server/node`, or `buildSitemaps` and `robotsTxt` from `@xoong/server`.
+* **Concurrency.** `createRenderer` is the isolated mode: one DOM per worker, one render at a time per worker, nothing on the server's `globalThis`; 50 requests at once with different data are tested (`packages/ssr/test/concurrent.test.mjs`). `renderPage` is for build scripts: it installs DOM globals on `globalThis` and queues calls.
+* **A page names its URL** with `<meta name="xo-pattern" content="/ngay/:date">`; `pages: [{ file }]` needs no `path`.
+* **Head data**: `<title>`, `<meta>`, `<link rel="canonical" href>` and `<script type="application/ld+json">` take `{fields}` of the view named by `xo-from`; the values of a JSON-LD block are JSON-escaped, a canonical, og:* or robots that cannot be filled is left out, `og:url`/`og:image` and the canonical are made absolute with the request's origin, and an error page gets `noindex,follow`.
+
 ## 3b. The page cache
 
 [ADR-0020](decisions/0020-cache-from-the-contract.md). Pages are cached by URL, and each entry is tagged with the **API paths its views read**, so nobody writes a tag.
@@ -151,7 +176,8 @@ render: await nodeRender({
 * **Writes that do not pass the proxy** call `POST /_xoong/revalidate` with `Authorization: Bearer <secret>` and `{ "tags": ["/products"] }`, `{ "operation": "updateProduct", "params": { "id": 7 } }` or `{ "all": true }`. Without `secret` the route does not exist.
 * **Private pages are never stored.** When `forward` is not empty a page is `Cache-Control: private` (with `Vary` on the forwarded headers) and bypasses the store, whatever its policy says. To cache a page, render it without credentials.
 * **The store is a port.** `store` has `get(key)`, `set(key, entry)`, `delete(key)` and `entries()` (each may be async); the default is `memoryStore({ max: 200 })`, a least-recently-used map. Give your own (Redis, a KV store) when several processes serve the site: each process otherwise keeps its own pages and sees only the mutations that pass through it. Entries are `{ html, status, etag, tags, storedAt, stale }`.
-* Not done: the live-stream subscription (`revalidate: { stream }`), `dist/_xoong/tags.json` from `xoong build`, and a CDN purge hook.
+* **For a CDN** ([ADR-0033](decisions/0033-cdn-cache-headers-and-purge.md)). `cache: { sMaxAge: 300, staleWhileRevalidate: 86400, store: false }` answers `Cache-Control: public, max-age=0, s-maxage=300, stale-while-revalidate=86400` and keeps nothing in the process (`store: false`): the CDN is the cache. A public page also sends `Cache-Tag` and `Vercel-Cache-Tag` (`route:/ngay/:date` and the API paths it read, at most 64; `tags: false` turns them off). A 404 is shared for 60 seconds at most. `purge: async ({ tags, all }) => {}` is called after a write through the proxy and after `/_xoong/revalidate`; `vercelPurge()` from `@xoong/server/vercel` calls `invalidateByTag` of `@vercel/functions` (install it; not verified without an account). With `store: false` a write names only the path it wrote and the lists above it, not paths below it.
+* Not done: the live-stream subscription (`revalidate: { stream }`) and `dist/_xoong/tags.json` from `xoong build`.
 
 ## 4. Stream gateway
 

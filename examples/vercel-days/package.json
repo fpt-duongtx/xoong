@@ -2,11 +2,13 @@
   "name": "xoong-example-vercel-days",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "dev": "xoong dev",
     "check": "xoong check ngay.html index.html --operations .xoong/operations.json",
-    "build": "xoong build --out dist"
+    "build": "xoong sync openapi.json --out .xoong && xoong build --out dist"
   },
   "dependencies": {
     "@xoong/xoong": "^0.0.67",

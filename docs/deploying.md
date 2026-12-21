@@ -109,8 +109,44 @@ npm install @xoong/server
 npx vercel deploy
 ```
 
-Writes `vercel.json` (serve `dist/`, the headers, the SPA fallback, and a rewrite of each proxy prefix) and `api/xoong.js`, a function that answers the proxy routes only. Vercel serves the files, so the policy and cache rules are in `vercel.json`. No request-time rendering.
+Writes `vercel.json` (serve `dist/`, the headers, the SPA fallback, and a rewrite of each proxy prefix) and `api/xoong.js`, a function that answers the proxy routes only. Vercel serves the files, so the policy and cache rules are in `vercel.json`. No request-time rendering: that is `vercelSSR`, below, written by hand.
 Without a `deploy.proxy` the function has nothing to do and the build says so: delete `api/xoong.js`.
+
+### vercel with rendering on request
+
+For a site whose pages are one template over many records (`/ngay/:date`), rendering each page on request needs no thousands of files. The function renders, answers `/api/...` to the browser, redirects, serves the sitemap, and the Vercel CDN caches the answers ([ADR-0032](decisions/0032-render-on-vercel-and-in-process-data.md), [ADR-0033](decisions/0033-cdn-cache-headers-and-purge.md)). The complete, tested example is [examples/vercel-days](../examples/vercel-days).
+
+```js
+// api/xoong.js
+import { vercelSSR, vercelPurge } from '@xoong/server/vercel';
+import { dataApi } from '@xoong/ssr';
+
+const api = dataApi({ '/days/:date': async ({ params }) => (await loadDays())[params.date] ?? null }, { base: '/api' });
+export default vercelSSR({
+  dir: 'dist', operations, baseUrl: '/api', api, proxy: { '/api': api },
+  pages: [{ file: '/ngay.html' }],                      // its URL is the page's <meta name="xo-pattern">
+  redirects: (url) => canonical(url),                   // 301
+  cache: { sMaxAge: 300, staleWhileRevalidate: 86400, store: false },
+  purge: vercelPurge(), secret: process.env.XOONG_REVALIDATE_SECRET,
+  sitemap: { origin: 'https://example.com', urls: listUrls }, robots: {},
+});
+```
+
+```json
+{
+  "buildCommand": "xoong sync openapi.json --out .xoong && xoong build --out dist",
+  "outputDirectory": "dist",
+  "functions": { "api/xoong.js": { "includeFiles": "{dist/**,data/**}", "maxDuration": 10 } },
+  "rewrites": [
+    { "source": "/ngay/:date", "destination": "/api/xoong" },
+    { "source": "/api/days/:date", "destination": "/api/xoong" },
+    { "source": "/sitemap.xml", "destination": "/api/xoong" },
+    { "source": "/robots.txt", "destination": "/api/xoong" }
+  ]
+}
+```
+
+`vercelSSR` returns `{ fetch(request) }`, the Web-standard handler of a Node function (`export default { fetch }`); it needs `@xoong/ssr` and runs one render worker by default (`workers`). Status codes: 200, 404 when the data provider answers `null` (a parameter that is not a record), 301 from `redirects`. The data can be a JSON file read once per instance, a database query (Neon) or an HTTP API: only the `dataApi` functions change. **Not verified without an account**: that the rewrite gives the function the original path, that `includeFiles` takes the braces form, the cold-start time of loading happy-dom (measure it on your plan), and the CDN tag purge.
 
 ## In your own code
 

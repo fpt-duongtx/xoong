@@ -108,7 +108,7 @@ function jsonLd(text) {
   const filled = text.replace(new RegExp(`${OPEN}([\\s\\S]*?)${CLOSE}`, 'g'), (_, value) => JSON.stringify(value).slice(1, -1));
   try { return JSON.stringify(JSON.parse(filled)).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029'); } catch { return null; }
 }
-/** A canonical URL is absolute: a path is completed with the origin of the request. */
+/** A canonical URL (and og:url, og:image) is absolute: a path is completed with the origin of the request. */
 function absoluteUrl(value, base) {
   try { return new URL(value, base).href; } catch { return value; }
 }
@@ -187,7 +187,7 @@ async function render(html, { operations, baseUrl = '', fetch: fetchImpl, header
       m.el.setAttribute('data-xo-source', m.source);
       if (m.kind === 'title') m.el.textContent = value;
       else if (m.kind === 'link') m.el.setAttribute('href', absoluteUrl(value, url));
-      else m.el.setAttribute('content', value);
+      else m.el.setAttribute('content', /^og:(url|image)$/.test(m.el.getAttribute('property') ?? '') && value.startsWith('/') ? absoluteUrl(value, url) : value); // a shared link needs the full address
     }
     if (status !== 200 && !parsed.head.querySelector('meta[name="robots"]')) { // an error page is not for the index; its links are still followed
       const robots = parsed.createElement('meta'); robots.setAttribute('name', 'robots'); robots.setAttribute('content', 'noindex,follow'); parsed.head.append(robots);

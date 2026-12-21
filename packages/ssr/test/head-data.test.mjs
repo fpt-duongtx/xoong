@@ -61,3 +61,13 @@ describe('the page declares its URL pattern (ADR-0035)', () => {
     expect(own.html).toContain('<h1>Plain</h1>');
   });
 });
+
+describe('og:url and og:image are made absolute', () => {
+  it('a path is completed with the origin of the request; an absolute value stays', async () => {
+    const html = '<!doctype html><html><head><meta property="og:url" xo-from="day" content="/ngay/{date}"><meta property="og:image" xo-from="day" content="/img/{date}.png"><meta property="og:image:alt" xo-from="day" content="/x {title}"></head><body><xo-view id="day" get="getDay" p-date=":date">x</xo-view></body></html>';
+    const out = await renderDocument(html, { operations, fetch, url: 'https://hom-nay.example/ngay/2026-01-06', pattern: '/ngay/:date' });
+    expect(out.html).toMatch(/property="og:url"[^>]*content="https:\/\/hom-nay\.example\/ngay\/2026-01-06"/);
+    expect(out.html).toMatch(/property="og:image"[^>]*content="https:\/\/hom-nay\.example\/img\/2026-01-06\.png"/);
+    expect(out.html).toMatch(/property="og:image:alt"[^>]*content="\/x Plain"/);
+  });
+});
