@@ -47,7 +47,7 @@ const etagOf = (text) => { let h = 2166136261; for (let i = 0; i < text.length; 
  * @param {any} config the `render` option of createHandler
  */
 export function createPages(config) {
-  const { renderer, pages = [], forward = [], cache, operations, invalidate = {}, secret, store = memoryStore(), now = () => Date.now() } = config;
+  const { renderer, pages = [], forward = [], cache, operations, invalidate = {}, secret, store = memoryStore(), purge, now = () => Date.now() } = config;
   if (!renderer || typeof renderer.render !== 'function') throw new Error('xoong server: render needs a renderer (createRenderer from @xoong/ssr, or nodeRender() from @xoong/server/node)');
   const forwarded = forward.map((h) => String(h).toLowerCase());
   const matchers = operationMatchers(operations);
@@ -64,9 +64,30 @@ export function createPages(config) {
     return null;
   }
 
+  /**
+   * The cache policy of a page: `maxAge` (browsers), `sMaxAge` (shared caches such as a CDN), `staleWhileRevalidate`, `store: false` to keep rendered pages out of
+   * this process's memory (a serverless function has no memory worth keeping; the CDN is the cache) and `tags: false` to leave out the tag headers.
+   * `ttl` is how long this process keeps a page fresh: the shared-cache time when there is one.
+   */
   const policyOf = (entry) => {
     const c = entry.cache ?? cache;
-    return c && Number(c.maxAge) >= 0 ? { maxAge: Number(c.maxAge), swr: Number(c.staleWhileRevalidate ?? 0) } : null;
+    if (!c || !(Number(c.maxAge) >= 0 || Number(c.sMaxAge) >= 0)) return null;
+    const maxAge = Number(c.maxAge) >= 0 ? Number(c.maxAge) : 0;
+    const sMaxAge = Number(c.sMaxAge) >= 0 ? Number(c.sMaxAge) : null;
+    return { maxAge, sMaxAge, swr: Number(c.staleWhileRevalidate ?? 0), ttl: sMaxAge ?? maxAge, store: c.store !== false, tags: c.tags !== false };
+  };
+  /** `Cache-Control` for a public page. An error page is kept for a short time at most, so a record added a minute later shows up. */
+  const publicControl = (policy, status) => {
+    const shared = status === 200 ? policy.sMaxAge : Math.min(policy.sMaxAge ?? policy.maxAge, 60);
+    const age = status === 200 ? policy.maxAge : 0;
+    return `public, max-age=${age}${shared != null ? `, s-maxage=${shared}` : ''}${policy.swr && status === 200 ? `, stale-while-revalidate=${policy.swr}` : ''}`;
+  };
+  /** The tags of a page for a CDN: the route, and the API paths its views read. At most 64, none with a comma or longer than 256. */
+  const tagsOf = (entry, rec) => {
+    const out = new Set();
+    if (entry?.pattern) out.add(`route:${entry.pattern}`);
+    for (const t of rec.tags ?? []) out.add(t.path);
+    return [...out].filter((t) => t && t.length <= 256 && !t.includes(',')).slice(0, 64);
   };
   /** A page that forwards the visitor's credentials is the visitor's own: never in the shared store, whatever its policy says. */
   const isPrivate = () => forwarded.length > 0;
@@ -77,13 +98,17 @@ export function createPages(config) {
     return out;
   }
 
-  function respond(request, { html, status, etag }, { policy, state, extra = {} }) {
+  function respond(request, rec, { policy, state, entry, extra = {} }) {
+    const { html, status, etag } = rec;
     const h = new Headers({ 'content-type': 'text/html; charset=utf-8', etag, ...extra });
     if (isPrivate()) {
       h.set('cache-control', policy ? `private, max-age=${policy.maxAge}` : 'private, no-cache');
       if (forwarded.length) h.set('vary', forwarded.join(', '));
-    } else if (policy) h.set('cache-control', `public, max-age=${policy.maxAge}${policy.swr ? `, stale-while-revalidate=${policy.swr}` : ''}`);
-    else h.set('cache-control', 'no-cache');
+    } else if (policy) {
+      h.set('cache-control', publicControl(policy, status));
+      const tags = policy.tags ? tagsOf(entry, rec) : [];
+      if (tags.length) { h.set('cache-tag', tags.join(',')); h.set('vercel-cache-tag', tags.join(',')); } // the CDN's names for a page: purge by tag after a write
+    } else h.set('cache-control', 'no-cache');
     if (state) h.set('x-xoong-cache', state);
     const match = request.headers.get('if-none-match');
     if (status === 200 && match && match.split(',').some((t) => t.trim().replace(/^W\//, '') === etag)) { h.delete('content-type'); return new Response(null, { status: 304, headers: h }); }
@@ -116,16 +141,16 @@ export function createPages(config) {
     const source = await loadSource(entry);
     if (source == null) return null;
     const policy = policyOf(entry);
-    const cacheable = !!policy && !isPrivate();
+    const cacheable = !!policy && policy.store && !isPrivate();
     const key = url.pathname + url.search;
     if (cacheable) {
       const hit = await store.get(key);
       if (hit) {
         const age = (now() - hit.storedAt) / 1000;
-        if (!hit.stale && age < policy.maxAge) return respond(request, hit, { policy, state: 'HIT' });
-        if (age < policy.maxAge + policy.swr || hit.stale) { // stale: answer now, render once in the background
+        if (!hit.stale && age < policy.ttl) return respond(request, hit, { policy, state: 'HIT', entry });
+        if (age < policy.ttl + policy.swr || hit.stale) { // stale: answer now, render once in the background
           renderStored(key, source, entry, request, url, true).catch(() => { /* the stale page stays; the next request tries again */ });
-          return respond(request, hit, { policy, state: 'STALE' });
+          return respond(request, hit, { policy, state: 'STALE', entry });
         }
       }
     }
@@ -136,7 +161,7 @@ export function createPages(config) {
     if (entry.stream && !cacheable && request.method === 'GET') return stream(request, source, entry, url, fallback);
     try {
       const rec = await renderStored(key, source, entry, request, url, cacheable);
-      return respond(request, rec, { policy: cacheable || isPrivate() ? policy : null, state: cacheable ? 'MISS' : undefined });
+      return respond(request, rec, { policy, state: cacheable ? 'MISS' : undefined, entry });
     } catch (error) {
       return fallback(/** @type {any} */ (error)?.code === 'XO_RENDER_TIMEOUT' ? 'timeout' : 'error', error);
     }
@@ -170,16 +195,27 @@ export function createPages(config) {
   async function mutated(method, path) {
     const op = matchers.find((m) => m.method === method.toUpperCase() && m.regex.test(path));
     const extra = new Set(op ? invalidate[op.id] ?? [] : []);
-    return markStale((tag) => extra.has(tag.operationId) || pathsOverlap(tag.path, path));
+    return markStale((tag) => extra.has(tag.operationId) || pathsOverlap(tag.path, path), [path, ...ancestors(path)]);
   }
 
-  async function markStale(test) {
+  /** `/days/5/x` -> `/days/5`, `/days` */
+  const ancestors = (path) => { const parts = path.split('/').filter(Boolean); return parts.slice(0, -1).map((_, i) => '/' + parts.slice(0, parts.length - 1 - i).join('/')); };
+
+  /**
+   * Mark the stored pages that match as stale, and tell the CDN (`purge({ tags })`) which tags changed: the tags of the stored pages that matched, and the
+   * `extra` paths (what the write changed and the lists above it). A CDN-only setup (`store: false`) has no stored pages to learn tags from, so a page that
+   * read something under the written path is not named: give `invalidate` the paths, or purge with `{ all: true }`.
+   */
+  async function markStale(test, extra = [], all = false) {
     let n = 0;
+    const tags = new Set(extra);
     for (const [key, entry] of await store.entries()) {
-      if (entry.stale || !entry.tags?.some(test)) continue;
-      await store.set(key, { ...entry, stale: true });
-      n++;
+      if (all ? false : entry.stale || !entry.tags?.some(test)) continue;
+      if (!entry.stale) { await store.set(key, { ...entry, stale: true }); n++; }
+      for (const t of entry.tags ?? []) if (all || test(t)) tags.add(t.path);
     }
+    if (all) for (const e of (Array.isArray(pages) ? pages : [])) { const path = typeof e === 'string' ? e : e?.path; if (path) tags.add(`route:${path}`); }
+    if (purge && tags.size) { try { await purge({ tags: [...tags], all }); } catch (error) { config.onError?.(error, undefined); } }
     return n;
   }
 
@@ -191,15 +227,15 @@ export function createPages(config) {
     /** @type {any} */ let body;
     try { body = await request.json(); } catch { return json(400, { error: 'send JSON: { "tags": ["/products"] } or { "operation": "updateProduct", "params": { "id": 7 } }' }); }
     let count;
-    if (body?.all === true) count = await markStale(() => true);
-    else if (Array.isArray(body?.tags)) { const paths = body.tags.map(String); count = await markStale((tag) => paths.some((p) => pathsOverlap(tag.path, p))); }
+    if (body?.all === true) count = await markStale(() => true, [], true);
+    else if (Array.isArray(body?.tags)) { const paths = body.tags.map(String); count = await markStale((tag) => paths.some((p) => pathsOverlap(tag.path, p)), paths); }
     else if (typeof body?.operation === 'string') {
       const op = operations?.operations?.[body.operation];
       if (!op) return json(400, { error: `unknown operation "${body.operation}"` });
       const path = String(op.path).replace(/\{([^}]+)\}/g, (_, n) => encodeURIComponent(String(body.params?.[n] ?? '')));
       if (/\/\/|\/$/.test(path) && /\{/.test(op.path)) return json(400, { error: 'params are missing for the operation path' });
       const extra = new Set(invalidate[body.operation] ?? []);
-      count = await markStale((tag) => extra.has(tag.operationId) || pathsOverlap(tag.path, path));
+      count = await markStale((tag) => extra.has(tag.operationId) || pathsOverlap(tag.path, path), [path, ...ancestors(path)]);
     } else return json(400, { error: 'send "tags", "operation" or "all"' });
     return json(200, { invalidated: count });
   }

@@ -52,3 +52,20 @@ export function vercelSSR({ dir = 'dist', operations, baseUrl, api, pages, forwa
   };
   return { fetch: async (request) => { ready ??= build().catch((e) => { ready = null; throw e; }); return (await ready)(request); } };
 }
+
+/**
+ * `render.purge` for Vercel (ADR-0033): after a write, the pages with a changed tag are dropped from Vercel's CDN with `invalidateByTag` of `@vercel/functions`
+ * (an optional peer: install it in the project that uses this; it is not a dependency of @xoong/server). The tags are the `Vercel-Cache-Tag` values the
+ * pages were sent with. Not verifiable without an account: the CDN's behaviour, not this call, decides how soon a page changes.
+ *
+ *   nodeRender / vercelSSR({ ..., purge: vercelPurge() })
+ * @param {{ load?: () => Promise<{ invalidateByTag: (tags: string | string[]) => Promise<unknown> }> }} [options]  `load`: for tests, or another purge function
+ */
+export function vercelPurge({ load = () => import(/* @vite-ignore */ '@vercel/functions') } = {}) {
+  return async ({ tags }) => {
+    let mod;
+    try { mod = await load(); } catch { throw new Error('xoong server: vercelPurge needs the package @vercel/functions: npm install @vercel/functions'); }
+    if (typeof mod.invalidateByTag !== 'function') throw new Error('xoong server: this version of @vercel/functions has no invalidateByTag; update it');
+    if (tags.length) await mod.invalidateByTag(tags);
+  };
+}
