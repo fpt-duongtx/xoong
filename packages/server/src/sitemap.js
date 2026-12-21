@@ -139,11 +139,12 @@ export function createSeoRoutes(sitemap, robots) {
     }
     if (!sitemap) return null;
     const part = new RegExp(`^${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)\\.xml$`).exec(pathname);
-    const n = pathname === path ? 0 : part ? Number(part[1]) : null;
-    if (n === null) return null;
+    const main = pathname === path;
+    if (!main && !part) return null;
+    const n = part ? Number(part[1]) : 0;
     if (!sitemap.origin) throw new Error('xoong sitemap: origin is required (https://example.com)');
     try {
-      if (n === 0) { // the index when there is more than one file, the only file otherwise
+      if (main) { // the index when there is more than one file, the only file otherwise
         const { rows, total } = await slice(0, maxUrls);
         if (total <= maxUrls) return reply(chunkXml(rows), 'application/xml; charset=utf-8', request, cache);
         const count = Math.ceil(total / maxUrls);
