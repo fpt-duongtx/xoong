@@ -22,7 +22,8 @@
  *   XO260 route path missing, not starting with "/", or declared twice
  *   XO261 layout="x" names a layout the router does not declare
  *   XO262 a layout template without an xo-outlet
- *   XO263 p-x=":name" outside a route, or naming a parameter the route does not have
+ *   XO263 p-x=":name" outside a route and a <meta name="xo-pattern">, or naming a parameter the route or pattern does not have
+ *   XO264 <meta name="xo-pattern"> that does not start with "/", or on a page with an <xo-router> (the router's routes win), or declared twice
  *   XO256 <xo-table export> but the view's list operation has no limit/offset query parameters: only the loaded page can be exported
  *   XO257 an export hint (or <xo-table export>) names an operation that is not in the document or does not answer text/csv (also reported while reading the hints)
  *   XO253 <xo-table filters="f"> but the view's operation has no query parameter "f"
@@ -396,11 +397,12 @@ export function checkHtml(source, table, file = '<input>', { fragment = false } 
       for (const a of node.attrs ?? []) {
         if (a.name.startsWith('p-') && a.value.startsWith(':')) {
           const name = a.value.slice(1);
-          const names = route ? [...route.matchAll(/:([\w-]+)/g)].map((m) => m[1]) : null;
-          if (!names) report('error', 'XO263', node, a.name, `${a.name}="${a.value}" reads a route parameter, but this is not inside a <template xo-route>`, 'Use it inside a route template, or write a fixed value or p-x="?query"');
+          const where = route ?? (!router ? pagePattern : null); // a route of a router, else the URL pattern the page declares
+          const names = where ? [...where.matchAll(/:([\w-]+)/g)].map((m) => m[1]) : null;
+          if (!names) report('error', 'XO263', node, a.name, `${a.name}="${a.value}" reads a route parameter, but this is not inside a <template xo-route> and the page declares no URL pattern`, 'Use it inside a route template, declare the page\'s URL with <meta name="xo-pattern" content="/day/:date">, or write a fixed value or p-x="?query"');
           else if (!names.includes(name)) {
             const hint = nearest(name, names);
-            report('error', 'XO263', node, a.name, `route "${route}" has no parameter ":${name}"${hint ? ` (closest: ":${hint}")` : ''}`, hint ? `Use ${a.name}=":${hint}"` : `Add :${name} to the route path`);
+            report('error', 'XO263', node, a.name, `${route ? 'route' : 'pattern'} "${where}" has no parameter ":${name}"${hint ? ` (closest: ":${hint}")` : ''}`, hint ? `Use ${a.name}=":${hint}"` : `Add :${name} to the ${route ? 'route path' : 'xo-pattern'}`);
           }
         }
       }
@@ -414,6 +416,17 @@ export function checkHtml(source, table, file = '<input>', { fragment = false } 
     for (const child of children) walk(child, ctx);
     open.route = wasOpen;
   }
+  // The URL pattern a page declares for itself: <meta name="xo-pattern" content="/day/:date"> (ADR-0035). Its :names are what p-x=":name" may read outside a router.
+  /** @type {any[]} */ const patterns = [];
+  const hasRouter = { value: false };
+  (function scan(n) { if (n.tagName === 'meta' && attr(n, 'name')?.value === 'xo-pattern') patterns.push(n); if (n.tagName === 'xo-router') hasRouter.value = true; for (const c of n.nodeName === 'template' ? n.content?.childNodes ?? [] : n.childNodes ?? []) scan(c); })(document);
+  const pagePattern = patterns.length ? (attr(patterns[0], 'content')?.value ?? '').trim() : null;
+  patterns.forEach((meta, i) => {
+    const content = (attr(meta, 'content')?.value ?? '').trim();
+    if (!content.startsWith('/')) report('error', 'XO264', meta, 'content', `xo-pattern "${content}" must be a URL path that starts with "/"`, 'Write <meta name="xo-pattern" content="/day/:date">');
+    else if (hasRouter.value) report('warn', 'XO264', meta, 'content', 'this page has an <xo-router>: its routes decide the parameters, and xo-pattern is ignored', 'Remove the <meta name="xo-pattern">, or the router');
+    if (i > 0) report('error', 'XO264', meta, 'content', 'xo-pattern is declared twice on this page', 'Keep one <meta name="xo-pattern">');
+  });
   walk(document, {});
   findings.sort((a, b) => a.line - b.line || a.column - b.column);
   return findings;

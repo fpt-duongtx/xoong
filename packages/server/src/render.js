@@ -53,12 +53,28 @@ export function createPages(config) {
   const matchers = operationMatchers(operations);
   const refreshing = new Map();
 
-  /** The page entry for a request, or null: a path pattern, `{ path, file, cache, stream }`, or a function. */
-  function pageFor(request, pathname) {
+  /** The URL pattern a page file declares for itself: `<meta name="xo-pattern" content="/ngay/:date">` (ADR-0035). */
+  const patternIn = (html) => {
+    for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+      if (/\bname\s*=\s*["']?xo-pattern["']?(?=[\s>/"'])/i.test(tag)) return /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag)?.slice(1).find((v) => v != null)?.trim() || null;
+    }
+    return null;
+  };
+
+  /**
+   * The page entry for a request, or null: a path pattern, `{ path, file, cache, stream }`, `{ file }` alone (its path is the page's own xo-pattern), or a function.
+   * @param {(entry: any) => Promise<string | null>} loadSource
+   */
+  async function pageFor(request, pathname, loadSource) {
     const list = typeof pages === 'function' ? [pages] : pages;
     for (const entry of list) {
       if (typeof entry === 'function') { const r = entry(request); if (r) return typeof r === 'object' ? { pattern: undefined, ...r } : { pattern: undefined }; continue; }
       const e = typeof entry === 'string' ? { path: entry } : entry;
+      if (!e.path && e.file) { // the page says which URLs it answers
+        const own = patternIn((await loadSource(e)) ?? '');
+        if (own && matchPath(own, pathname)) return { ...e, path: own, pattern: own };
+        continue;
+      }
       if (matchPath(e.path, pathname)) return { ...e, pattern: e.path };
     }
     return null;
@@ -136,7 +152,7 @@ export function createPages(config) {
    * @returns {Promise<Response | null>} null when the path is not a rendered page
    */
   async function handle(request, url, pathname, loadSource) {
-    const entry = pageFor(request, pathname);
+    const entry = await pageFor(request, pathname, loadSource);
     if (!entry) return null;
     const source = await loadSource(entry);
     if (source == null) return null;

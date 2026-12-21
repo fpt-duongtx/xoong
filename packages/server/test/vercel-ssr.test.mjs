@@ -58,3 +58,17 @@ describe('vercelSSR', () => {
     }
   }, 30000);
 });
+
+describe('a page that names its own URL (xo-pattern)', () => {
+  it('`pages: [{ file }]` answers the URLs of the meta, and no others', async () => {
+    const own = await mkdtemp(join(tmpdir(), 'xoong-pattern-'));
+    try {
+      await writeFile(join(own, 'ngay.html'), shell.replace('<head>', '<head><meta name="xo-pattern" content="/ngay/:date">'));
+      const f = vercelSSR({ dir: own, operations, api: dataApi({ '/days/:date': ({ params }) => days[params.date] ?? null }), pages: [{ file: '/ngay.html' }], workers: 1 });
+      const ok = await f.fetch(new Request('https://site.test/ngay/2026-01-06'));
+      expect([ok.status, (await ok.text()).includes('<h1>Tuesday</h1>')]).toEqual([200, true]);
+      expect((await f.fetch(new Request('https://site.test/ngay/1999-01-01'))).status).toBe(404);
+      expect((await f.fetch(new Request('https://site.test/elsewhere/1'))).status).toBe(404); // not the pattern: a plain file lookup, which finds nothing
+    } finally { await rm(own, { recursive: true, force: true }); }
+  });
+});

@@ -49,3 +49,15 @@ describe('head data', () => {
     expect((out.html.match(/name="robots"/g) ?? []).length).toBe(1);
   });
 });
+
+describe('the page declares its URL pattern (ADR-0035)', () => {
+  const shell = '<!doctype html><html><head><meta name="xo-pattern" content="/ngay/:date"><title xo-from="day">{title}</title></head><body><xo-view id="day" get="getDay" p-date=":date"><h1>{title}</h1></xo-view></body></html>';
+  it('p-date=":date" is read from the URL with no pattern option; the option still wins', async () => {
+    const out = await renderDocument(shell, { operations, fetch, url: 'https://hom-nay.example/ngay/2026-01-06' });
+    expect(out.html).toContain('<h1>Plain</h1>');
+    expect(out.status).toBe(200);
+    expect((await renderDocument(shell, { operations, fetch, url: 'https://hom-nay.example/ngay/1999-01-01' })).status).toBe(404);
+    const own = await renderDocument(shell, { operations, fetch, url: 'https://hom-nay.example/x/2026-01-06', pattern: '/x/:date' });
+    expect(own.html).toContain('<h1>Plain</h1>');
+  });
+});

@@ -122,7 +122,9 @@ async function render(html, { operations, baseUrl = '', fetch: fetchImpl, header
   const failures = [];
   const tags = [];
   /** @type {any} */ (globalThis).window.happyDOM.setURL(url); // so p-id="?id" sees the request's query string
-  const routeParams = params ?? (pattern ? matchPath(pattern, new URL(url).pathname) ?? {} : null);
+  const parsed = new /** @type {any} */ (globalThis).DOMParser().parseFromString(html, 'text/html');
+  const own = pattern ?? parsed.head.querySelector('meta[name="xo-pattern"]')?.getAttribute('content')?.trim() ?? undefined; // the page's own URL pattern (ADR-0035); the caller's wins
+  const routeParams = params ?? (own ? matchPath(own, new URL(url).pathname) ?? {} : null);
   data.setParamSource(routeParams ? (name) => routeParams[name] : null); // p-id=":id" without a router; an <xo-router> replaces it when it connects
   const matchers = operationMatchers(operations);
   const apiPath = new URL(baseUrl || '/', 'http://xoong.local').pathname.replace(/\/$/, '');
@@ -141,7 +143,6 @@ async function render(html, { operations, baseUrl = '', fetch: fetchImpl, header
   };
   const client = data.configure({ api: operations, baseUrl, fetch: recording, headers, retry: 0, onError: (e) => { failures.push(e); onError?.(e); } });
 
-  const parsed = new /** @type {any} */ (globalThis).DOMParser().parseFromString(html, 'text/html');
   // Remember each top-level view's original markup before it renders.
   const views = [...parsed.body.querySelectorAll('xo-view')].filter((v) => !v.parentElement?.closest('xo-view'));
   views.forEach((v, i) => v.setAttribute('data-xo-ssr', String(i)));
