@@ -272,10 +272,10 @@ export async function nodeRender({ operations, baseUrl, api, workers, timeoutMs,
 export async function writeSitemaps(dir, { robots, ...options }) {
   const { buildSitemaps, robotsTxt } = await import('./sitemap.js');
   const { writeFile, mkdir } = await import('node:fs/promises');
-  const { join } = await import('node:path');
+  const { join: joinPath } = await import('node:path');
   const files = await buildSitemaps(options);
   if (robots) files.push({ name: 'robots.txt', xml: robotsTxt({ ...robots, sitemaps: [...(robots.sitemaps ?? []), new URL(`/${files[0].name}`, options.origin).href] }) });
   await mkdir(dir, { recursive: true });
-  for (const f of files) await writeFile(join(dir, f.name), f.xml);
+  for (const f of files) await writeFile(joinPath(dir, f.name), f.xml);
   return files.map((f) => f.name);
 }

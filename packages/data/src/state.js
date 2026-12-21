@@ -24,19 +24,18 @@ const pagePattern = () => {
 };
 /** The `:name` values of `pathname` for `pattern` (a trailing `*` takes the rest), or null when it does not match. */
 export function patternParams(/** @type {string} */ pattern, /** @type {string} */ pathname) {
-  const want = pattern.split('/').filter(Boolean), have = pathname.split('/').filter(Boolean);
-  /** @type {Record<string, string>} */ const out = {};
+  const want = pattern.split('/').filter(Boolean), have = pathname.split('/').filter(Boolean), out = /** @type {Record<string, string>} */ ({});
   for (let i = 0; i < want.length; i++) {
     if (want[i] === '*') return out;
-    if (i >= have.length) return null;
-    if (want[i].startsWith(':')) { try { out[want[i].slice(1)] = decodeURIComponent(have[i]); } catch { return null; } } else if (want[i] !== have[i]) return null;
+    const named = want[i][0] === ':';
+    if (named ? i >= have.length : want[i] !== have[i]) return null;
+    if (named) try { out[want[i].slice(1)] = decodeURIComponent(have[i]); } catch { return null; }
   }
   return want.length === have.length ? out : null;
 }
 const fromPattern = (/** @type {string} */ name) => {
   const pattern = pagePattern();
-  const path = globalThis.location?.pathname;
-  return pattern && path ? patternParams(pattern, path)?.[name] : undefined;
+  return pattern ? patternParams(pattern, globalThis.location?.pathname ?? '')?.[name] : undefined;
 };
 /** What the router gives `p-x=":param"` now (or the page's own pattern, without a router), and whether there is a source yet. */
 export const routeParam = (/** @type {string} */ name) => (paramSource ? paramSource(name) : fromPattern(name));
