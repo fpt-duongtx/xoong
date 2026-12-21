@@ -3134,7 +3134,7 @@
    "id": "directives",
    "label": "Directives",
    "summary": "The xo-* attributes you put on your own markup: data, actions, form rows, routing, dialogs.",
-   "count": 44,
+   "count": 46,
    "entries": [
     {
      "id": "xo-each",
@@ -3305,6 +3305,50 @@
      },
      "guide": "data.html",
      "keywords": "image img srcset responsive retina picture source"
+    },
+    {
+     "id": "xo-from",
+     "name": "xo-from",
+     "kind": "directive",
+     "category": "Read data",
+     "package": "@xoong/ssr",
+     "summary": "In <head>: take this <title>, <meta content>, <link rel=\"canonical\" href> or <script type=\"application/ld+json\"> from the data of the <xo-view id=\"...\"> it names: `<title xo-from=\"day\">{title} · Site</title>`.",
+     "description": "In <head>: take this <title>, <meta content>, <link rel=\"canonical\" href> or <script type=\"application/ld+json\"> from the data of the <xo-view id=\"...\"> it names: `<title xo-from=\"day\">{title} · Site</title>`. Filled when the server renders the page; in a JSON-LD block each value is escaped as a JSON string.",
+     "applies": "`<title>`, `<meta>`, `<link>` and `<script type=\"application/ld+json\">` in `<head>`.",
+     "value": "The id of an `<xo-view>` in the same file.",
+     "values": null,
+     "notes": [
+      "Filled when the server renders the page (`@xoong/ssr`); the browser keeps the template as written. A failed view leaves out a canonical, og:* or JSON-LD rather than send it half-filled.",
+      "In JSON-LD each `{value}` is written as a JSON string (quotes and `<` escaped), so a title with `\"` or `</script>` cannot break the block or the page.",
+      "A relative canonical is completed with the origin of the request."
+     ],
+     "example": {
+      "lang": "html",
+      "code": "<meta name=\"xo-pattern\" content=\"/people/:id\">\n<title xo-from=\"person\">{name} · Team</title>\n<link rel=\"canonical\" xo-from=\"person\" href=\"/people/{id}\">\n<script type=\"application/ld+json\" xo-from=\"person\">{\"@type\":\"Person\",\"name\":\"{name}\"}</script>\n<xo-view id=\"person\" get=\"getPerson\" p-id=\":id\" xo-primary><h1>{name}</h1></xo-view>"
+     },
+     "guide": null,
+     "keywords": "head title meta canonical og json-ld seo structured data server render"
+    },
+    {
+     "id": "xo-primary",
+     "name": "xo-primary",
+     "kind": "directive",
+     "category": "Read data",
+     "package": "@xoong/ssr",
+     "summary": "On an <xo-view>: the view whose answer decides the status of the page when the server renders it (404 or 401 of this view becomes the status).",
+     "description": "On an <xo-view>: the view whose answer decides the status of the page when the server renders it (404 or 401 of this view becomes the status). Without it, the only view of a page is the primary one.",
+     "applies": "`<xo-view>`.",
+     "value": "None.",
+     "values": null,
+     "notes": [
+      "When the server renders the page, a 404 or 401 from this view is the status of the page, and an error page gets `<meta name=\"robots\" content=\"noindex,follow\">`. A page with one view needs no `xo-primary`."
+     ],
+     "example": {
+      "lang": "html",
+      "code": "<meta name=\"xo-pattern\" content=\"/people/:id\">\n<xo-view id=\"person\" get=\"getPerson\" p-id=\":id\" xo-primary><h1>{name}</h1></xo-view>"
+     },
+     "guide": null,
+     "keywords": "status 404 401 server render primary view"
     },
     {
      "id": "xo-click",

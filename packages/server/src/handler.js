@@ -147,7 +147,7 @@ function redirectFor(redirects, url, pathname, request, base) {
 /**
  * @param {{
  *   files?: (path: string) => Promise<{ body: Uint8Array | string, type?: string } | null>,
- *   proxy?: Record<string, string>,
+ *   proxy?: Record<string, string | ((request: Request) => Response | Promise<Response>)>,
  *   packages?: Record<string, { prefix: string, exports: Record<string, any> | string }>,
  *   transform?: Record<string, (code: string, path: string) => string | Promise<string>>,
  *   fetch?: typeof fetch,
@@ -175,6 +175,7 @@ export function createHandler(options = {}) {
   const proxies = Object.entries(proxy).sort((a, b) => b[0].length - a[0].length);
   for (const [prefix, target] of proxies) {
     if (!prefix.startsWith('/')) throw new Error(`xoong server: proxy prefix "${prefix}" must start with "/"`);
+    if (typeof target === 'function') continue; // an in-process API: the app's own `(Request) => Response` (ADR-0032)
     try { new URL(target); } catch { throw new Error(`xoong server: proxy target for "${prefix}" is not a valid URL: ${target}`); }
   }
 
@@ -191,6 +192,9 @@ export function createHandler(options = {}) {
 
   /** @param {Request} request @param {URL} url @param {string} rest @param {string} target */
   async function forward(request, url, rest, target) {
+    if (typeof target === 'function') { // the request goes to the app's function as it came (prefix included), and its Response is the answer
+      try { return await target(request); } catch (error) { onError?.(error, request); return text(502, 'xoong server: the in-process API failed'); }
+    }
     const upstream = new URL(target);
     upstream.pathname = upstream.pathname.replace(/\/$/, '') + (rest || '/');
     upstream.search = url.search;

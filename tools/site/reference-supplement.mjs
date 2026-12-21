@@ -728,6 +728,18 @@ export const DIRECTIVES = {
     example: `<section xo-inview>...</section>\n<style>[xo-inview] { opacity: 0; transition: opacity .6s } [data-inview] { opacity: 1 }</style>`,
     notes: ['The element gets `data-inview` when it enters the viewport and keeps it; with `xo-inview="toggle"` the attribute follows the element in and out. The animation is CSS.', 'One shared IntersectionObserver per root margin; elements added later are found.'],
   },
+  'xo-from': {
+    category: 'Read data', package: '@xoong/ssr', guide: null, keywords: 'head title meta canonical og json-ld seo structured data server render',
+    applies: '`<title>`, `<meta>`, `<link>` and `<script type="application/ld+json">` in `<head>`.', value: 'The id of an `<xo-view>` in the same file.',
+    example: `<meta name="xo-pattern" content="/people/:id">\n<title xo-from="person">{name} · Team</title>\n<link rel="canonical" xo-from="person" href="/people/{id}">\n<script type="application/ld+json" xo-from="person">{"@type":"Person","name":"{name}"}</script>\n<xo-view id="person" get="getPerson" p-id=":id" xo-primary><h1>{name}</h1></xo-view>`,
+    notes: ['Filled when the server renders the page (`@xoong/ssr`); the browser keeps the template as written. A failed view leaves out a canonical, og:* or JSON-LD rather than send it half-filled.', 'In JSON-LD each `{value}` is written as a JSON string (quotes and `<` escaped), so a title with `"` or `</script>` cannot break the block or the page.', 'A relative canonical is completed with the origin of the request.'],
+  },
+  'xo-primary': {
+    category: 'Read data', package: '@xoong/ssr', guide: null, keywords: 'status 404 401 server render primary view',
+    applies: '`<xo-view>`.', value: 'None.',
+    example: `<meta name="xo-pattern" content="/people/:id">\n<xo-view id="person" get="getPerson" p-id=":id" xo-primary><h1>{name}</h1></xo-view>`,
+    notes: ['When the server renders the page, a 404 or 401 from this view is the status of the page, and an error page gets `<meta name="robots" content="noindex,follow">`. A page with one view needs no `xo-primary`.'],
+  },
   'xo-can': {
     category: 'Actions', package: '@xoong/auth', guide: null, keywords: 'permission role scope hide show allowed forbidden 403 authorize',
     applies: 'Any element.', value: 'An operation (operationId or `METHOD /path`). With none, the operation of the element\'s own `xo-click`.',

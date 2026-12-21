@@ -58,6 +58,7 @@ export const EXPLANATIONS = {
   XO261: 'layout="x" on a route (or layout) names a layout that is not declared in the same <xo-router>. Declare <template xo-layout="x">, or use the closest name the message gives.',
   XO262: 'A layout template needs one element with xo-outlet where the route content is shown, for example <main xo-outlet>.',
   XO263: 'p-x=":name" reads a route parameter: it only works inside a <template xo-route="..."> whose path contains :name, or on a page that declares its URL with <meta name="xo-pattern" content="/day/:date"> that contains :name. Fix the name, declare the pattern, or use a fixed value or p-x="?query".',
+  XO265: 'xo-from makes a <title>, <meta content>, <link href> or <script type="application/ld+json"> in <head> use the data of a view, so it must name the id of an <xo-view> in the same file, and sit on one of those elements. Add id="..." to the view or fix the name.',
   XO264: '<meta name="xo-pattern"> declares the URL a page answers (/day/:date). It must start with "/", appear once, and a page with an <xo-router> ignores it (the router\'s routes decide). Fix the value or remove the extra tag.',
   XO255: 'This operation has no request schema (for example a multipart body), so <xo-form> can only draw simple fields, and the operation requires nested objects, arrays or unions: the generated form can never satisfy the server. Write the <form xo-submit> by hand.',
   XO251: '<xo-table> and <xo-pager> must be inside an <xo-view get="...">, which supplies their data.',

@@ -17,10 +17,11 @@ const problem = (status, title) => new Response(JSON.stringify({ title, status }
 
 /**
  * @param {Record<string, (ctx: { params: Record<string, string>, query: URLSearchParams, headers: Headers, request: Request }) => any>} routes
- * @param {{ base?: string, onError?: (error: unknown, request: Request) => void }} [options]  `base`: a path prefix the API is reached under (`/api`)
+ * @param {{ base?: string, cache?: string, onError?: (error: unknown, request: Request) => void }} [options]
+ *   `base`: a path prefix the API is reached under (`/api`). `cache`: the `Cache-Control` of a 200 answer, for when browsers (or a CDN) reach this function too.
  * @returns {(request: Request) => Promise<Response>}
  */
-export function dataApi(routes, { base = '', onError } = {}) {
+export function dataApi(routes, { base = '', cache, onError } = {}) {
   const prefix = base.replace(/\/+$/, '');
   const list = Object.entries(routes);
   return async (request) => {
@@ -35,7 +36,7 @@ export function dataApi(routes, { base = '', onError } = {}) {
         const value = await fn({ params, query: url.searchParams, headers: request.headers, request });
         if (value instanceof Response) return value;
         if (value === null || value === undefined) return problem(404, 'Not found');
-        return new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } });
+        return new Response(request.method === 'HEAD' ? null : JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json', ...(cache ? { 'cache-control': cache } : {}) } });
       } catch (error) {
         onError?.(error, request);
         return problem(500, 'Internal error');

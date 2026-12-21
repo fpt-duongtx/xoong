@@ -11,7 +11,7 @@ export const XO_ATTRIBUTES = ['xo-each', 'xo-if', 'xo-click', 'xo-submit', 'xo-b
 export const XO_ELEMENTS = ['xo-view'];
 
 /** Attributes of @xoong/core that work on any element. */
-export const XO_CORE_ATTRIBUTES = ['xo-inview', 'xo-can', 'xo-can-else']; // xo-can and xo-can-else: ADR-0024, handled by @xoong/auth on any element
+export const XO_CORE_ATTRIBUTES = ['xo-inview', 'xo-can', 'xo-can-else', 'xo-from', 'xo-primary']; // xo-can and xo-can-else: ADR-0024, handled by @xoong/auth on any element; xo-from and xo-primary: ADR-0019, read by the renderer of @xoong/ssr, not by the browser
 
 /** Attributes and elements that come with @xoong/ui (the admin set). */
 export const XO_UI_ATTRIBUTES = ['xo-open', 'xo-close', 'xo-confirm-title', 'xo-confirm-ok', 'xo-confirm-cancel', 'xo-confirm-kind', 'xo-route', 'xo-layout', 'xo-outlet', 'xo-guard', 'xo-current'];

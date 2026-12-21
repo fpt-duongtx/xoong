@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The URL this page answers: check, the server's renderer and the browser read it from here. -->
+  <meta name="xo-pattern" content="/ngay/:date">
+  <title xo-from="day">{title} · Hôm Nay</title>
+  <meta name="description" xo-from="day" content="{summary}">
+  <link rel="canonical" xo-from="day" href="/ngay/{date}">
+  <meta property="og:title" xo-from="day" content="{title}">
+  <meta property="og:description" xo-from="day" content="{summary}">
+  <meta property="og:url" xo-from="day" content="/ngay/{date}">
+  <script type="application/ld+json" xo-from="day">{"@context":"https://schema.org","@type":"Article","headline":"{title}","description":"{summary}","datePublished":"{date}","dateModified":"{updated}","inLanguage":"vi"}</script>
+  <link rel="stylesheet" href="/@xoong/ui/src/xoong.css">
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <header><a href="/">Hôm Nay</a></header>
+  <main>
+    <xo-view id="day" get="getDay" p-date=":date" xo-primary>
+      <h1>{title}</h1>
+      <p>{summary}</p>
+      <ul><li xo-each="events">{.}</li></ul>
+      <p xo-if="$error">Không có ngày này.</p>
+    </xo-view>
+  </main>
+</body>
+</html>

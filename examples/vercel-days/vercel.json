@@ -1,0 +1,13 @@
+{
+  "outputDirectory": "dist",
+  "buildCommand": "npx xoong build --out dist",
+  "functions": { "api/xoong.js": { "includeFiles": "{dist/**,data/**,.xoong/**}", "maxDuration": 10 } },
+  "rewrites": [
+    { "source": "/ngay/:date", "destination": "/api/xoong" },
+    { "source": "/api/days/:date", "destination": "/api/xoong" },
+    { "source": "/sitemap.xml", "destination": "/api/xoong" },
+    { "source": "/sitemap-:n.xml", "destination": "/api/xoong" },
+    { "source": "/robots.txt", "destination": "/api/xoong" },
+    { "source": "/_xoong/revalidate", "destination": "/api/xoong" }
+  ]
+}
