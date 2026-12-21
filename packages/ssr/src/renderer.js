@@ -14,9 +14,10 @@ import { Worker } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 
 /**
- * @param {{ operations: any, baseUrl?: string, workers?: number, timeoutMs?: number }} options
+ * @param {{ operations: any, baseUrl?: string, api?: (request: Request) => Response | Promise<Response>, workers?: number, timeoutMs?: number }} options
+ *   `api`: answers the page's API calls inside this process instead of `baseUrl` over the network (`dataApi` builds one). It runs on the main thread; the workers only ask it.
  */
-export function createRenderer({ operations, baseUrl = '', workers = Math.max(1, availableParallelism() - 1), timeoutMs = 3000 }) {
+export function createRenderer({ operations, baseUrl = '', api, workers = Math.max(1, availableParallelism() - 1), timeoutMs = 3000 }) {
   const size = Math.max(1, Math.floor(workers));
   /** @type {{ worker: Worker, job: any }[]} */
   const slots = [];
@@ -26,7 +27,7 @@ export function createRenderer({ operations, baseUrl = '', workers = Math.max(1,
   let closed = false;
 
   function spawn(slot) {
-    const worker = new Worker(new URL('./worker.js', import.meta.url), { workerData: { operations, baseUrl } });
+    const worker = new Worker(new URL('./worker.js', import.meta.url), { workerData: { operations, baseUrl, bridge: !!api } });
     slot.worker = worker;
     slot.job = null;
     worker.unref(); // an idle pool does not keep the process alive
@@ -34,12 +35,24 @@ export function createRenderer({ operations, baseUrl = '', workers = Math.max(1,
       const job = slot.job;
       if (!job || job.id !== m.id) return;
       if (m.type === 'shell') { job.onShell?.(m.shell); return; }
+      if (m.type === 'fetch') { answer(slot, m); return; }
       finish(slot, job);
       if (m.type === 'done') job.resolve({ html: m.html, status: m.status, tags: m.tags, tail: m.tail });
       else job.reject(Object.assign(new Error(m.message), m.timeout ? { code: 'XO_RENDER_TIMEOUT' } : {}));
     });
     worker.on('error', (e) => { const job = slot.job; if (!closed) { spawn(slot); } if (job) { clearTimeout(job.timer); job.reject(e); } });
     worker.on('exit', () => { /* replaced by the error or timeout path, or closed */ });
+  }
+
+  /** A page asked for data: ask the app's `api`, send the answer back to the worker. */
+  async function answer(slot, m) {
+    const worker = slot.worker;
+    try {
+      const res = await api(new Request(m.url, { method: m.method, headers: m.headers }));
+      worker.postMessage({ type: 'fetched', fid: m.fid, status: res.status, headers: [...res.headers], body: await res.text() });
+    } catch (e) {
+      worker.postMessage({ type: 'fetched', fid: m.fid, error: String(/** @type {any} */ (e)?.message ?? e) });
+    }
   }
 
   function finish(slot, job) {

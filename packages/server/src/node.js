@@ -253,10 +253,10 @@ export function serve(handler, { port = 5173, host = '127.0.0.1', allowedHosts =
  *
  *   createHandler({ ..., render: await nodeRender({ operations, baseUrl: 'http://backend', pages: ['/account', '/products/:id'], forward: ['cookie'] }) })
  *
- * @param {{ operations: any, baseUrl?: string, workers?: number, timeoutMs?: number, pages?: any, forward?: string[], cache?: { maxAge: number, staleWhileRevalidate?: number }, invalidate?: Record<string, string[]>, secret?: string, store?: any }} options
+ * @param {{ operations: any, baseUrl?: string, api?: (request: Request) => Response | Promise<Response>, workers?: number, timeoutMs?: number, pages?: any, forward?: string[], cache?: { maxAge: number, staleWhileRevalidate?: number }, invalidate?: Record<string, string[]>, secret?: string, store?: any }} options
  */
-export async function nodeRender({ operations, baseUrl, workers, timeoutMs, ...rest }) {
+export async function nodeRender({ operations, baseUrl, api, workers, timeoutMs, ...rest }) {
   let createRenderer;
   try { ({ createRenderer } = await import('@xoong/ssr')); } catch { throw new Error('xoong server: request-time rendering needs the @xoong/ssr package: npm install @xoong/ssr'); }
-  return { operations, ...rest, renderer: createRenderer({ operations, baseUrl, workers, timeoutMs }) };
+  return { operations, ...rest, renderer: createRenderer({ operations, baseUrl, api, workers, timeoutMs }) };
 }

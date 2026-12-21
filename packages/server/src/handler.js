@@ -11,7 +11,7 @@
  *   })
  */
 
-import { createPages } from './render.js';
+import { createPages, matchPath } from './render.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -124,6 +124,26 @@ export function injectImportMap(html, importMap) {
 }
 
 /**
+ * @typedef {{ from: string, to: string, status?: 301 | 302 | 307 | 308 }} Redirect  `from` is a path pattern (`/old/:id`), `to` a path that may use its `:names`
+ * @typedef {Redirect[] | ((url: URL, request: Request) => string | { location: string, status?: number } | null | undefined)} Redirects
+ */
+
+/** The redirect for a path, or null. A list is tried in order; a function may answer a path (301) or `{ location, status }`. The query string stays. */
+function redirectFor(redirects, url, pathname, request, base) {
+  let found = null;
+  if (typeof redirects === 'function') found = redirects(url, request);
+  else for (const r of redirects) {
+    const params = matchPath(r.from, pathname);
+    if (params) { found = { location: r.to.replace(/:([A-Za-z_]\w*)/g, (_, n) => encodeURIComponent(params[n] ?? '')), status: r.status }; break; }
+  }
+  if (!found) return null;
+  const { location, status = 301 } = typeof found === 'string' ? { location: found, status: 301 } : found;
+  if (/[\r\n]/.test(location) || (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(location) && !/^https?:\/\//i.test(location))) return null; // only a path or an http(s) URL
+  const target = location.startsWith('/') ? prefixRoot(location, base) + (location.includes('?') ? '' : url.search) : location;
+  return new Response(null, { status, headers: { location: target, 'cache-control': status === 301 || status === 308 ? 'public, max-age=3600' : 'no-store' } });
+}
+
+/**
  * @param {{
  *   files?: (path: string) => Promise<{ body: Uint8Array | string, type?: string } | null>,
  *   proxy?: Record<string, string>,
@@ -134,6 +154,7 @@ export function injectImportMap(html, importMap) {
  *   base?: string,
  *   headers?: Record<string, string>,
  *   onError?: (error: unknown, request: Request) => void,
+ *   redirects?: Redirects,
  *   render?: { renderer: { render: Function }, pages?: any, forward?: string[], cache?: { maxAge: number, staleWhileRevalidate?: number }, operations?: any, invalidate?: Record<string, string[]>, secret?: string, store?: any },
  * }} options
  * `base`: the path the app is mounted under (`/admin`). `X-Forwarded-Prefix` overrides it per request when the header is a safe path
@@ -226,6 +247,10 @@ export function createHandler(options = {}) {
     if (pathname.includes('\0') || pathname.split('/').includes('..')) return text(400, 'Bad request');
     const rawPath = stripBase(url.pathname, base);
 
+    if (options.redirects && (request.method === 'GET' || request.method === 'HEAD')) {
+      const moved = redirectFor(options.redirects, url, pathname, request, base);
+      if (moved) return moved;
+    }
     // Match on the encoded path so the forwarded path is sliced from the same string that was matched.
     for (const [prefix, target] of proxies) {
       const rest = below(rawPath, prefix);
