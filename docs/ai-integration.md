@@ -47,7 +47,9 @@ Codes (every one has a message that names the fix, and the MCP tool `explain_err
 | XO252 / XO255 | `<xo-form op>` has no simple request fields / requires nested fields it cannot generate without a request schema |
 | XO253 | `<xo-table filters="f">` and the operation has no query parameter `f` |
 | XO254 | `xo-selected` without `xo-click`, `xo-select` off a checkbox |
-| XO260 / XO261 / XO262 / XO263 | routes and layouts: a bad or repeated route path / an undeclared `layout` / a layout without `xo-outlet` / `p-x=":name"` without such a route parameter |
+| XO260 / XO261 / XO262 / XO263 | routes and layouts: a bad or repeated route path / an undeclared `layout` / a layout without `xo-outlet` / `p-x=":name"` without such a route or page-pattern parameter |
+| XO265 | `xo-from` that names no `<xo-view id>` of the file, or sits on an element other than `<title>`, `<meta>`, `<link>`, JSON-LD `<script>` |
+| XO264 | `<meta name="xo-pattern">`: not a path, declared twice, or on a page with an `<xo-router>` |
 | XO270 | an attribute that does nothing where it is: `xo-then`, `xo-notice`, `xo-confirm`, `xo-body`, `xo-optimistic`, `xo-with`, `xo-keep` without `xo-click`/`xo-submit`; `xo-confirm-*` without `xo-confirm`; `<xo-dialog size>` without `heading` |
 | XO271 | a value outside the fixed set (`xo-confirm-kind`, `<xo-dialog size>`, the sizes and statuses of the controls); the runtime silently uses the default |
 | XO272 | a malformed `field=value` list (`xo-with`, `xo-optimistic`), `xo-param`, `xo-move` or `xo-select` |

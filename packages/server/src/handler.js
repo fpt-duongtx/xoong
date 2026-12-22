@@ -11,7 +11,8 @@
  *   })
  */
 
-import { createPages } from './render.js';
+import { createPages, matchPath } from './render.js';
+import { createSeoRoutes } from './sitemap.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -124,9 +125,29 @@ export function injectImportMap(html, importMap) {
 }
 
 /**
+ * @typedef {{ from: string, to: string, status?: 301 | 302 | 307 | 308 }} Redirect  `from` is a path pattern (`/old/:id`), `to` a path that may use its `:names`
+ * @typedef {Redirect[] | ((url: URL, request: Request) => string | { location: string, status?: number } | null | undefined)} Redirects
+ */
+
+/** The redirect for a path, or null. A list is tried in order; a function may answer a path (301) or `{ location, status }`. The query string stays. */
+function redirectFor(redirects, url, pathname, request, base) {
+  let found = null;
+  if (typeof redirects === 'function') found = redirects(url, request);
+  else for (const r of redirects) {
+    const params = matchPath(r.from, pathname);
+    if (params) { found = { location: r.to.replace(/:([A-Za-z_]\w*)/g, (_, n) => encodeURIComponent(params[n] ?? '')), status: r.status }; break; }
+  }
+  if (!found) return null;
+  const { location, status = 301 } = typeof found === 'string' ? { location: found, status: 301 } : found;
+  if (/[\r\n]/.test(location) || (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(location) && !/^https?:\/\//i.test(location))) return null; // only a path or an http(s) URL
+  const target = location.startsWith('/') ? prefixRoot(location, base) + (location.includes('?') ? '' : url.search) : location;
+  return new Response(null, { status, headers: { location: target, 'cache-control': status === 301 || status === 308 ? 'public, max-age=3600' : 'no-store' } });
+}
+
+/**
  * @param {{
  *   files?: (path: string) => Promise<{ body: Uint8Array | string, type?: string } | null>,
- *   proxy?: Record<string, string>,
+ *   proxy?: Record<string, string | ((request: Request) => Response | Promise<Response>)>,
  *   packages?: Record<string, { prefix: string, exports: Record<string, any> | string }>,
  *   transform?: Record<string, (code: string, path: string) => string | Promise<string>>,
  *   fetch?: typeof fetch,
@@ -134,6 +155,9 @@ export function injectImportMap(html, importMap) {
  *   base?: string,
  *   headers?: Record<string, string>,
  *   onError?: (error: unknown, request: Request) => void,
+ *   redirects?: Redirects,
+ *   sitemap?: Parameters<typeof createSeoRoutes>[0],
+ *   robots?: Parameters<typeof createSeoRoutes>[1],
  *   render?: { renderer: { render: Function }, pages?: any, forward?: string[], cache?: { maxAge: number, staleWhileRevalidate?: number }, operations?: any, invalidate?: Record<string, string[]>, secret?: string, store?: any },
  * }} options
  * `base`: the path the app is mounted under (`/admin`). `X-Forwarded-Prefix` overrides it per request when the header is a safe path
@@ -145,11 +169,13 @@ export function createHandler(options = {}) {
   if (configuredBase == null) throw new Error(`xoong server: base must be a path like /admin, not "${options.base}"`);
   const upstreamFetch = options.fetch ?? globalThis.fetch;
   const pages = options.render ? createPages({ ...options.render, onError }) : null; // request-time rendering and its cache (ADR-0019, ADR-0020)
+  const seo = options.sitemap || options.robots ? createSeoRoutes(options.sitemap && { onError, ...options.sitemap }, options.robots) : null; // /sitemap.xml and /robots.txt (ADR-0034)
   const importMap = Object.keys(packages).length ? buildImportMap(packages) : null;
   // Longest prefix first so "/api/v2" wins over "/api".
   const proxies = Object.entries(proxy).sort((a, b) => b[0].length - a[0].length);
   for (const [prefix, target] of proxies) {
     if (!prefix.startsWith('/')) throw new Error(`xoong server: proxy prefix "${prefix}" must start with "/"`);
+    if (typeof target === 'function') continue; // an in-process API: the app's own `(Request) => Response` (ADR-0032)
     try { new URL(target); } catch { throw new Error(`xoong server: proxy target for "${prefix}" is not a valid URL: ${target}`); }
   }
 
@@ -166,6 +192,9 @@ export function createHandler(options = {}) {
 
   /** @param {Request} request @param {URL} url @param {string} rest @param {string} target */
   async function forward(request, url, rest, target) {
+    if (typeof target === 'function') { // the request goes to the app's function as it came (prefix included), and its Response is the answer
+      try { return await target(request); } catch (error) { onError?.(error, request); return text(502, 'xoong server: the in-process API failed'); }
+    }
     const upstream = new URL(target);
     upstream.pathname = upstream.pathname.replace(/\/$/, '') + (rest || '/');
     upstream.search = url.search;
@@ -226,6 +255,11 @@ export function createHandler(options = {}) {
     if (pathname.includes('\0') || pathname.split('/').includes('..')) return text(400, 'Bad request');
     const rawPath = stripBase(url.pathname, base);
 
+    if (options.redirects && (request.method === 'GET' || request.method === 'HEAD')) {
+      const moved = redirectFor(options.redirects, url, pathname, request, base);
+      if (moved) return moved;
+    }
+    if (seo) { const answered = await seo(request, pathname); if (answered) return answered; }
     // Match on the encoded path so the forwarded path is sliced from the same string that was matched.
     for (const [prefix, target] of proxies) {
       const rest = below(rawPath, prefix);

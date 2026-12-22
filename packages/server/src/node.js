@@ -253,10 +253,29 @@ export function serve(handler, { port = 5173, host = '127.0.0.1', allowedHosts =
  *
  *   createHandler({ ..., render: await nodeRender({ operations, baseUrl: 'http://backend', pages: ['/account', '/products/:id'], forward: ['cookie'] }) })
  *
- * @param {{ operations: any, baseUrl?: string, workers?: number, timeoutMs?: number, pages?: any, forward?: string[], cache?: { maxAge: number, staleWhileRevalidate?: number }, invalidate?: Record<string, string[]>, secret?: string, store?: any }} options
+ * @param {{ operations: any, baseUrl?: string, api?: (request: Request) => Response | Promise<Response>, workers?: number, timeoutMs?: number, pages?: any, forward?: string[], cache?: { maxAge: number, staleWhileRevalidate?: number }, invalidate?: Record<string, string[]>, secret?: string, store?: any }} options
  */
-export async function nodeRender({ operations, baseUrl, workers, timeoutMs, ...rest }) {
+export async function nodeRender({ operations, baseUrl, api, workers, timeoutMs, ...rest }) {
   let createRenderer;
   try { ({ createRenderer } = await import('@xoong/ssr')); } catch { throw new Error('xoong server: request-time rendering needs the @xoong/ssr package: npm install @xoong/ssr'); }
-  return { operations, ...rest, renderer: createRenderer({ operations, baseUrl, workers, timeoutMs }) };
+  return { operations, ...rest, renderer: createRenderer({ operations, baseUrl, api, workers, timeoutMs }) };
+}
+
+/**
+ * Write the sitemap files (and `robots.txt` when `robots` is given) into a folder, for a build script: `sitemap.xml` alone, or an index and `sitemap-N.xml` files (ADR-0034).
+ *
+ *   await writeSitemaps('dist', { origin: 'https://hom-nay.example', urls: async () => days.map((d) => `/ngay/${d}`), robots: { disallow: ['/admin'] } });
+ *
+ * @param {string} dir @param {Parameters<typeof import('./sitemap.js').buildSitemaps>[0] & { robots?: Parameters<typeof import('./sitemap.js').robotsTxt>[0] }} options
+ * @returns {Promise<string[]>} the file names written
+ */
+export async function writeSitemaps(dir, { robots, ...options }) {
+  const { buildSitemaps, robotsTxt } = await import('./sitemap.js');
+  const { writeFile, mkdir } = await import('node:fs/promises');
+  const { join: joinPath } = await import('node:path');
+  const files = await buildSitemaps(options);
+  if (robots) files.push({ name: 'robots.txt', xml: robotsTxt({ ...robots, sitemaps: [...(robots.sitemaps ?? []), new URL(`/${files[0].name}`, options.origin).href] }) });
+  await mkdir(dir, { recursive: true });
+  for (const f of files) await writeFile(joinPath(dir, f.name), f.xml);
+  return files.map((f) => f.name);
 }

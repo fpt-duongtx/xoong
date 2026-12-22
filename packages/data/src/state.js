@@ -13,9 +13,33 @@ export function setParamSource(fn) {
   paramSource = fn;
   for (const start of waitingForRouter.splice(0)) start();
 }
-/** What the router gives `p-x=":param"` now, and whether there is a router yet. */
-export const routeParam = (/** @type {string} */ name) => paramSource?.(name);
-export const hasParamSource = () => !!paramSource;
+/**
+ * The URL pattern the page declares for itself, `<meta name="xo-pattern" content="/day/:date">` (ADR-0035): where `p-x=":name"` reads its value when there is
+ * no router. A page with an `<xo-router>` uses the router's routes, whatever the meta says.
+ */
+const pagePattern = () => {
+  const doc = globalThis.document;
+  if (!doc || doc.querySelector('xo-router')) return null;
+  return doc.querySelector('meta[name="xo-pattern"]')?.getAttribute('content')?.trim() || null;
+};
+/** The `:name` values of `pathname` for `pattern` (a trailing `*` takes the rest), or null when it does not match. */
+export function patternParams(/** @type {string} */ pattern, /** @type {string} */ pathname) {
+  const want = pattern.split('/').filter(Boolean), have = pathname.split('/').filter(Boolean), out = /** @type {Record<string, string>} */ ({});
+  for (let i = 0; i < want.length; i++) {
+    if (want[i] === '*') return out;
+    const named = want[i][0] === ':';
+    if (named ? i >= have.length : want[i] !== have[i]) return null;
+    if (named) try { out[want[i].slice(1)] = decodeURIComponent(have[i]); } catch { return null; }
+  }
+  return want.length === have.length ? out : null;
+}
+const fromPattern = (/** @type {string} */ name) => {
+  const pattern = pagePattern();
+  return pattern ? patternParams(pattern, globalThis.location?.pathname ?? '')?.[name] : undefined;
+};
+/** What the router gives `p-x=":param"` now (or the page's own pattern, without a router), and whether there is a source yet. */
+export const routeParam = (/** @type {string} */ name) => (paramSource ? paramSource(name) : fromPattern(name));
+export const hasParamSource = () => !!paramSource || !!pagePattern();
 /** Run `start` when the router is ready (a view that needed a route parameter before it was). */
 export const whenRouterReady = (/** @type {() => void} */ start) => waitingForRouter.push(start);
 

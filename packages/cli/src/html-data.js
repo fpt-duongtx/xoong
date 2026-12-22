@@ -19,6 +19,8 @@ export const ATTRIBUTE_DOCS = {
   'xo-define': 'On a <template>: give its content a name. `xo-use="name"` draws it, against the current item, anywhere in the view or the page. A template may use itself (a tree).',
   'xo-src': 'On an <img> (or <source>) inside an <xo-view>: the address of the image, set when the row is bound: `<img xo-src="{image.src}" alt="">`. The template holds no `src`, so the browser requests nothing before the data is there, and prerendered HTML (xoong render, @xoong/ssr) has the real `src`. Same safe-URL rule as `src`.',
   'xo-srcset': 'Like `xo-src`, for `srcset`: `<img xo-src="{a}" xo-srcset="{a2x} 2x">`.',
+  'xo-from': 'In <head>: take this <title>, <meta content>, <link rel="canonical" href> or <script type="application/ld+json"> from the data of the <xo-view id="..."> it names: `<title xo-from="day">{title} · Site</title>`. Filled when the server renders the page; in a JSON-LD block each value is escaped as a JSON string.',
+  'xo-primary': 'On an <xo-view>: the view whose answer decides the status of the page when the server renders it (404 or 401 of this view becomes the status). Without it, the only view of a page is the primary one.',
   'xo-use': 'Draw the template named by this value (`<template xo-define="name">`) as the content of this element, against the current item. The name may hold data: `xo-use="block-{type}"`. On a `<template xo-use>` the content stands with no element around it. What the element holds is shown when no template has the name.',
   'xo-add': 'In a form: append an item to the array at this path (`blocks`); `xo-with="type=image"` gives a union item its tag.',
   'xo-remove': 'In a form row: remove the array item at this path (`blocks[{$index}]`).',

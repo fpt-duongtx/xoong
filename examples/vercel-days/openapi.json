@@ -1,0 +1,33 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Hôm Nay", "version": "1.0.0", "description": "One record per day." },
+  "paths": {
+    "/days/{date}": {
+      "get": {
+        "operationId": "getDay",
+        "summary": "A day",
+        "parameters": [{ "name": "date", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" } }],
+        "responses": {
+          "200": { "description": "The day", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Day" } } } },
+          "404": { "description": "No such day", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Day": {
+        "type": "object",
+        "required": ["date", "title", "summary", "updated"],
+        "properties": {
+          "date": { "type": "string" },
+          "title": { "type": "string" },
+          "summary": { "type": "string" },
+          "events": { "type": "array", "items": { "type": "string" } },
+          "updated": { "type": "string" }
+        }
+      },
+      "Problem": { "type": "object", "properties": { "title": { "type": "string" }, "status": { "type": "integer" } } }
+    }
+  }
+}

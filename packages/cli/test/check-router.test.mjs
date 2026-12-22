@@ -43,4 +43,23 @@ describe('xoong check: router', () => {
   it('XO230 still catches a typo in the router names', () => {
     expect(found('<xo-routr></xo-routr><template xo-rout="/x"></template>')).toEqual(['XO230', 'XO230']);
   });
+
+  it('XO263 accepts p-x=":name" on a page that declares its URL with <meta name="xo-pattern"> (ADR-0035)', () => {
+    const page = (meta, view) => `<head>${meta}</head><body>${view}</body>`;
+    const view = '<xo-view get="getUser" p-id=":id"><b>{name}</b></xo-view>';
+    expect(found(page('<meta name="xo-pattern" content="/users/:id">', view))).toEqual([]);
+    const wrong = checkHtml(page('<meta name="xo-pattern" content="/users/:uid">', view), t)[0];
+    expect(wrong).toMatchObject({ code: 'XO263' });
+    expect(wrong.message).toContain('pattern "/users/:uid"');
+    expect(found(page('', view))).toEqual(['XO263']); // no pattern: the message says how to declare one
+    expect(checkHtml(page('', view), t)[0].fix).toContain('xo-pattern');
+  });
+
+  it('XO264: an xo-pattern that is not a path, is declared twice, or sits on a page with a router', () => {
+    const view = '<xo-view get="getUser" p-id="1"><b>{name}</b></xo-view>';
+    expect(found(`<head><meta name="xo-pattern" content="users/:id"></head><body>${view}</body>`)).toEqual(['XO264']);
+    expect(found(`<head><meta name="xo-pattern" content="/a/:id"><meta name="xo-pattern" content="/b/:id"></head><body>${view}</body>`)).toEqual(['XO264']);
+    const withRouter = checkHtml(`<head><meta name="xo-pattern" content="/users/:id"></head><body>${app('<template xo-route="/" layout="shell"><p>x</p></template>')}</body>`, t);
+    expect(withRouter.map((f) => [f.code, f.level])).toEqual([['XO264', 'warn']]);
+  });
 });

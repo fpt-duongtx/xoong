@@ -50,7 +50,7 @@ export function deployHandler({ csp, ...options }) {
     if (csp) headers.set('content-security-policy', csp);
     if (response.status === 200) {
       const type = headers.get('content-type') ?? '';
-      if (/^text\/html/i.test(type) || /\/sw\.js$/.test(path)) headers.set('cache-control', 'no-cache');
+      if (/\/sw\.js$/.test(path) || (/^text\/html/i.test(type) && !headers.has('cache-control'))) headers.set('cache-control', 'no-cache'); // a rendered page keeps the policy it chose
       else if (isHashedAsset(path)) headers.set('cache-control', IMMUTABLE);
     }
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });

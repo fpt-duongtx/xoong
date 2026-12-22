@@ -1,0 +1,5 @@
+{
+  "2026-01-01": { "date": "2026-01-01", "title": "Mồng một tháng Một", "summary": "Ngày đầu năm dương lịch.", "events": ["Tết Dương lịch", "Bắt đầu năm 2026"], "updated": "2026-01-01" },
+  "2026-01-05": { "date": "2026-01-05", "title": "Thứ Hai đầu tuần", "summary": "Tuần làm việc đầu tiên của năm.", "events": ["Mở cửa trở lại sau kỳ nghỉ"], "updated": "2026-01-05" },
+  "2026-02-17": { "date": "2026-02-17", "title": "Mồng một Tết Bính Ngọ", "summary": "Ngày đầu năm âm lịch.", "events": ["Tết Nguyên đán", "Lì xì đầu năm \"may mắn\""], "updated": "2026-02-17" }
+}
