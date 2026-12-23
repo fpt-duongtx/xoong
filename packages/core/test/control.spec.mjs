@@ -92,6 +92,16 @@ describe('XoControl model', () => {
     expect(c.hasAttribute('data-touched')).toBe(true);
   });
 
+  it('removing the focused inner node marks the control touched', async () => {
+    current = make();
+    const c = current.el;
+    const button = c.querySelector('button');
+    button.focus();
+    button.remove();
+    await Promise.resolve();
+    expect(c.touched).toBe(true);
+  });
+
   it('reset() returns to the initial value untouched; markPristine() makes the current value the baseline', () => {
     current = make('value="1"');
     const c = current.el;

@@ -54,3 +54,11 @@ describe('native reset button', () => {
     expect(pageErrors).toEqual([]);
   });
 });
+
+describe('form binder: a focused control that is removed', () => {
+  it('marks the field touched when the focused input is taken out of the form', async () => {
+    await page.evaluate(() => { window.engine.model.reset(); document.getElementById('name').focus(); document.getElementById('name').remove(); });
+    await page.waitForFunction(() => window.engine.model.field('name').touched);
+    expect(await page.evaluate(() => window.engine.model.field('name').touched)).toBe(true);
+  });
+});

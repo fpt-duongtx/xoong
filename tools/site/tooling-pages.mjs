@@ -143,6 +143,7 @@ const CONFIG_KEYS = [
   ['build.inlineScripts', 'build', 'remove', '<code>error</code> makes the build exit 1 when it removes an inline script, like <code>--inline-scripts error</code>. JSON and JSON-LD scripts stay either way.'],
   ['spec', 'dev', 'none', 'The API document <code>xoong dev</code> follows: OpenAPI, a folder of files, or a Postman, HAR or proto source. It is synced when <code>dev</code> starts and again when it (or a file it is made of) changes. With <code>--mock</code> the document is also the source of the mock backend.'],
   ['hints', 'dev', 'none', 'The hints file of <code>spec</code>, used when it is synced and when the mock is inferred.'],
+  ['reload', 'dev', 'true', '<code>false</code> turns live reload off, like <code>--no-reload</code>. <code>{ "ignore": ["data/**"] }</code> keeps it on and skips those globs, so a JSON file store the backend writes does not reload the page.'],
   ['check.exclude', 'check', '[]', 'Globs of files and folders that <code>check</code> skips. They add to its <code>--exclude</code> flags.'],
 ];
 

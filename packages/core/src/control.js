@@ -37,14 +37,23 @@ export class XoControl extends XoElement {
   #hook = signal('');
   #started = false;
   #formDisabled = false; // disabled by a <fieldset disabled>, tracked apart from the `disabled` attribute
+  #inside = false;
+  /** @type {MutationObserver | null} */ #watch = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => this.#left());
 
   constructor() {
     super();
     try { this.#internals = this.attachInternals?.() ?? null; } catch { this.#internals = null; }
-    this.addEventListener('focusout', (e) => { if (!this.contains(/** @type {Node | null} */ (e.relatedTarget))) this.markTouched(); });
+    this.addEventListener('focusin', () => { this.#inside = true; });
+    this.addEventListener('focusout', (e) => { if (!this.contains(/** @type {Node | null} */ (e.relatedTarget))) { this.#inside = false; this.markTouched(); } });
     // A value set on the element before it was upgraded (the tag was used before `define`) is an own property that would hide the accessor.
     // It is kept aside and becomes the start value at the first use: a subclass is not ready to run setValue while this constructor runs.
     if (Object.prototype.hasOwnProperty.call(this, 'value')) { this.#early = { value: /** @type {any} */ (this).value }; delete (/** @type {any} */ (this)).value; }
+  }
+
+  #left() {
+    if (!this.#inside || this.contains(document.activeElement)) return;
+    this.#inside = false;
+    this.markTouched();
   }
 
   /** @type {{ value: any } | null} */ #early = null;
@@ -189,6 +198,12 @@ export class XoControl extends XoElement {
       if (this.hasAttribute('value') && this.#value.peek() === '') { this.#value.value = this.getAttribute('value'); this.#initial.value = this.#value.peek(); }
     }
     this.#sync();
+    this.#watch?.observe(this, { childList: true, subtree: true });
+  }
+
+  disconnected() {
+    this.#watch?.disconnect();
+    this.#left();
   }
 
   attributeChangedCallback(attr, old, value) {
