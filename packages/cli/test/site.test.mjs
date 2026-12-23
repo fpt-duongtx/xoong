@@ -18,6 +18,10 @@ const DOCS = PAGES.filter((n) => !['index', 'brand', 'live-admin', 'live-landing
 let out, server, base, browser, page;
 let violations = [];
 let errors = [];
+// xoong.css opts the pages into the cross-fade between documents (@view-transition). Chromium now and then skips it on a navigation (seen on 1 to 4 of
+// 100) and reports that as a page error. The navigation itself is fine, so only this exact message is left out.
+const SKIPPED_TRANSITION = 'Transition was aborted because of invalid state. ViewTransition opt-in disabled';
+const onPageError = (e) => { if (e.message !== SKIPPED_TRANSITION) errors.push(e.message); };
 
 beforeAll(async () => {
   out = join(await mkdtemp(join(tmpdir(), 'xoong-site-')), 'dist');
@@ -36,7 +40,7 @@ beforeAll(async () => {
   browser = await launchChromium();
   page = await (await browser.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
   page.on('console', (m) => { if (/Content Security Policy|Refused to/.test(m.text())) violations.push(m.text()); });
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', onPageError);
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
 }, 90000);
 afterAll(async () => { await browser?.close(); server?.close(); });
@@ -316,7 +320,7 @@ describe('documentation site', () => {
 
   it('the docs menu: below 52rem the sidebar is a Menu disclosure that shows the current page, with 44px targets', async () => {
     const small = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
-    small.on('pageerror', (e) => errors.push(e.message));
+    small.on('pageerror', onPageError);
     await small.goto(`${base}forms.html`);
     expect(await small.isVisible('nav.side')).toBe(false);
     expect(await small.isVisible('.docs-menu summary')).toBe(true);
@@ -454,7 +458,7 @@ describe('documentation site', () => {
 
     it('the Reference menu below 52rem is a full-width list: a group opens under its name', async () => {
       const small = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
-      small.on('pageerror', (e) => errors.push(e.message));
+      small.on('pageerror', onPageError);
       await small.goto(`${base}install.html`);
       await small.waitForSelector('button[data-ref-menu]');
       expect(await small.$eval('header.top', (h) => h.getBoundingClientRect().height)).toBeLessThanOrEqual(110);
@@ -580,7 +584,7 @@ describe('documentation site', () => {
 
     it('search at 390px is a full-width sheet at the top with a Close button and no overflow; a tap on a result goes there', async () => {
       const small = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
-      small.on('pageerror', (e) => errors.push(e.message));
+      small.on('pageerror', onPageError);
       await small.goto(`${base}install.html`);
       await small.waitForSelector('button[data-search]');
       expect(await small.$eval('button[data-search] .hdr-label', (el) => el.getBoundingClientRect().width), 'the icon alone: the word is for screen readers').toBeLessThanOrEqual(1);
