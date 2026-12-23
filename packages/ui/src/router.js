@@ -304,6 +304,8 @@ class XoRouter extends XoElement {
     };
     if (type !== 'start' && type !== 'popstate' && this.transition !== 'none' && typeof document.startViewTransition === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       const animation = this.#animation = document.startViewTransition(() => { if (token === this.#token) swap(); });
+      animation.ready?.catch(() => {}); // skipTransition() rejects ready with AbortError; without a handler that is a page error
+      animation.finished?.catch(() => {});
       await animation.updateCallbackDone;
       return token === this.#token;
     }

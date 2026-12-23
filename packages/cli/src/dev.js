@@ -2,13 +2,15 @@
 import { readFile } from 'node:fs/promises';
 import { watch } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
+import { excluder } from './exclude.js';
 
 /**
  * Read `xoong.config.json` from `dir` (all fields optional):
- *   { "root": ".", "port": 5173, "base": "/admin", "proxy": { "/api": "http://localhost:8080" }, "spa": false, "allowedHosts": [], "packages": ["rainlet"], "model": "model.json", "backendPort": 8787, "spec": "openapi.json", "observe": "/api/observe", "hints": "xoong.hints.json" }
+ *   { "root": ".", "port": 5173, "base": "/admin", "proxy": { "/api": "http://localhost:8080" }, "spa": false, "allowedHosts": [], "packages": ["rainlet"], "model": "model.json", "backendPort": 8787, "spec": "openapi.json", "observe": "/api/observe", "hints": "xoong.hints.json", "reload": { "ignore": ["data/**"] } }
  * `spec`: the API document (OpenAPI, or any description `xoong sync` reads; a folder too): it is synced again when it changes; `hints` is its hints file.
  * `observe`: where `xoong dev` accepts the batches of @xoong/observe when the backend does not (`/api/observe`; false turns it off).
  * `packages`: installed packages (besides xoong's own) whose browser code the app imports; served at /@name and listed in the import map.
+ * `reload`: `false` turns live reload off; `{ "ignore": ["data/**"] }` keeps it on and skips those globs (a JSON file store the backend writes).
  */
 export async function loadConfig(dir = '.') {
   try { return JSON.parse(await readFile(join(dir, 'xoong.config.json'), 'utf8')); } catch (error) {
@@ -29,13 +31,20 @@ export function parseProxyFlags(values) {
   return proxy;
 }
 
-/** Folders and files whose changes never reload a page: tooling, dependencies, build output, generated files, the development database. */
+/** Folders and files whose changes never reload a page: tooling, dependencies, build output, generated files, the development database, atomic-write temporaries. */
 const QUIET_DIRS = new Set(['node_modules', 'dist', 'generated']);
 const quiet = (/** @type {string} */ file) => {
   const parts = file.split('/');
   const name = /** @type {string} */ (parts.pop());
-  return parts.some((d) => QUIET_DIRS.has(d) || (d.startsWith('.') && d !== '.xoong')) || /\.db(-journal|-wal|-shm)?$|~$|^\.DS_Store$|^\..*\.sw.$/.test(name) || (name.startsWith('.') && name !== '.xoong');
+  return parts.some((d) => QUIET_DIRS.has(d) || (d.startsWith('.') && d !== '.xoong')) || /\.db(-journal|-wal|-shm)?$|\.tmp$|~$|^\.DS_Store$|^\..*\.sw.$/.test(name) || (name.startsWith('.') && name !== '.xoong');
 };
+
+/** Live reload is on unless the flag or `"reload": false` turns it off. An object keeps it on and may list ignore globs. */
+export function reloadIgnore(/** @type {unknown} */ reload) {
+  return reload && typeof reload === 'object' && Array.isArray(/** @type {{ ignore?: unknown }} */ (reload).ignore)
+    ? /** @type {string[]} */ (/** @type {{ ignore: unknown[] }} */ (reload).ignore).map(String)
+    : [];
+}
 
 /**
  * Tell the open pages what changed under `root`: a changed .css file is swapped in place, anything else reloads the page.
@@ -45,9 +54,11 @@ const quiet = (/** @type {string} */ file) => {
  * @param {{ send(event: object): void }} hub
  * @param {string | null} model
  * @param {() => string[]} [also]  more files that are followed by something else (the API document of `spec`)
+ * @param {string[]} [ignore]  globs from `"reload": { "ignore": [...] }` that never reload (a file store the backend writes)
  * @returns {() => void} stop
  */
-export function watchProject(root, hub, model, also = () => []) {
+export function watchProject(root, hub, model, also = () => [], ignore = []) {
+  const ignored = excluder(ignore);
   /** @type {Set<string>} */ let pending = new Set();
   /** @type {ReturnType<typeof setTimeout> | undefined} */ let timer;
   const flush = () => {
@@ -62,7 +73,7 @@ export function watchProject(root, hub, model, also = () => []) {
     watcher = watch(root, { recursive: true }, (_event, name) => {
       if (!name) return;
       const file = String(name).split(sep).join('/');
-      if (quiet(file) || (model && resolve(root, file) === model) || also().includes(resolve(root, file))) return;
+      if (quiet(file) || ignored(file) || (model && resolve(root, file) === model) || also().includes(resolve(root, file))) return;
       pending.add(file);
       clearTimeout(timer);
       timer = setTimeout(flush, 60);
@@ -81,7 +92,8 @@ export async function startDev(options = {}) {
   const root = resolve(options.root ?? config.root ?? '.');
   const proxy = { ...(config.proxy ?? {}), ...(options.proxy ?? {}) };
   const { createDevHandler, serve, createReloadHub } = await import('@xoong/server/node');
-  const hub = (options.reload ?? config.reload ?? true) ? createReloadHub() : undefined;
+  const reloadSetting = options.reload ?? config.reload ?? true;
+  const hub = reloadSetting === false ? undefined : createReloadHub();
   // A project that starts from a data model: write what the model makes, run the development backend, follow the model file.
   const modelFile = options.model ?? config.model;
   /** @type {Awaited<ReturnType<typeof import('./dev-model.js').startModelDev>> | undefined} */ let modelDev;
@@ -109,7 +121,7 @@ export async function startDev(options = {}) {
   const observePath = options.observe ?? config.observe ?? '/api/observe'; // ADR-0030: batches of @xoong/observe, when the backend has no operation for them (false: off)
   if (observePath) { const { withObserve } = await import('./dev-observe.js'); handler = withObserve(handler, { path: observePath, log: options.quiet ? () => {} : undefined }); }
   const running = await serve(handler, { port: options.port ?? config.port ?? 5173, host: options.host ?? '127.0.0.1', allowedHosts: options.allowedHosts ?? config.allowedHosts ?? [] });
-  const stopWatching = hub ? watchProject(root, hub, modelFile ? resolve(root, modelFile) : null, () => specDev?.files() ?? []) : () => {};
+  const stopWatching = hub ? watchProject(root, hub, modelFile ? resolve(root, modelFile) : null, () => specDev?.files() ?? [], reloadIgnore(config.reload)) : () => {};
   if (modelDev) {
     const closeServer = running.close.bind(running);
     running.close = async () => { await modelDev.close(); await closeServer(); };

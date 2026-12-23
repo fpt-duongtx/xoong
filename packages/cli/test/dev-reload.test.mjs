@@ -93,6 +93,28 @@ describe('xoong dev live reload', () => {
     expect(events).toEqual([{ type: 'reload' }]);
   }, 20000);
 
+  it('watchProject: a .tmp write is quiet, and reload.ignore skips a file store without skipping openapi.json', async () => {
+    const root = await project({ 'index.html': PAGE, 'openapi.json': '{}', 'data/rainlet.json': '{"n":0}' });
+    const events = [];
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const stop = watchProject(root, { send: (e) => events.push(e) }, null, () => [], ['data/**']);
+    cleanup.push(async () => { stop(); vi.useRealTimers(); });
+    await sleep(400);
+    vi.advanceTimersByTime(60);
+    events.length = 0;
+    await writeFile(join(root, 'data/rainlet.json'), '{"n":1}');
+    await writeFile(join(root, 'data/rainlet.json.99.tmp'), '{"n":2}');
+    await sleep(500);
+    vi.advanceTimersByTime(60);
+    expect(events).toEqual([]);
+    events.length = 0;
+    await writeFile(join(root, 'openapi.json'), '{"changed":true}');
+    for (let i = 0; i < 100 && !vi.getTimerCount(); i++) await sleep(50);
+    await sleep(400);
+    vi.advanceTimersByTime(60);
+    expect(events).toEqual([{ type: 'reload' }]);
+  }, 20000);
+
   it('a model that does not apply is an overlay, a good one reloads the page; css is swapped without a reload (real browser)', async () => {
     const root = await project({ 'index.html': PAGE, 'a.css': 'h1{color:rgb(255,0,0)}', 'model.json': JSON.stringify({ entities: { Note: { fields: { title: { type: 'string' } } } } }) });
     const dev = await startDev({ root, resolveFrom: repo, port: 0, quiet: true, model: 'model.json', backendPort: 0 });

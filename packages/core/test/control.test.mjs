@@ -100,4 +100,10 @@ describe('XoControl in a native <form>', () => {
     await page.focus('input[name=plain]');
     expect(await page.evaluate(() => document.querySelector('x-stars').touched)).toBe(true);
   });
+
+  it('replacing the focused inner node marks the control touched, even when the engine fires no focusout', async () => {
+    await page.evaluate(() => { const el = document.querySelector('x-stars'); el.reset(); el.querySelector('button').focus(); el.querySelector('button').replaceWith(el.querySelector('button').cloneNode(true)); });
+    await page.waitForFunction(() => document.querySelector('x-stars').touched);
+    expect(await page.evaluate(() => document.querySelector('x-stars').touched)).toBe(true);
+  });
 });

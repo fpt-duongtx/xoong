@@ -146,6 +146,15 @@ describe('<xo-router> in a real browser', () => {
     expect((await page.textContent('.xo-router-root > h1')).trim()).toBe('Login');
   });
 
+  it('a newer navigation that skips a running view transition raises no page error', async () => {
+    const before = errors.length;
+    await page.evaluate(() => { window.router.navigate('/admin/users'); window.router.navigate('/admin/login'); });
+    await page.waitForFunction(() => location.pathname === '/admin/login');
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+    expect((await h1()).trim()).toBe('Login');
+    expect(errors.slice(before).filter((m) => /skip|AbortError|ViewTransition|view transition/i.test(m))).toEqual([]);
+  });
+
   it('a route change runs inside document.startViewTransition, unless transition="none" or the user asks for reduced motion', async () => {
     await page.evaluate(() => {
       window.__vt = 0;

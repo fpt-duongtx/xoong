@@ -50,6 +50,7 @@ export function attach(form, { schema, record, hadRecord = !!record }) {
   const bound = new Map();
   let writing = /** @type {Element | null} */ (null);
   let errorSeq = 0;
+  /** @type {Element | null} */ let focused = null;
 
   // ---- controls ---------------------------------------------------------------------------------------------------------
 
@@ -195,8 +196,10 @@ export function attach(form, { schema, record, hadRecord = !!record }) {
     });
   }
 
+  const onFocusIn = (/** @type {Event} */ e) => { focused = target(e); };
   form.addEventListener('input', onInput);
   form.addEventListener('change', onInput);
+  form.addEventListener('focusin', onFocusIn);
   form.addEventListener('focusout', onBlur);
   form.addEventListener('reset', onReset);
 
@@ -219,6 +222,11 @@ export function attach(form, { schema, record, hadRecord = !!record }) {
       if (r.type === 'attributes') { const el = /** @type {Element} */ (r.target); if (isControl(el)) { const b = bound.get(el); if (b && b.name !== el.getAttribute('name')) bind(el); else if (!b) bind(el); } continue; }
       for (const n of r.removedNodes) if (n.nodeType === 1) { for (const el of [...bound.keys()]) if (!form.contains(el)) unbind(el); }
       for (const n of r.addedNodes) if (n.nodeType === 1) scan(/** @type {Element} */ (n));
+    }
+    if (focused && (!focused.isConnected || (focused !== document.activeElement && !focused.contains(document.activeElement)))) {
+      const name = focused.getAttribute('name');
+      if (name && isControl(focused)) model.touch(name);
+      if (!focused.isConnected || !focused.contains(document.activeElement)) focused = null;
     }
   }) : null;
   observer?.observe(form, { childList: true, subtree: true, attributes: true, attributeFilter: ['name'] });
@@ -260,7 +268,9 @@ export function attach(form, { schema, record, hadRecord = !!record }) {
   function detach() {
     form.removeEventListener('input', onInput);
     form.removeEventListener('change', onInput);
+    form.removeEventListener('focusin', onFocusIn);
     form.removeEventListener('focusout', onBlur);
+    focused = null;
     form.removeEventListener('reset', onReset);
     observer?.disconnect();
     stopRecord();

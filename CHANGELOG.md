@@ -3,6 +3,14 @@
 All notable changes are listed here. The project follows semantic versioning; it stays `0.x` until at least three real
 projects run xoong in production. The `@xoong/*` packages are published to npm under the tag `next`; the repository is public and each version is also a GitHub prerelease.
 
+## 0.0.68 (live reload ignores a file store, view-transition aborts stay quiet, touched on removal)
+
+breaking: none.
+
+- Fixed (cli): `xoong dev` no longer reloads the page when a `.tmp` file is written, and `"reload": { "ignore": ["data/**"] }` in `xoong.config.json` keeps a JSON file store the backend writes from counting as a source change. `openapi.json` and other source files still reload.
+- Fixed (ui): a newer route change that skips a running view transition no longer surfaces `AbortError` as a page error (Chromium, Firefox and WebKit).
+- Fixed (core, forms): when the focused node inside a control or a named field is removed, the control is marked touched on WebKit and Firefox as it already was on Chromium.
+
 ## 0.0.67 (rendering on request on Vercel Functions, deploy adapters, observe, table export)
 
 breaking: none. Everything below is an addition or a fix; no option, attribute or export was removed or changed in meaning. Two behaviours differ from 0.0.66 and are listed where they happen (the `Cache-Control` of a rendered page behind `deployHandler`, `/_xoong/revalidate` with `all`).
