@@ -149,11 +149,13 @@ describe('errors', () => {
 
 describe('API problems', () => {
   it('names the operation and the template path, never the id, the body or the query', async () => {
+    // The id is text that no generated field can contain: `t`, `ms` are clock readings and `view` is random hex, so "42" turned up in them.
+    const id = 'usr_zzqk';
     const api = { operations: { getUser: { id: 'getUser', method: 'GET', path: '/users/{id}', query: ['expand'] }, rename: { id: 'rename', method: 'PATCH', path: '/users/{id}', body: true } } };
-    const fetch = async () => new Response(JSON.stringify({ type: 'https://errors.example/not-found?secret=1', title: 'Not found', code: 'user_missing', detail: 'user 42 has no mail a@b.c' }), { status: 404, headers: { 'content-type': 'application/problem+json' } });
+    const fetch = async () => new Response(JSON.stringify({ type: 'https://errors.example/not-found?secret=1', title: 'Not found', code: 'user_missing', detail: `user ${id} has no mail a@b.c` }), { status: 404, headers: { 'content-type': 'application/problem+json' } });
     const client = createClient({ api, fetch, baseUrl: '/api', retry: 0, onError: () => {} });
     start({ user: () => 'u-1' });
-    for (const call of [() => client.query('getUser', { id: 42, expand: 'mail' }).fetch(), () => client.mutate('rename', { id: 42 }, { email: 'a@b.c' })]) {
+    for (const call of [() => client.query('getUser', { id, expand: 'mail' }).fetch(), () => client.mutate('rename', { id }, { email: 'a@b.c' })]) {
       const error = await call().catch((e) => e);
       document.dispatchEvent(new CustomEvent('xo-error', { detail: error }));
     }
@@ -165,7 +167,7 @@ describe('API problems', () => {
     ]);
     expect(batch[0].ms).toBeGreaterThanOrEqual(0);
     const text = JSON.stringify(batch);
-    for (const secret of ['42', 'a@b.c', 'secret', 'expand', 'has no mail']) expect(text, secret).not.toContain(secret);
+    for (const secret of [id, 'a@b.c', 'secret', 'expand', 'has no mail']) expect(text, secret).not.toContain(secret);
     expect(valid(batch, schema)).toEqual([]);
   });
 

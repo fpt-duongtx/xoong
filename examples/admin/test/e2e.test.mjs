@@ -1,14 +1,16 @@
 // End to end: mock backend -> `xoong dev` (static, TypeScript stripping, proxy, SSE) -> real Chromium.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { join } from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { sync } from '../../../packages/cli/src/commands.js';
 import { checkFiles } from '../../../packages/cli/src/check.js';
 import { startDev } from '../../../packages/cli/src/dev.js';
 import { launchChromium } from '../../../tools/browser.mjs';
 import { startBackend } from '../backend.mjs';
 
-const dir = new URL('..', import.meta.url).pathname;
+const example = new URL('..', import.meta.url).pathname;
+let dir; // a copy of the example: other test files sync into examples/admin/.xoong, which would reload the pages under test
 const repo = new URL('../../..', import.meta.url).pathname;
 let backend, dev, browser, page1, page2;
 const errors = [];
@@ -21,6 +23,8 @@ const waitNames = (page, expected) => page.waitForFunction((want) => JSON.string
 const waitRows = (page, n) => page.waitForFunction((count) => document.querySelectorAll('tbody tr').length === count, n, WAIT);
 
 beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'xoong-admin-'));
+  await cp(example, dir, { recursive: true, filter: (from) => !['.xoong', 'test', 'dist'].includes(basename(from)) });
   await sync(join(dir, 'openapi.json'), { out: join(dir, '.xoong'), hints: join(dir, 'xoong.hints.json') });
   backend = await startBackend();
   dev = await startDev({ root: dir, resolveFrom: repo, port: 0, quiet: true, proxy: { '/api': backend.url } });
@@ -35,7 +39,7 @@ beforeAll(async () => {
   await waitRows(page1, 2);
 }, 60000);
 
-afterAll(async () => { await browser?.close(); await dev?.close(); await backend?.close(); });
+afterAll(async () => { await browser?.close(); await dev?.close(); await backend?.close(); if (dir) await rm(dir, { recursive: true, force: true }); });
 
 describe('admin example in a real browser (declarations only, no application JavaScript beyond configure())', { timeout: 60000 }, () => {
   it('its HTML passes `xoong check` against the synced API', async () => {
