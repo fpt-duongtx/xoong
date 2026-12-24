@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Backend rules library · xoong</title>
+  <meta name="description" content="@xoong/cli/backend: createBackendHandler over a store you give it, the validation and CRUD rules of the model, hooks for business rules, and the scaling limits of ADR-0017.">
+  <meta property="og:title" content="Backend rules library · xoong">
+  <meta property="og:description" content="@xoong/cli/backend: createBackendHandler over a store you give it, the validation and CRUD rules of the model, hooks for business rules, and the scaling limits of ADR-0017.">
+  <meta property="og:image" content="brand/mist/social-card.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="brand/mist/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="brand/mist/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="brand/mist/apple-touch-icon.png">
+  <script src="src/palette.js"></script>
+  <link rel="stylesheet" href="/@xoong/ui/src/xoong.css">
+  <link rel="stylesheet" href="/@xoong/controls/controls.css">
+  <link rel="stylesheet" href="/@xoong/richtext/richtext.css">
+  <link rel="stylesheet" href="src/fonts.css">
+  <link rel="stylesheet" href="src/mist-tokens.css">
+  <link rel="stylesheet" href="src/brand.css">
+  <link rel="stylesheet" href="src/xo-map.css">
+  <link rel="stylesheet" href="src/standard.css">
+  <link rel="stylesheet" href="src/icons.css">
+  <link rel="stylesheet" href="src/components.css">
+  <link rel="stylesheet" href="src/states.css">
+  <link rel="stylesheet" href="src/controls-new.css">
+  <link rel="stylesheet" href="src/shell.css">
+  <link rel="stylesheet" href="src/mist.css">
+  <link rel="stylesheet" href="src/site.css">
+  <link rel="stylesheet" href="src/reference.css">
+  <link rel="stylesheet" href="src/print.css" media="print">
+  <script type="module" src="src/site.js"></script>
+  <script type="module" src="src/reference-menu.js"></script>
+  <script type="module" src="src/search.js"></script>
+</head>
+<body class="shell-page">
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="xoong, home"><picture><source media="(prefers-color-scheme: dark)" srcset="brand/mist/xoong-lockup-dark.svg"><img src="brand/mist/xoong-lockup.svg" alt="xoong" width="105" height="28"></picture></a>
+      <div class="hdr-tools">
+        <a class="hdr-btn hdr-ref" href="reference.html" data-ref-menu>Reference<span class="ic" data-ic="chevron-down" aria-hidden="true"></span></a>
+        <a class="hdr-btn hdr-search" href="reference.html" data-search aria-keyshortcuts="Control+K Meta+K"><span class="ic" data-ic="search" aria-hidden="true"></span><span class="hdr-label">Search</span><kbd class="hdr-kbd" aria-hidden="true">Ctrl K</kbd></a>
+      </div>
+      <nav aria-label="Main">
+        <a href="index.html">Home</a>
+        <a href="overview.html" aria-current="page">Docs</a>
+        <a href="demo.html">Demo</a>
+        <a href="brand.html">Brand</a>
+        <xo-menu class="palette" label="Colour palette" value="mist">
+          <button xo-menu-trigger xo-tooltip="Switch the colour palette"><span class="dot" aria-hidden="true"></span>Palette</button>
+          <button value="mist">Mist</button>
+          <button value="calm">Calm</button>
+          <button value="ember">Ember</button>
+          <hr>
+          <a href="theme-builder.html">Build your own theme</a>
+        </xo-menu>
+        <xo-theme-toggle></xo-theme-toggle>
+      </nav>
+    </div>
+  </header>
+  <details class="docs-menu"><summary><span>Menu · <span class="here">Backend library</span></span></summary><nav aria-label="Documentation menu">
+    <div class="grp">
+    <h2>Start</h2>
+    <a href="overview.html">Overview</a>
+    <a href="install.html">Install</a>
+    <a href="how-it-works.html">How it works</a>
+    <a href="benchmarks.html">Benchmarks</a>
+    <a href="generate.html">An app from the API</a>
+    </div>
+    <div class="grp">
+    <h2>Guides</h2>
+    <a href="data.html">Data and tables</a>
+    <a href="forms.html">Forms</a>
+    <a href="data-states.html">Loading, empty, error</a>
+    <a href="richtext.html">Rich text</a>
+    <a href="auth.html">Sign-in and permissions</a>
+    <a href="offline.html">Offline</a>
+    <a href="deploying.html">Deploying</a>
+    <a href="observe.html">Observe</a>
+    </div>
+    <div class="grp">
+    <h2>Overlays</h2>
+    <a href="dialogs.html">Dialogs and modals</a>
+    <a href="menu.html">Menu and tooltip</a>
+    <a href="overlays.html">All overlays</a>
+    </div>
+    <div class="grp">
+    <h2>Controls</h2>
+    <a href="controls.html">Introduction</a>
+    <a href="tabs.html">Tabs</a>
+    <a href="combobox.html">Combobox and tags</a>
+    <a href="more-controls.html">More controls</a>
+    <a href="carousel.html">Carousel</a>
+    <a href="controls-demo.html">All controls</a>
+    </div>
+    <div class="grp">
+    <h2>Reference</h2>
+    <a href="reference.html">All elements and attributes</a>
+    </div>
+    <div class="grp">
+    <h2>Design</h2>
+    <a href="theme-builder.html">Theme builder</a>
+    <a href="layout.html">Layout</a>
+    <a href="styling.html">Styling</a>
+    <a href="components.html">Controls standard</a>
+    <a href="focus-audit.html">Focus audit</a>
+    <a href="icons.html">Icons</a>
+    </div>
+    <div class="grp">
+    <h2>Extend</h2>
+    <a href="recipes.html">Recipes</a>
+    <a href="own-control.html">Your own control</a>
+    </div>
+    <div class="grp">
+    <h2>Tools</h2>
+    <a href="cli.html">Command line</a>
+    <a href="backend.html">Backend contract</a>
+    <a href="backend-library.html" aria-current="page">Backend library</a>
+    <a href="mock.html">Mock backend</a>
+    <a href="mcp.html">MCP server</a>
+    <a href="editor.html">Editor support</a>
+    <a href="codes.html">Error codes</a>
+    </div>
+    <div class="grp">
+    <h2>Architecture</h2>
+    <a href="arch-overview.html">Layers</a>
+    <a href="arch-data-flow.html">Data flow</a>
+    <a href="arch-forms.html">Forms flow</a>
+    <a href="arch-rendering.html">Rendering</a>
+    <a href="arch-routing.html">Router</a>
+    <a href="arch-build.html">Build and delivery</a>
+    <a href="arch-tooling.html">Tooling and tests</a>
+    </div>
+    <div class="grp">
+    <h2>Live demos</h2>
+    <a href="demo.html">All demos</a>
+    <a href="live-admin.html" title="A full-page demo, outside the docs">Admin app<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+    <a href="live-landing.html" title="A full-page demo, outside the docs">Landing site<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+    </div>
+  </nav></details>
+  <div class="shell">
+    <nav class="side" aria-label="Documentation">
+      <div class="grp">
+      <h2>Start</h2>
+      <a href="overview.html">Overview</a>
+      <a href="install.html">Install</a>
+      <a href="how-it-works.html">How it works</a>
+      <a href="benchmarks.html">Benchmarks</a>
+      <a href="generate.html">An app from the API</a>
+      </div>
+      <div class="grp">
+      <h2>Guides</h2>
+      <a href="data.html">Data and tables</a>
+      <a href="forms.html">Forms</a>
+      <a href="data-states.html">Loading, empty, error</a>
+      <a href="richtext.html">Rich text</a>
+      <a href="auth.html">Sign-in and permissions</a>
+      <a href="offline.html">Offline</a>
+      <a href="deploying.html">Deploying</a>
+      <a href="observe.html">Observe</a>
+      </div>
+      <div class="grp">
+      <h2>Overlays</h2>
+      <a href="dialogs.html">Dialogs and modals</a>
+      <a href="menu.html">Menu and tooltip</a>
+      <a href="overlays.html">All overlays</a>
+      </div>
+      <div class="grp">
+      <h2>Controls</h2>
+      <a href="controls.html">Introduction</a>
+      <a href="tabs.html">Tabs</a>
+      <a href="combobox.html">Combobox and tags</a>
+      <a href="more-controls.html">More controls</a>
+      <a href="carousel.html">Carousel</a>
+      <a href="controls-demo.html">All controls</a>
+      </div>
+      <div class="grp">
+      <h2>Reference</h2>
+      <a href="reference.html">All elements and attributes</a>
+      </div>
+      <div class="grp">
+      <h2>Design</h2>
+      <a href="theme-builder.html">Theme builder</a>
+      <a href="layout.html">Layout</a>
+      <a href="styling.html">Styling</a>
+      <a href="components.html">Controls standard</a>
+      <a href="focus-audit.html">Focus audit</a>
+      <a href="icons.html">Icons</a>
+      </div>
+      <div class="grp">
+      <h2>Extend</h2>
+      <a href="recipes.html">Recipes</a>
+      <a href="own-control.html">Your own control</a>
+      </div>
+      <div class="grp">
+      <h2>Tools</h2>
+      <a href="cli.html">Command line</a>
+      <a href="backend.html">Backend contract</a>
+      <a href="backend-library.html" aria-current="page">Backend library</a>
+      <a href="mock.html">Mock backend</a>
+      <a href="mcp.html">MCP server</a>
+      <a href="editor.html">Editor support</a>
+      <a href="codes.html">Error codes</a>
+      </div>
+      <div class="grp">
+      <h2>Architecture</h2>
+      <a href="arch-overview.html">Layers</a>
+      <a href="arch-data-flow.html">Data flow</a>
+      <a href="arch-forms.html">Forms flow</a>
+      <a href="arch-rendering.html">Rendering</a>
+      <a href="arch-routing.html">Router</a>
+      <a href="arch-build.html">Build and delivery</a>
+      <a href="arch-tooling.html">Tooling and tests</a>
+      </div>
+      <div class="grp">
+      <h2>Live demos</h2>
+      <a href="demo.html">All demos</a>
+      <a href="live-admin.html" title="A full-page demo, outside the docs">Admin app<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+      <a href="live-landing.html" title="A full-page demo, outside the docs">Landing site<span class="ic" data-ic="external-link" aria-hidden="true"></span></a>
+      </div>
+    </nav>
+    <main class="content" id="main">
+      <div class="crumbs"><a href="overview.html">Docs</a><span class="ic" data-ic="chevron-right" aria-hidden="true"></span><span>Tools</span><span class="ic" data-ic="chevron-right" aria-hidden="true"></span><span>Backend library</span></div>
+
+<h1>Backend rules library</h1>
+<p class="lead"><code>xoong backend</code> is a development server. To serve the same <code>model.json</code> in production, mount <code>createBackendHandler(model, store, options)</code> from <code>@xoong/cli/backend</code> in the server you already have. The library holds what follows from the model and the <a href="backend.html">backend contract</a>. Authentication, CSRF, permissions, audit and a rule about another record or about the person asking stay in your code.</p>
+<xo-tabs label="Mount the handler" class="example">
+  <section xo-tab="JavaScript"><pre data-lang="js" tabindex="0"><code><span class="tok-k">import</span> { createBackendHandler } <span class="tok-k">from</span> <span class="tok-s">'@xoong/cli/backend'</span>;
+
+<span class="tok-k">const</span> handle = createBackendHandler(model, store, {
+  context: <span class="tok-k">async</span> (request) =&gt; ({ userId: (<span class="tok-k">await</span> yourSession(request)).userId }),
+  hooks: { afterWrite: <span class="tok-k">async</span> ({ entity, action, record, db }) =&gt; { <span class="tok-c">/* other records, same transaction */</span> } },
+  onEvent: (event) =&gt; { <span class="tok-c">/* patch or resync, after the write commits */</span> },
+  basePath: <span class="tok-s">'/api'</span>,
+});
+<span class="tok-c">// const response = (await handle(request)) ?? yourOtherRoutes(request);</span></code></pre></section>
+</xo-tabs>
+<p><code>createBackendHandler</code> returns <code>(request) =&gt; Promise&lt;Response | null&gt;</code>. <code>null</code> means the path is not in the model, so your own routes sit in front or behind. The handler opens no port and sets no CORS header. It loads none of the command line's dependencies and needs no database driver. <code>options.context(request)</code> is how the app passes the user and the session: xoong never reads a cookie or a header itself. Run authentication before you call the handler. <code>basePath</code> is a prefix such as <code>/api</code>. Errors are RFC 9457 <code>application/problem+json</code> with a pointer per field (<code>#/title/en</code> nested). A body over 1 MB is a <code>413</code>.</p>
+<p>The 0.0.64 form <code>createBackendHandler(model, db)</code> with a <code>node:sqlite</code> database, from <code>@xoong/cli</code>, still returns <code>{ handler, close }</code> and prints a deprecation warning once. It goes away in 0.1. Use <code>@xoong/cli/backend</code> and <code>createSqliteStore(model, db)</code>; the codemod is <code>0.0.65-backend-handler-store</code>.</p>
+
+<h2 id="the-store-is-a-port">The store is a port</h2>
+<div class="table-wrap" tabindex="0"><table class="names">
+<thead><tr><th>Method</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>list(entity)</code></td><td>Every row of the entity</td></tr>
+<tr><td><code>get(entity, id)</code></td><td>One row, or null. <code>id</code> is the id, the key (parts joined with <code>/</code>), or <code>"singleton"</code></td></tr>
+<tr><td><code>insert</code>, <code>update</code>, <code>remove</code></td><td>Write a row. An integer id is the store's to give when the row has none</td></tr>
+<tr><td><code>transaction(fn)</code></td><td>Optional. Without it, a failed write is undone by the library</td></tr>
+</tbody></table></div>
+<p><code>@xoong/cli/backend</code> also exports <code>createMemoryStore(model)</code> (tests and prototypes: it copies every table on each write) and <code>createSqliteStore(model, db)</code> (a <code>node:sqlite</code> <code>DatabaseSync</code>; Node 22.13 or later). An app with Drizzle, Prisma or plain SQL writes the five methods. With Drizzle, each method is one query on the table of the entity (<a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/database.md"><code>docs/database.md</code></a>).</p>
+
+<h2 id="validation-and-crud">Validation and CRUD</h2>
+<p>Lists return <code>{ items, total }</code> with <code>limit</code> (default 50, at most 200), <code>offset</code>, <code>sort</code> (a <code>400</code> on an unknown field), filters on enum, boolean and ref fields, <code>q</code> over <code>search</code>, and <code>counts</code> per value of an enum. The library checks types, <code>required</code>, <code>maxLength</code>, <code>enum</code>, formats, object and list fields, <code>unique</code> and unique lists (also across a bulk batch), and that a reference points at a live record. <code>onDelete</code> applies on soft and hard deletes. The backend owns <code>id</code>, <code>createdAt</code> and <code>updatedAt</code>: a value sent for them is ignored. <code>"softDelete": true</code> hides the record; <code>"singleton": true</code> is <code>GET</code> and <code>PUT</code> with no id. Named writes of one record (<code>set</code>, <code>copy</code>, <code>delete</code>) and <code>bulk</code> (<code>set</code> or <code>delete</code> on every record of <code>ids</code>, all or none) are declared in the model. There are no conditions, no other entities, and no context in the model: <code>validateModel</code> refuses <code>also</code> and <code>{context.x}</code> and names <code>afterWrite</code> as the fix.</p>
+
+<h2 id="hooks">Hooks</h2>
+<ul>
+<li><code>beforeWrite({ entity, action, body, current, context })</code> runs before every write: create, update, delete, a named write (its name) and each record of a bulk write. It returns a new body or throws a <code>BackendError</code> (or any error with <code>status</code> and <code>errors</code> or <code>fields</code>).</li>
+<li><code>afterWrite({ entity, action, record, previous, context, db })</code> runs after the write, in the same transaction. A throw undoes the whole write. <code>db</code> reads and writes other records through the same rules, without running the hooks again.</li>
+<li><code>upload({ entity, request, context })</code> reads a file for an entity with <code>"upload": true</code> and returns the fields of the record, or a <code>Response</code>. The path is <code>POST /&lt;path&gt;/upload</code>.</li>
+</ul>
+<p>A hook error with a <code>status</code> of 500 or more is logged. The client gets a general message. <code>onEvent</code> runs after the commit; a listener that throws is logged and ignored.</p>
+
+<h2 id="scaling-limits">Scaling limits</h2>
+<p>These are recorded in <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/decisions/0017-backend-rules-library.md"><code>docs/decisions/0017-backend-rules-library.md</code></a>.</p>
+<ul>
+<li>The handler loads every row of an entity to filter and sort. The same full scan applies to writes: a write that touches a <code>unique</code> field or a unique list reads every row of that entity, and a delete reads every row of each entity that references the deleted one. A hook's <code>db.list</code> reads the whole entity too.</li>
+<li>Writes are serialized by one queue per handler instance. Two handler instances over one database are not serialized by the library. With <code>createSqliteStore</code> the second instance fails to begin its transaction (a <code>500</code>), so give one database one handler.</li>
+<li><code>createMemoryStore</code> copies every table on each write and scans for the next integer id. It is not for a table of many thousand rows.</li>
+<li>A store without <code>transaction</code> serializes writes in one process; two processes over one database need a store with transactions.</li>
+</ul>
+<aside class="notice info"><span class="ic" data-ic="info" aria-hidden="true"></span><p>Not in this library: authentication, sessions, CSRF, permissions, audit, rate limits, file storage, migrations, conditions in the model, computed fields, and a query language. The full text is <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/backend-library.md"><code>docs/backend-library.md</code></a>; the decision is <a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/decisions/0017-backend-rules-library.md"><code>docs/decisions/0017-backend-rules-library.md</code></a>.</p></aside>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="backend.html"><small>Previous</small><span>Backend contract</span></a><a rel="next" href="mock.html"><small>Next</small><span>Mock backend</span></a></nav>
+    </main>
+    <aside class="rail" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol><li><a href="#the-store-is-a-port" aria-current="true">The store is a port</a></li><li><a href="#validation-and-crud">Validation and CRUD</a></li><li><a href="#hooks">Hooks</a></li><li><a href="#scaling-limits">Scaling limits</a></li></ol>
+    </aside>
+  </div>
+  <footer class="foot">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="xoong, home"><picture><source media="(prefers-color-scheme: dark)" srcset="brand/mist/xoong-lockup-dark.svg"><img src="brand/mist/xoong-lockup.svg" alt="xoong" width="105" height="28"></picture></a>
+      <p>A working prototype (0.0.x). MIT licence. Made with xoong itself.</p>
+      <nav aria-label="Footer"><a href="install.html">Install</a><a href="overview.html">Docs</a><a href="brand.html">Brand kit</a></nav>
+    </div>
+  </footer>
+</body>
+</html>

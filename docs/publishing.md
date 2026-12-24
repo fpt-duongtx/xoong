@@ -1,13 +1,13 @@
 # Publishing xoong to npm
 
-**Status:** the 14 packages are on npm (tag `next`) and publish through Trusted Publishing: on npmjs.com each package has the trusted publisher GitHub Actions, `fpt-duongtx/xoong`, `publish.yml`, no environment, `npm publish` allowed. The steps below that mention `NPM_TOKEN` were used for the first release only.
+**Status:** the packages publish through Trusted Publishing, under the tag `next` while the version is 0.0.x: on npmjs.com each published package has the trusted publisher GitHub Actions, `fpt-duongtx/xoong`, `publish.yml`, no environment, `npm publish` allowed. The steps below that mention `NPM_TOKEN` were used for the first release only. A new package name is published by hand once before the workflow can publish it. The repository currently has one package per folder of `packages/`.
 
-Nothing is published yet. Publishing is manual and deliberate: the workflow `.github/workflows/publish.yml` never runs by itself.
+Publishing is manual and deliberate: the workflow `.github/workflows/publish.yml` never runs by itself.
 This page is the runbook; the checks it relies on are in `test/publish.test.mjs`.
 
 ## What is ready
 
-* 14 packages, one shared version, each depending on the others by that **exact** version (`node tools/set-version.mjs 0.0.30` sets all of it).
+* One package per folder of `packages/`, one shared version, each depending on the others by that **exact** version (`node tools/set-version.mjs <version>` sets all of it).
 * Every package has a `LICENSE`, a `README.md` (the npm page), `publishConfig: { access: "public" }`, `engines.node >=22.12`, `repository.directory`, and a tarball of `src` only (no tests, no docs).
   `node tools/package-files.mjs` writes the READMEs, licences and descriptions from one place.
 * `npm pack --dry-run` of every package is checked by the test suite: only `src/`, `package.json`, `README.md`, `LICENSE`; every export and bin target exists; under 600 KB (700 KB for `@xoong/cli`).

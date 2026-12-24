@@ -116,6 +116,7 @@
     <h2>Tools</h2>
     <a href="cli.html">Command line</a>
     <a href="backend.html" aria-current="page">Backend contract</a>
+    <a href="backend-library.html">Backend library</a>
     <a href="mock.html">Mock backend</a>
     <a href="mcp.html">MCP server</a>
     <a href="editor.html">Editor support</a>
@@ -196,6 +197,7 @@
       <h2>Tools</h2>
       <a href="cli.html">Command line</a>
       <a href="backend.html" aria-current="page">Backend contract</a>
+      <a href="backend-library.html">Backend library</a>
       <a href="mock.html">Mock backend</a>
       <a href="mcp.html">MCP server</a>
       <a href="editor.html">Editor support</a>
@@ -241,6 +243,9 @@
 <tr><td><code>sort</code> is a field name, <code>-name</code> for descending; an unknown field is a <code>400</code></td><td>The header buttons set it; the server sorts.</td></tr>
 <tr><td>A filter is a query parameter with the field's name</td><td><code>filters="status"</code> on a table sets exactly that.</td></tr>
 <tr><td>One record is <code>GET /things/{id}</code>, and <code>404</code> when it does not exist</td><td>A detail view shows the server's error as it is.</td></tr>
+<tr><td>Optional: <code>q</code> searches, <code>counts</code> gives the number of rows per value of one field, before that field's own filter</td><td><code>filters="q:Search"</code> sets <code>q</code>; a tab can show <code>{counts.draft}</code>.</td></tr>
+<tr><td>A record that is deleted but can be restored (soft delete) is left out of lists and is a <code>404</code></td><td>A screen never shows a row the user just deleted.</td></tr>
+<tr><td>Settings with one record (a singleton) are <code>GET</code> and <code>PUT /settings</code>, with no id</td><td><code>PUT</code> takes the fields to change, like <code>PATCH</code>.</td></tr>
 </tbody></table></div>
 <p>A response wrapped in an envelope (<code>{ code, message, data }</code>) is read with the hint <code>unwrap</code> instead of changing the backend.</p>
 
@@ -249,7 +254,7 @@
 <li>The REST path says what changed. After a mutation succeeds, every cached read whose path shares a prefix with the mutation's path is refetched, whatever the HTTP method: <code>POST /users</code>, <code>PATCH /users/{id}</code>, <code>DELETE /users/{id}</code> and <code>POST /users/{id}/disable</code> refresh the list and the record with no configuration (a <code>DELETE</code> of a record does not ask for that record again: it would answer 404).</li>
 <li><strong>Return the changed record</strong> from <code>POST</code>, <code>PUT</code> and <code>PATCH</code> (the full object). It goes into the entity store at once, so other screens update without a refetch. <code>DELETE</code> may answer <code>204</code>.</li>
 <li>An action that is not CRUD is a <code>POST</code> on a sub-path, named by its operation.</li>
-<li>A bulk action needs no bulk endpoint: a selectable table calls the single-record operation once per ticked row.</li>
+<li>A bulk action needs no bulk endpoint: a selectable table calls the single-record operation once per ticked row. When the backend has one, <code>xo-selected="ids"</code> sends one request with <code>{ "ids": [...], ...fields }</code>; it should change every record or none, and return <code>{ items, total }</code> (or <code>204</code> for a delete).</li>
 </ul>
 
 <h2 id="errors">Errors</h2>
@@ -307,10 +312,10 @@
 <tr><td><code>XB33</code></td><td>error</td><td>An event type is not patch, upsert, delete or resync.</td></tr>
 <tr><td><code>XB34</code></td><td>error</td><td>A patch, upsert or delete event has no <code>entity</code> or no <code>id</code>.</td></tr>
 </tbody></table></div>
-<p>No backend yet? <a href="cli.html#xoong-backend"><code>xoong backend model.json</code></a> runs a development one from a data model, and it passes this check. It is for development only. To serve the same model in production, mount <code>createBackendHandler(model, store, options)</code> from <code>@xoong/cli/backend</code> in your own server: it does what this page asks that follows from the model, over your database, and leaves authentication and business rules to your code and its <code>beforeWrite</code> and <code>afterWrite</code> hooks (<code>docs/decisions/0017-backend-rules-library.md</code>).</p>
-<p><strong>See also:</strong> <a href="data.html">Data and tables</a> · <a href="cli.html#xoong-check-backend">xoong check-backend</a> · <a href="codes.html">Error codes</a></p>
+<p>No backend yet? <a href="cli.html#xoong-backend"><code>xoong backend model.json</code></a> runs a development one from a data model, and it passes this check. It is for development only. To serve the same model in production, mount <code>createBackendHandler(model, store, options)</code> from <code>@xoong/cli/backend</code> in your own server (<a href="backend-library.html">Backend library</a>): it does what this page asks that follows from the model, over your database, and leaves authentication and business rules to your code and its <code>beforeWrite</code> and <code>afterWrite</code> hooks (<code>docs/decisions/0017-backend-rules-library.md</code>).</p>
+<p><strong>See also:</strong> <a href="data.html">Data and tables</a> · <a href="cli.html#xoong-check-backend">xoong check-backend</a> · <a href="backend-library.html">Backend library</a> · <a href="codes.html">Error codes</a></p>
 
-<nav class="pager" aria-label="Pages"><a rel="prev" href="cli.html"><small>Previous</small><span>Command line</span></a><a rel="next" href="mock.html"><small>Next</small><span>Mock backend</span></a></nav>
+<nav class="pager" aria-label="Pages"><a rel="prev" href="cli.html"><small>Previous</small><span>Command line</span></a><a rel="next" href="backend-library.html"><small>Next</small><span>Backend library</span></a></nav>
     </main>
     <aside class="rail" aria-label="On this page">
       <h2>On this page</h2>

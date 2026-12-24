@@ -8,18 +8,17 @@ the first attempt, using only a short spec and fast, precise feedback.
 
 ## 1. `llms.txt`
 
-**Implemented** (`/llms.txt`, ~1.8k tokens). A test fails if it exceeds 3k tokens, mentions a CLI command
+**Implemented** (`/llms.txt`). A test fails if its length divided by 3.8 is not below 4120 (the budget started near 3,000 tokens and was raised as the public API grew), mentions a CLI command
 that does not exist, mentions an `xo-*` attribute `xoong check` does not know, or if `check` knows an
 attribute the file does not document. Update it in the same change as any API change. Elements are held to the same rule with
-one exception: thirteen of them (`xo-pager` and the controls that came after the first ones) are not named in the file because of the
-token budget; they are listed in `test/architecture.test.mjs` (`NOT_IN_LLMS`), all of them are in `docs/`, and the MCP tool
+one exception: the elements listed in `test/architecture.test.mjs` (`NOT_IN_LLMS`) are not named in the file because of the
+token budget; all of them are in `docs/`, and the MCP tool
 `explain_syntax` describes every element and attribute, so an assistant that has the MCP server is not limited by the file. The test
 fails when an element is added to `syntax.js` and neither named in `llms.txt` nor on that list.
 
 A single file at the repo root (and served on the docs site) containing the
-entire public API in under ~3,000 tokens: concepts, element attributes, data
-rules, three complete examples. It is generated from the source of truth where
-possible so it cannot drift.
+public API an assistant needs to write a screen: concepts, element attributes, data
+rules, complete examples. It is hand-written and checked by the tests above, so it cannot drift unnoticed.
 
 ## 2. `xoong check`
 

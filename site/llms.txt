@@ -159,4 +159,4 @@ Failures become XoongError (problem+json, `{ error: { code, message } }`).
     expect(screen.texts('li')).toEqual([...]); expect(api.unhandled).toEqual([]);
 
 ## Limits today (tell the user)
-Swagger 2.0: via `sync`. No request-time SSR (use `xoong render`), no WebSocket.
+Swagger 2.0: via `sync`. Request-time rendering: createRenderer + createHandler({ render }). No WebSocket.

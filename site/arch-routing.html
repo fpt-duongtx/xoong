@@ -117,6 +117,7 @@
     <h2>Tools</h2>
     <a href="cli.html">Command line</a>
     <a href="backend.html">Backend contract</a>
+    <a href="backend-library.html">Backend library</a>
     <a href="mock.html">Mock backend</a>
     <a href="mcp.html">MCP server</a>
     <a href="editor.html">Editor support</a>
@@ -197,6 +198,7 @@
       <h2>Tools</h2>
       <a href="cli.html">Command line</a>
       <a href="backend.html">Backend contract</a>
+      <a href="backend-library.html">Backend library</a>
       <a href="mock.html">Mock backend</a>
       <a href="mcp.html">MCP server</a>
       <a href="editor.html">Editor support</a>
@@ -362,7 +364,7 @@ configure({ api, onUnauthorized: () =&gt; router.navigate(<span class="tok-s">'/
 <li><strong>Route params.</strong> The router tells <code>&lt;xo-view&gt;</code> how to read them (<code>setParamSource</code>). <code>p-id=":id"</code> takes <code>id</code> from the current location when the view starts. A view that starts before the router has (the order elements were defined) waits until the router is ready.</li>
 <li><strong>Query params.</strong> <code>p-id="?id"</code> reads the page URL. A view with <code>url-params="status,q"</code> keeps those params in the query string, and the router carries the write (<code>setUrlSync</code>): it updates the address, adds a history entry for a click and replaces it for typing, and does not render the route again. Back and Forward over such a change do render the route again, and the new views read their params from the URL.</li>
 <li><strong>Authentication.</strong> A 401 is the data layer's to detect and the router's to answer: <code>configure({ onUnauthorized: () =&gt; router.navigate("/login") })</code>. Guards are plain functions, not markup, so there is one way to write one.</li>
-<li><strong>Prerendering.</strong> <code>xoong render page.html --url /users/7</code> renders the route of that URL, with its title and description. See <a href="arch-build.html">Build and delivery</a>.</li>
+<li><strong>Prerendering and request time.</strong> <code>xoong render page.html --url /users/7</code> renders the route of that URL, with its title and description. Pages that depend on the visitor or on a URL parameter can be rendered on request with <code>createHandler({ render })</code>. A page without a router names its URL with <code>&lt;meta name="xo-pattern"&gt;</code>. See <a href="arch-build.html">Build and delivery</a>.</li>
 </ul>
 <p>Not yet: nested routers, route-level data loading hooks, per-route code splitting, and relative paths in <code>navigate()</code>.</p>
 

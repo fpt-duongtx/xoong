@@ -117,6 +117,7 @@
     <h2>Tools</h2>
     <a href="cli.html">Command line</a>
     <a href="backend.html">Backend contract</a>
+    <a href="backend-library.html">Backend library</a>
     <a href="mock.html">Mock backend</a>
     <a href="mcp.html">MCP server</a>
     <a href="editor.html">Editor support</a>
@@ -197,6 +198,7 @@
       <h2>Tools</h2>
       <a href="cli.html">Command line</a>
       <a href="backend.html">Backend contract</a>
+      <a href="backend-library.html">Backend library</a>
       <a href="mock.html">Mock backend</a>
       <a href="mcp.html">MCP server</a>
       <a href="editor.html">Editor support</a>
@@ -404,7 +406,7 @@
 </xo-tabs>
 
 <h2 id="pages">Pages</h2>
-<p><code>&lt;xo-router&gt;</code> is a declarative History-API router with nested layouts, guards and a "leave this page?" question for unsaved forms. Public pages stay one HTML file each and can be prerendered with <code>@xoong/ssr</code>.</p>
+<p><code>&lt;xo-router&gt;</code> is a declarative History-API router with nested layouts, guards and a "leave this page?" question for unsaved forms. Public pages stay one HTML file each and can be prerendered with <code>@xoong/ssr</code>, or rendered on request with <code>@xoong/server</code> (<a href="arch-build.html">Build and delivery</a>).</p>
 <xo-tabs label="Router" class="example">
   <section xo-tab="HTML"><pre data-lang="html" tabindex="0"><code>&lt;<span class="tok-t">xo-router</span> <span class="tok-a">base</span>=<span class="tok-s">"/admin"</span>&gt;
   &lt;<span class="tok-t">template</span> <span class="tok-a">xo-layout</span>=<span class="tok-s">"shell"</span>&gt;
@@ -437,15 +439,18 @@ configureI18n({ locale: <span class="tok-s">'en'</span>, load: (locale) =&gt; fe
 <div class="table-wrap" tabindex="0"><table>
 <thead><tr><th>Package</th><th>What it is</th><th>Budget</th></tr></thead>
 <tbody>
-<tr><td><code>@xoong/core</code></td><td>Signals, <code>html</code> templates, <code>XoElement</code>, <code>XoControl</code></td><td>5.9 KB</td></tr>
-<tr><td><code>@xoong/data</code></td><td>Typed client, entity store, <code>&lt;xo-view&gt;</code>, live updates</td><td>19.8 KB</td></tr>
+<tr><td><code>@xoong/core</code></td><td>Signals, <code>html</code> templates, <code>XoElement</code>, <code>XoControl</code></td><td>7.1 KB</td></tr>
+<tr><td><code>@xoong/data</code></td><td>Typed client, entity store, <code>&lt;xo-view&gt;</code>, live updates</td><td>22.2 KB</td></tr>
 <tr><td><code>@xoong/forms</code></td><td>Form model and binder: validation, arrays, dirty state</td><td>9.5 KB</td></tr>
-<tr><td><code>@xoong/ui</code></td><td><code>xoong.css</code> tokens, table, generated form, dialogs (confirm, alert, prompt), toast, router</td><td>13.1 KB</td></tr>
-<tr><td><code>@xoong/controls</code></td><td>Tabs, menu, tooltip, combobox, tags, carousel, switch, date, time, slider, stepper, password, copy, image, theme toggle, file, accordion, popover, consent, command, chart</td><td>37 KB</td></tr>
-<tr><td><code>@xoong/richtext</code></td><td>Sanitised rich text editor</td><td>8.5 KB</td></tr>
+<tr><td><code>@xoong/ui</code></td><td><code>xoong.css</code> tokens, table, generated form, dialogs (confirm, alert, prompt), toast, router</td><td>15.1 KB</td></tr>
+<tr><td><code>@xoong/controls</code></td><td>Tabs, menu, tooltip, combobox, tags, carousel, switch, date, time, slider, stepper, password, copy, image, theme toggle, file, accordion, popover, consent, command, chart</td><td>38 KB</td></tr>
+<tr><td><code>@xoong/richtext</code></td><td>Sanitised rich text editor</td><td>15 KB</td></tr>
 <tr><td><code>@xoong/i18n</code></td><td>Catalogs, ICU-subset messages, <code>xo-t</code></td><td>5.7 KB</td></tr>
-<tr><td><code>@xoong/cli</code></td><td><code>sync</code>, <code>check</code>, <code>dev</code>, <code>build</code>, <code>render</code>, <code>i18n</code></td><td>tools</td></tr>
-<tr><td><code>@xoong/test</code>, <code>mcp</code>, <code>lsp</code>, <code>ssr</code>, <code>server</code></td><td>Mock API and screens for Vitest, an MCP server, editor support, prerendering, the dev and build server</td><td>tools</td></tr>
+<tr><td><code>@xoong/auth</code></td><td>Sign-in from the security schemes, <code>xo-can</code></td><td>4.8 KB</td></tr>
+<tr><td><code>@xoong/offline</code></td><td>Service worker registration, write queue, <code>&lt;xo-offline-status&gt;</code></td><td>3.5 KB</td></tr>
+<tr><td><code>@xoong/observe</code></td><td>Web Vitals, window errors and API problems</td><td>2.5 KB</td></tr>
+<tr><td><code>@xoong/cli</code></td><td><code>sync</code>, <code>check</code>, <code>dev</code>, <code>build</code>, <code>render</code>, <code>i18n</code>, and the rest of the command line</td><td>tools</td></tr>
+<tr><td><code>@xoong/test</code>, <code>mcp</code>, <code>lsp</code>, <code>ssr</code>, <code>server</code>, <code>icons</code></td><td>Mock API and screens for Vitest, an MCP server, editor support, prerendering and request-time rendering, the server, the icon set</td><td>tools</td></tr>
 </tbody></table></div>
 <nav class="pager" aria-label="Pages"><a rel="prev" href="install.html"><small>Previous</small><span>Install</span></a><a rel="next" href="benchmarks.html"><small>Next</small><span>Benchmarks</span></a></nav>
     </main>

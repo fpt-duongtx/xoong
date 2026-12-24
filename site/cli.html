@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Command line · xoong</title>
-  <meta name="description" content="The xoong command: sync, doctor, new, check, dev, build, render and i18n, with every option, its default, an example and the exit codes.">
+  <meta name="description" content="The xoong command: sync, convert, generate, mock, doctor, new, check, check-backend, model, backend, upgrade, dev, build, render and i18n, with every option, its default, an example and the exit codes.">
   <meta property="og:title" content="Command line · xoong">
-  <meta property="og:description" content="The xoong command: sync, doctor, new, check, dev, build, render and i18n, with every option, its default, an example and the exit codes.">
+  <meta property="og:description" content="The xoong command: sync, convert, generate, mock, doctor, new, check, check-backend, model, backend, upgrade, dev, build, render and i18n, with every option, its default, an example and the exit codes.">
   <meta property="og:image" content="brand/mist/social-card.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="brand/mist/favicon.svg" type="image/svg+xml">
@@ -116,6 +116,7 @@
     <h2>Tools</h2>
     <a href="cli.html" aria-current="page">Command line</a>
     <a href="backend.html">Backend contract</a>
+    <a href="backend-library.html">Backend library</a>
     <a href="mock.html">Mock backend</a>
     <a href="mcp.html">MCP server</a>
     <a href="editor.html">Editor support</a>
@@ -196,6 +197,7 @@
       <h2>Tools</h2>
       <a href="cli.html" aria-current="page">Command line</a>
       <a href="backend.html">Backend contract</a>
+      <a href="backend-library.html">Backend library</a>
       <a href="mock.html">Mock backend</a>
       <a href="mcp.html">MCP server</a>
       <a href="editor.html">Editor support</a>
@@ -246,7 +248,7 @@ npx xoong <span class="tok-a">--help</span></code></pre></section>
 <tr><td><a href="#xoong-convert"><code>xoong&nbsp;convert</code></a></td><td>Turns a Postman collection, a HAR file, a .proto file with <code>google.api.http</code> or a Swagger 2 document into an OpenAPI 3.1 file to keep.</td><td>The description, nothing else</td><td>An OpenAPI file (<code>openapi.json</code> or YAML)</td></tr>
 <tr><td><a href="#xoong-mock"><code>xoong&nbsp;mock</code></a></td><td>Runs a development backend with a real SQLite database made from any API document (OpenAPI, a folder of files, a Postman collection, a HAR file, a .proto file, a JSON Schema): tables are inferred, filled from the examples and then generated rows, and what is not a table is answered from the document's examples.</td><td>An API document, a hints file (optional)</td><td>A SQLite file (<code>.xoong/mock.db</code>) and the inferred model (<code>.xoong/mock.model.json</code>); with <code>--export-model</code>, a model file</td></tr>
 <tr><td><a href="#xoong-doctor"><code>xoong&nbsp;doctor</code></a></td><td>Audits the document and says what limits xoong, with a fix for each finding.</td><td>The document, a hints file</td><td>Nothing</td></tr>
-<tr><td><a href="#xoong-new"><code>xoong&nbsp;new</code></a></td><td>Creates a project with a first list screen.</td><td>The document</td><td>A project folder</td></tr>
+<tr><td><a href="#xoong-new"><code>xoong&nbsp;new</code></a></td><td>Creates a project with every screen of a CRUD app (it runs <code>xoong generate</code>). A document without a resource gets a first list screen.</td><td>The document</td><td>A project folder</td></tr>
 <tr><td><a href="#xoong-generate"><code>xoong&nbsp;generate</code></a></td><td>Writes list, detail, new and edit screens for each resource of the API document, and the router page that joins them. An existing file is never changed (an existing page only gets the missing routes and links), and every file passes <code>xoong check</code>.</td><td>An API document, a hints file (optional), your <code>index.html</code></td><td>Route files in <code>screens/&lt;resource&gt;/</code>, and <code>index.html</code></td></tr>
 <tr><td><a href="#xoong-check"><code>xoong&nbsp;check</code></a></td><td>Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.</td><td>HTML, JavaScript and TypeScript files, <code>operations.json</code></td><td>Nothing</td></tr>
 <tr><td><a href="#xoong-upgrade"><code>xoong&nbsp;upgrade</code></a></td><td>Runs the codemods of the breaking changes between your version and this one, and shows the diff.</td><td>Your HTML, JavaScript, <code>package.json</code> and <code>xoong.config.json</code>, the lockfile</td><td>The same files, only with <code>--write</code></td></tr>
@@ -478,7 +480,7 @@ xoong mock (development only: no authentication, any origin, data in .xoong/mock
 <h2 id="xoong-dev">xoong dev</h2>
 <p>Serves the app while you work. It needs no bundler and no configuration beyond the proxy:</p>
 <ul>
-<li><strong>Static files</strong> from the root, with <code>Cache-Control: no-cache</code>. There is no live reload yet: refresh the page.</li>
+<li><strong>Static files</strong> from the root, with <code>Cache-Control: no-cache</code>. <strong>Live reload</strong> is on by default: every HTML page gets a small module that follows <code>/_xoong/reload</code> (server-sent events). A changed <code>.css</code> file is swapped in place; anything else reloads the page; a model that does not apply is shown as an overlay. <code>--no-reload</code> or <code>"reload": false</code> turns it off. <code>"reload": { "ignore": ["data/**"] }</code> keeps it on and skips those globs, so a JSON file store the backend writes does not reload the page. <code>.tmp</code> files never count as a source change. <code>xoong build</code> never writes the module.</li>
 <li><strong>An import map.</strong> An HTML page that has none gets one before its first script, listing the installed xoong packages (and those named in <code>packages</code>), so <code>import '@xoong/data'</code> works as it is.</li>
 <li><strong>TypeScript.</strong> A <code>.ts</code> file is served as JavaScript, with its types stripped (erasable syntax only: no <code>enum</code>, <code>namespace</code> or parameter properties; lines and columns stay the same). Import your own files with the <code>.ts</code> extension.</li>
 <li><strong>A data model</strong>, with <code>--model model.json</code> (or <code>"model"</code> in <code>xoong.config.json</code>): it writes <code>generated/openapi.json</code> and runs <code>sync</code>, runs <a href="#xoong-backend"><code>xoong backend</code></a> (port 8787, <code>--backend-port</code>) and proxies <code>/api</code> to it, and watches the model file. After a valid change (for example <code>xoong model add-field</code>) it writes everything again and restarts the backend, and a new column is added to the database by itself; a change that is not valid is printed and the last good model keeps running. One terminal, no proxy flags.</li>
@@ -519,7 +521,9 @@ xoong dev  http://127.0.0.1:5173   (root: /home/you/people-app)
 <li>with <code>--minify</code> (or <code>build.minify</code>), scripts, stylesheets and JSON are minified by the esbuild your project has installed (xoong does not depend on it; without it the build warns and goes on). Two risks: esbuild renames local identifiers (code that reads <code>Function.name</code> or a class's <code>name</code> sees short names), and without esbuild the flag is only a warning, so check that it is in your <code>devDependencies</code>.</li>
 <li>with <code>--bundle</code> (or <code>build.bundle</code>), that esbuild folds static imports into CSP-clean ESM. A dynamic <code>import()</code> stays its own chunk. Without esbuild the build warns and copies every module.</li>
 <li>an inline <code>&lt;script&gt;</code> is removed (it cannot run under <code>script-src 'self'</code>). <code>--inline-scripts error</code> also exits 1. JSON and JSON-LD stay. When <code>.xoong/operations.json</code> exists it is also written at <code>/operations.json</code>, and an import of the dot path is rewritten to that.</li>
+<li>each page gets one <code>&lt;script type="speculationrules"&gt;</code> (prefetch on hover or press, <code>eagerness: "moderate"</code>). <code>build.speculation</code> is <code>true</code> (default), <code>false</code> or <code>"prerender"</code>. The policy the build reports carries the block's <code>'sha256-…'</code> hash.</li>
 <li>the default still writes the files you wrote: nothing is minified or bundled unless you ask.</li>
+<li><code>--target</code> also writes what one host needs: see <a href="deploying.html">Deploying</a>.</li>
 </ul>
 <pre class="plain" data-lang="bash" tabindex="0"><code>xoong build [--root .] [--out dist] [--base /admin] [--include path]... [--exclude glob]... [--inline-scripts remove|error] [--no-preload] [--minify] [--bundle] [--offline] [--target host] [--budget KB]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
@@ -698,7 +702,7 @@ changed model.json:
 
 <h2 id="xoong-backend">xoong backend</h2>
 <p>Runs a <strong>development</strong> backend from the model: every operation of the document that <code>xoong model</code> writes, over SQLite, with validation (types, <code>required</code>, <code>maxLength</code>, <code>enum</code>, <code>unique</code>, email and URL formats; a wrong field is a <code>422</code> <code>application/problem+json</code> with a pointer per field), <code>limit</code>, <code>offset</code>, <code>sort</code> and a filter for every enum and boolean field, and the live endpoint <code>/_events</code> (a <code>patch</code> event for a changed field, <code>resync</code> for a create or a delete). It follows the <a href="backend.html">backend contract</a>, so <a href="cli.html#xoong-check-backend"><code>xoong check-backend</code></a> finds nothing to report, and every screen works against it.</p>
-<p>It is for development and says so: it listens on <code>127.0.0.1</code> only, answers any origin, has no authentication, and keeps its data in a local file. It migrates only by adding: a new column is added to the table in place (not a unique one, nor a required one with no default); for anything else it says so, and <code>--reset</code> makes the database again (the data is lost). SQLite is <code>node:sqlite</code>, so the command adds no dependency; it needs Node 22.13 or later and says what to do on an older Node. The way out to a real backend is <code>@xoong/cli/backend</code> over your own database, or the document and the SQL of <code>xoong model</code>, tested with <code>xoong check-backend</code>.</p>
+<p>It is for development and says so: it listens on <code>127.0.0.1</code> only, answers any origin, has no authentication, and keeps its data in a local file. It migrates only by adding: a new column is added to the table in place (not a unique one, nor a required one with no default); for anything else it says so, and <code>--reset</code> makes the database again (the data is lost). SQLite is <code>node:sqlite</code>, so the command adds no dependency; it needs Node 22.13 or later and says what to do on an older Node. The way out to a real backend is <a href="backend-library.html"><code>@xoong/cli/backend</code></a> over your own database, or the document and the SQL of <code>xoong model</code>, tested with <code>xoong check-backend</code>.</p>
 <pre class="plain" data-lang="bash" tabindex="0"><code>xoong backend &lt;model.json&gt; [--port 8787] [--db .xoong/dev.db] [--reset]</code></pre>
 <div class="table-wrap" tabindex="0"><table class="names">
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>

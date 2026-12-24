@@ -6,7 +6,9 @@ A single-picture version is in [architecture.html](architecture.html).
 ## 1. System context
 
 xoong sits between the browser and *your* backend. It does not replace the
-backend and contains no business logic.
+backend. It can run the rules that follow from a data model and the backend
+contract (`@xoong/cli/backend`); business rules stay in the app
+([ADR-0017](decisions/0017-backend-rules-library.md)).
 
 ```mermaid
 flowchart LR
@@ -43,9 +45,12 @@ flowchart LR
 | Controls | `@xoong/controls` | Browser | Tabs, popover, tooltip, menu, combobox, chips, tag input, carousel |
 | Rich text | `@xoong/richtext` | Browser | A small `contenteditable` editor with sanitized HTML in and out, for forms |
 | i18n | `@xoong/i18n` | Browser (+ CLI for extraction) | ICU-subset JSON catalogs, `xo-t` in markup, locale signal, `Intl` formats |
-| Tooling | `@xoong/cli` | Node (dev only) | `new`, `dev`, `build`, `sync`, `check`, `doctor`, `render`, `i18n extract|check` |
-| Server | `@xoong/server` | Any Fetch-API runtime | Static files, API proxy, TypeScript type stripping, Node adapter. The stream gateway is planned |
-| Prerendering | `@xoong/ssr` | Node | Runs the real `<xo-view>` runtime in happy-dom and writes HTML (used by `xoong render`) |
+| Tooling | `@xoong/cli` | Node (dev only) | `new`, `dev`, `build`, `sync`, `convert`, `generate`, `mock`, `check`, `doctor`, `check-backend`, `model`, `backend`, `upgrade`, `render`, `i18n extract|check`. Also `@xoong/cli/backend` |
+| Server | `@xoong/server` | Any Fetch-API runtime | Static files, API proxy, TypeScript type stripping, request-time rendering with a page cache, deploy adapters. The stream gateway is planned |
+| Prerendering and request-time rendering | `@xoong/ssr` | Node | Runs the real `<xo-view>` runtime in happy-dom (`xoong render`, `createRenderer`) |
+| Sign-in | `@xoong/auth` | Browser | Credential from the security schemes, one shared refresh, `xo-can` |
+| Offline | `@xoong/offline` | Browser | Service worker registration, write queue |
+| Observe | `@xoong/observe` | Browser | Web Vitals, window errors and `xo-error`s |
 | Testing | `@xoong/test` | Vitest | Mount screens, mock the API from `operations.json`, push live events |
 | AI | `@xoong/mcp` | Node (dev only) | MCP server over stdio: spec and docs, operations, `xoong check`, explanations of error codes, elements and attributes |
 | Editors | `@xoong/lsp` | Node (dev only) | Language server: the `xoong check` diagnostics, completion, hover |
@@ -62,7 +67,10 @@ flowchart TD
   xoong --> forms
   xoong --> cli
   ui["@xoong/ui"] --> forms["@xoong/forms"]
+  ui --> auth["@xoong/auth"]
   ui --> data["@xoong/data"]
+  auth --> data
+  auth --> core["@xoong/core"]
   forms --> data
   i18n["@xoong/i18n"] --> data
   ssr["@xoong/ssr"] --> ui
@@ -74,18 +82,22 @@ flowchart TD
   cli["@xoong/cli"] --> server["@xoong/server"]
   cli --> i18n
   cli --> core
+  server --> data
   mcp["@xoong/mcp"] --> cli
   lsp["@xoong/lsp"] --> cli
 ```
 
 The umbrella also depends on `core` and `data`, and every package above that
 reaches `core` depends on it directly too; those arrows are left out of the
-picture. `server` has no xoong dependency. `ssr` is loaded by `xoong render`
-when it is installed, not required by `cli`.
+picture. `ui` also depends on `auth`. `server` depends on `@xoong/data` for the
+page-cache invalidation rule. `ssr` is loaded by `xoong render` when it is
+installed, not required by `cli`. The runtime packages `auth`, `offline`,
+`observe` and `icons` are left out of the picture: `auth` depends on `core` and
+`data`, `offline` on `core`, and `observe` on nothing.
 
-* `core`, `data`, `forms`, `ui`, `controls`, `richtext`, `i18n` are the
-  **runtime**: ESM only, no build step required, no dependency besides other
-  xoong runtime packages.
+* `core`, `data`, `forms`, `ui`, `controls`, `richtext`, `i18n`, `auth`,
+  `offline`, `observe` are the **runtime**: ESM only, no build step required,
+  no dependency besides other xoong runtime packages (`observe` has none).
 * `cli`, `server`, `mcp`, `lsp`, `ssr`, `test` are **tooling**: they may have
   dependencies (`parse5`, `yaml`, `amaro`, `happy-dom`), but never ship to the
   browser.
@@ -104,9 +116,13 @@ xoong/
 │  ├─ controls/  # tabs, popover, tooltip, menu, combobox, chips, carousel
 │  ├─ richtext/  # small contenteditable editor
 │  ├─ i18n/      # catalogs, xo-t, locale signal
-│  ├─ cli/       # xoong new|dev|build|sync|check|doctor|render|i18n
-│  ├─ server/    # fetch-handler: static, proxy, TypeScript stripping
-│  ├─ ssr/       # prerendering in Node
+│  ├─ auth/      # sign-in from the security schemes, xo-can
+│  ├─ offline/   # service worker, write queue
+│  ├─ observe/   # Web Vitals, errors, API problems
+│  ├─ icons/     # the icon set and the xi classes
+│  ├─ cli/       # the xoong command, and @xoong/cli/backend
+│  ├─ server/    # fetch-handler: static, proxy, request-time rendering
+│  ├─ ssr/       # prerendering and request-time rendering in Node
 │  ├─ test/      # Vitest helpers
 │  ├─ mcp/       # MCP server for AI assistants
 │  ├─ lsp/       # language server
@@ -213,11 +229,11 @@ backends that cannot.
 | Styling | Light DOM + plain CSS/SCSS; tokens as custom properties; `@layer` for ordering; `@scope` for locality. See [styling.md](styling.md) |
 | Accessibility | Native elements first (`<dialog>`, `<details>`, Popover); `xoong check` lints common a11y issues |
 | Errors | Normalized from OpenAPI error schemas (RFC 9457 `problem+json` recommended); one global handler plus per-view override |
-| Auth | Token injection and refresh live in the proxy/data client config, not in screens |
+| Auth | `@xoong/auth` reads the security schemes; token injection and refresh live in the client config, not in screens. The backend still decides |
 | i18n | `@xoong/i18n`: JSON catalogs, `xo-t` in markup, locale signal. See [ADR-0010](decisions/0010-internationalization.md) |
 | Routing | `<xo-router>` in `@xoong/ui` (History API); one declaration per route |
-| SSR | `@xoong/ssr` prerenders the same Light DOM markup (`xoong render`); no hydration. Public pages first; no request-time SSR |
-| Observability | Planned: a debug mode that explains every cache hit, invalidation and patch |
+| SSR | `@xoong/ssr` prerenders the same Light DOM markup (`xoong render`); no hydration. Request-time rendering is `createRenderer` and `createHandler({ render })` ([ADR-0019](decisions/0019-request-time-rendering.md), [ADR-0032](decisions/0032-render-on-vercel-and-in-process-data.md)) |
+| Observability | `@xoong/observe` sends Web Vitals, window errors and `xo-error`s to one endpoint of the app ([ADR-0030](decisions/0030-observe.md)) |
 
 ## 10. Known risks
 

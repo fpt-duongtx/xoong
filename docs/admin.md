@@ -110,10 +110,11 @@ With `base-links`, a root-relative link inside the router (`href="/users"`) is r
   router takes over in the browser. `xoong render index.html --api http://backend --url /users/7 --out dist/users/7/index.html` renders the
   route of that URL with its data (JavaScript: `renderPage(html, { url })`); the output has the route's content, `<title>` (route
   `title`) and `<meta name="description">` (route `description`). With JavaScript on, the router replaces the prerendered content with
-  the same page, so there is no flicker and no hydration mismatch. Limits, stated plainly: this is **prerendering at build time**, not
-  request-time SSR, so the data is as fresh as the last render; you list the URLs yourself (no sitemap generation); only title and
-  description are managed per route; the server must serve the right file per path. For a public site with few, mostly static pages,
-  one HTML file per page (no router) is simpler and equally indexable.
+  the same page, so there is no flicker and no hydration mismatch. `xoong render` is **prerendering at build time**: the data is as fresh
+  as the last render, and the server must serve the right file per path. Request-time rendering is `createHandler({ render })` and
+  `vercelSSR` ([server.md](server.md)). Head data from a view also fills canonical, Open Graph and JSON-LD (`xo-from`). `sitemap.xml` and
+  `robots.txt` are routes of `@xoong/server`, or files written by `writeSitemaps` ([ADR-0034](decisions/0034-sitemap-and-robots.md)).
+  For a public site with few, mostly static pages, one HTML file per page (no router) is simpler and equally indexable.
 * **Checks.** `xoong check`: XO260 (route path), XO261 (undeclared layout), XO262 (layout without `xo-outlet`), XO263 (route parameter).
 * Not done: nested routers, route-level data loading hooks, per-route code splitting, relative paths in `navigate()` (paths are absolute under `base`).
 

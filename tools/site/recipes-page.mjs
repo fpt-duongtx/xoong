@@ -277,7 +277,7 @@ navigator.serviceWorker.register(new URL('sw.js', document.baseURI));`]])}
 <tr><td>Hidden and disabled form fields</td><td>A field that <code>xo-if</code> hides, or that is <code>disabled</code>, is still in the draft and is sent: the draft cannot tell "hidden for now" from "not applicable".</td><td>Shape the body with <code>form.serialize</code> (see Forms).</td></tr>
 <tr><td>Copying a built combobox</td><td><code>cloneNode(true)</code> of a drawn <code>&lt;xo-combobox&gt;</code> has no options: they were read from the <code>&lt;option&gt;</code> children and removed.</td><td>Clone before it is drawn (from a <code>&lt;template&gt;</code>), or set <code>options</code> on the copy.</td></tr>
 <tr><td><code>--base</code> and links</td><td><code>&lt;a href="/about"&gt;</code> is left as written (the router handles links; relative links keep working).</td><td>Use relative links in static pages, or <code>base-links</code> on the router.</td></tr>
-<tr><td>No live reload</td><td><code>xoong dev</code> serves the files fresh but does not reload the page.</td><td>Reload by hand.</td></tr>
+<tr><td>Live reload</td><td><code>xoong dev</code> reloads the page when a source file changes. A changed <code>.css</code> file is swapped in place. <code>--no-reload</code> or <code>"reload": false</code> turns it off. <code>"reload": { "ignore": ["data/**"] }</code> skips those globs, so a JSON file store the backend writes does not reload the page.</td><td>Nothing. Use the ignore globs when a write is not a source change.</td></tr>
 </tbody></table></div>
 `,
 };

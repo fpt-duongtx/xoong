@@ -116,6 +116,7 @@
     <h2>Tools</h2>
     <a href="cli.html">Command line</a>
     <a href="backend.html">Backend contract</a>
+    <a href="backend-library.html">Backend library</a>
     <a href="mock.html">Mock backend</a>
     <a href="mcp.html">MCP server</a>
     <a href="editor.html">Editor support</a>
@@ -196,6 +197,7 @@
       <h2>Tools</h2>
       <a href="cli.html">Command line</a>
       <a href="backend.html">Backend contract</a>
+      <a href="backend-library.html">Backend library</a>
       <a href="mock.html">Mock backend</a>
       <a href="mcp.html">MCP server</a>
       <a href="editor.html">Editor support</a>
@@ -226,7 +228,7 @@
 <p>You need Node 22.12 or newer. The libraries themselves have no runtime dependencies; Node is only for the tools (<code>xoong sync</code>, <code>dev</code>, <code>build</code>).</p>
 
 <h2 id="1-install">1. Install</h2>
-<p><code>@xoong/xoong</code> is one install for the runtime, the admin set and the <code>xoong</code> command. Or take single packages: <code>@xoong/core</code>, <code>@xoong/data</code>, <code>@xoong/forms</code>, <code>@xoong/ui</code>, <code>@xoong/controls</code>, <code>@xoong/richtext</code>, <code>@xoong/i18n</code>, <code>@xoong/cli</code>.</p>
+<p><code>@xoong/xoong</code> is one install for the runtime, the admin set and the <code>xoong</code> command. Or take single packages: <code>@xoong/core</code>, <code>@xoong/data</code>, <code>@xoong/forms</code>, <code>@xoong/ui</code>, <code>@xoong/controls</code>, <code>@xoong/richtext</code>, <code>@xoong/i18n</code>, <code>@xoong/cli</code>. Sign-in, offline, observe, icons, prerendering and the server are separate packages: <code>@xoong/auth</code>, <code>@xoong/offline</code>, <code>@xoong/observe</code>, <code>@xoong/icons</code>, <code>@xoong/ssr</code>, <code>@xoong/server</code>.</p>
 <xo-tabs label="Install" class="example">
   <section xo-tab="Terminal"><pre data-lang="bash" tabindex="0"><code>npm install @xoong/xoong@next</code></pre></section>
   <section xo-tab="Single packages"><pre data-lang="bash" tabindex="0"><code>npm install @xoong/core@next @xoong/data@next @xoong/ui@next @xoong/controls@next</code></pre></section>
@@ -260,7 +262,7 @@ npx xoong build <span class="tok-a">--out</span> dist       <span class="tok-c">
 </xo-tabs>
 
 <h2 id="4-a-first-screen">4. A first screen</h2>
-<p>Or let <code>xoong new</code> do steps 3 and 4: <code>npx xoong new my-app --spec openapi.json</code> creates a project with a first list screen.</p>
+<p>Or let <code>xoong new</code> do steps 3 and 4: <code>npx xoong new my-app --spec openapi.json</code> creates a project with every screen of a CRUD app (<a href="generate.html">An app from the API</a>).</p>
 <xo-tabs label="First screen" class="example">
   <section xo-tab="index.html"><pre data-lang="html" tabindex="0"><code>&lt;!doctype html&gt;
 &lt;<span class="tok-t">link</span> <span class="tok-a">rel</span>=<span class="tok-s">"stylesheet"</span> <span class="tok-a">href</span>=<span class="tok-s">"/@xoong/ui/src/xoong.css"</span>&gt;

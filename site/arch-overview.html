@@ -117,6 +117,7 @@
     <h2>Tools</h2>
     <a href="cli.html">Command line</a>
     <a href="backend.html">Backend contract</a>
+    <a href="backend-library.html">Backend library</a>
     <a href="mock.html">Mock backend</a>
     <a href="mcp.html">MCP server</a>
     <a href="editor.html">Editor support</a>
@@ -197,6 +198,7 @@
       <h2>Tools</h2>
       <a href="cli.html">Command line</a>
       <a href="backend.html">Backend contract</a>
+      <a href="backend-library.html">Backend library</a>
       <a href="mock.html">Mock backend</a>
       <a href="mcp.html">MCP server</a>
       <a href="editor.html">Editor support</a>
@@ -226,7 +228,7 @@
 <p class="lead">xoong is a stack of small packages. Each owns one job and imports only packages below it. The ones that run in the browser import nothing from outside xoong.</p>
 
 <h2 id="the-layers">The layers</h2>
-<p>The runtime is seven packages, plus <code>@xoong/xoong</code>, one package that re-exports the common ones. They are plain ES modules with no build step: the browser loads the files you installed.</p>
+<p>The runtime packages are <code>@xoong/core</code>, <code>data</code>, <code>forms</code>, <code>ui</code>, <code>i18n</code>, <code>controls</code>, <code>richtext</code>, <code>auth</code>, <code>offline</code>, <code>observe</code> and <code>icons</code>, plus <code>@xoong/xoong</code>, one package that re-exports the common ones. They are plain ES modules with no build step: the browser loads the files you installed. <code>@xoong/auth</code>, <code>offline</code> and <code>observe</code> are opt-in.</p>
 <figure class="dg-fig">
 <div class="dg-scroll" tabindex="0" role="group" aria-label="Diagram: the runtime packages as layers">
 <svg class="dg dg-md" viewBox="0 0 640 372" role="img" aria-labelledby="ov-layers-t ov-layers-d">
@@ -263,6 +265,10 @@
 <tr><td><code>@xoong/i18n</code></td><td><code>xo-t</code>, <code>t()</code>, <code>configureI18n</code>, the message format, locale-aware formats.</td></tr>
 <tr><td><code>@xoong/controls</code></td><td><code>&lt;xo-tabs&gt;</code>, <code>&lt;xo-menu&gt;</code>, <code>&lt;xo-combobox&gt;</code>, <code>&lt;xo-tags&gt;</code>, <code>&lt;xo-carousel&gt;</code>, the <code>xo-tooltip</code> attribute.</td></tr>
 <tr><td><code>@xoong/richtext</code></td><td><code>&lt;xo-richtext&gt;</code> and the HTML sanitiser it uses.</td></tr>
+<tr><td><code>@xoong/auth</code></td><td><code>configureAuth</code>, cookie, bearer and OAuth PKCE sign-in from the security schemes, one shared refresh, <code>auth</code> signals, <code>xo-can</code>.</td></tr>
+<tr><td><code>@xoong/offline</code></td><td>The write queue and <code>&lt;xo-offline-status&gt;</code>; <code>xoong build --offline</code> writes <code>sw.js</code>.</td></tr>
+<tr><td><code>@xoong/observe</code></td><td><code>observe()</code>: Web Vitals, window errors and <code>xo-error</code>s, sent in batches to one endpoint of the app's origin.</td></tr>
+<tr><td><code>@xoong/icons</code></td><td>The icon set and the <code>xi</code> classes, as CSS masks.</td></tr>
 <tr><td><code>@xoong/xoong</code></td><td>One name to install: re-exports core, data, <code>data/view</code> and ui, and carries the <code>xoong</code> command.</td></tr>
 </tbody></table></div>
 
@@ -272,9 +278,10 @@
 <thead><tr><th>Package</th><th>May import</th></tr></thead>
 <tbody>
 <tr><td><code>core</code></td><td>nothing</td></tr>
-<tr><td><code>data</code>, <code>controls</code>, <code>richtext</code></td><td><code>core</code></td></tr>
-<tr><td><code>forms</code>, <code>i18n</code></td><td><code>core</code>, <code>data</code></td></tr>
-<tr><td><code>ui</code></td><td><code>core</code>, <code>data</code>, <code>forms</code></td></tr>
+<tr><td><code>data</code>, <code>controls</code>, <code>richtext</code>, <code>offline</code></td><td><code>core</code></td></tr>
+<tr><td><code>forms</code>, <code>i18n</code>, <code>auth</code></td><td><code>core</code>, <code>data</code></td></tr>
+<tr><td><code>observe</code>, <code>icons</code></td><td>nothing</td></tr>
+<tr><td><code>ui</code></td><td><code>auth</code>, <code>core</code>, <code>data</code>, <code>forms</code></td></tr>
 </tbody></table></div>
 <p>The same test also fails when <code>data</code> imports something from <code>core</code> that is not one of its public entries (<code>@xoong/core</code>, <code>/signals</code>, <code>/closest</code>, <code>/syntax</code>), when a runtime package imports tooling (<code>cli</code>, <code>server</code>, <code>mcp</code>, <code>test</code>), and when a pure-logic module touches <code>document</code> or <code>window</code> while it loads. That last rule keeps <code>signals.js</code> and everything in <code>data</code> except <code>view.js</code> importable from plain Node, which is how the tools and the prerenderer reuse them.</p>
 <p>How does a lower package use a higher one, then? It does not: the higher package <strong>registers</strong> itself into a seam the lower one provides. Importing <code>@xoong/forms</code> calls <code>setFormEngine()</code>; importing <code>@xoong/i18n</code> calls <code>setTranslator()</code>, <code>setTextProvider()</code> and <code>setLocaleSource()</code>; the router calls <code>setParamSource()</code> and <code>setUrlSync()</code>; <code>@xoong/ui</code> calls <code>setConfirm()</code>. Without the higher package the lower one still works, with a plain default (English text, the browser's <code>confirm()</code>, the History API directly).</p>
@@ -341,13 +348,13 @@ setFormEngine({ attach: attachForm });</code></pre></section>
 <div class="table-wrap" tabindex="0"><table>
 <thead><tr><th>Package</th><th>Owns</th></tr></thead>
 <tbody>
-<tr><td><code>@xoong/cli</code></td><td>The <code>xoong</code> command: <code>sync</code>, <code>doctor</code>, <code>new</code>, <code>check</code>, <code>render</code>, <code>build</code>, <code>dev</code>, <code>i18n extract</code>, <code>i18n check</code>. Also the OpenAPI analysis and the <code>xoong check</code> rule engine.</td></tr>
-<tr><td><code>@xoong/server</code></td><td>One web-standard handler, <code>(Request) =&gt; Promise&lt;Response&gt;</code>: static files, API proxy, import map, TypeScript stripping. <code>@xoong/server/node</code> adds the Node file reader and HTTP server. It imports no other xoong package.</td></tr>
-<tr><td><code>@xoong/ssr</code></td><td><code>renderPage()</code>: prerender a page with its data, using the real <code>&lt;xo-view&gt;</code> on a happy-dom document.</td></tr>
+<tr><td><code>@xoong/cli</code></td><td>The <code>xoong</code> command: <code>sync</code>, <code>convert</code>, <code>generate</code>, <code>mock</code>, <code>doctor</code>, <code>new</code>, <code>check</code>, <code>check-backend</code>, <code>model</code>, <code>backend</code>, <code>upgrade</code>, <code>render</code>, <code>build</code>, <code>dev</code>, <code>i18n extract</code>, <code>i18n check</code>. Also the OpenAPI analysis, the <code>xoong check</code> rule engine, and <code>@xoong/cli/backend</code> (the rules of the model as a library).</td></tr>
+<tr><td><code>@xoong/server</code></td><td>One web-standard handler, <code>(Request) =&gt; Promise&lt;Response&gt;</code>: static files, API proxy, import map, TypeScript stripping, request-time rendering with a page cache, redirects, sitemap and robots. <code>@xoong/server/node</code> adds the Node file reader, HTTP server and <code>nodeRender()</code>. Adapters: <code>/cloudflare</code>, <code>/bun</code>, <code>/deno</code>, <code>/vercel</code>. It depends on <code>@xoong/data</code> for the cache invalidation rule.</td></tr>
+<tr><td><code>@xoong/ssr</code></td><td><code>renderPage()</code> for build scripts, and <code>createRenderer()</code> / <code>dataApi()</code> for request-time rendering: the real <code>&lt;xo-view&gt;</code> on a happy-dom document, in worker threads.</td></tr>
 <tr><td><code>@xoong/test</code></td><td><code>mockApi()</code> and <code>mount()</code> for screen tests.</td></tr>
 <tr><td><code>@xoong/lsp</code>, <code>@xoong/mcp</code></td><td>The same checks as <code>xoong check</code>, for editors and for AI assistants.</td></tr>
 </tbody></table></div>
-<p>The stream gateway described in older design notes is not built yet. The server package today does static files, proxy, import map and type stripping.</p>
+<p>The stream gateway described in older design notes is not built yet.</p>
 
 <h2 id="three-contracts">Three contracts</h2>
 <p><strong>Light DOM.</strong> Elements draw into the ordinary DOM, so your CSS, your tests, axe and the browser's own tools see exactly what the person sees. There is no Shadow DOM (<a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/decisions/0002-light-dom-only.md">decision record 0002</a>).</p>
@@ -360,7 +367,7 @@ setFormEngine({ attach: attachForm });</code></pre></section>
 <tbody>
 <tr><td>Development, once per API change</td><td>Node</td><td><code>xoong sync</code> reads the OpenAPI document (a file or a URL; YAML, JSON, Swagger 2.0) and writes <code>.xoong/operations.json</code>, <code>api.d.ts</code> and <code>xoong.html-data.json</code>.</td></tr>
 <tr><td>Development</td><td>Node</td><td><code>xoong dev</code> serves the files, proxies the API and strips types; <code>xoong check</code> and the language server lint screens.</td></tr>
-<tr><td>Release</td><td>Node</td><td><code>xoong build</code> writes static, strict-CSP output; <code>xoong render</code> prerenders public pages.</td></tr>
+<tr><td>Release</td><td>Node</td><td><code>xoong build</code> writes static, strict-CSP output; <code>xoong render</code> prerenders public pages; <code>@xoong/server</code> can render pages on request.</td></tr>
 <tr><td>Always</td><td>Browser</td><td>All runtime packages. <code>operations.json</code> is plain JSON that your <code>main.js</code> imports. Nothing in the browser reads OpenAPI.</td></tr>
 </tbody></table></div>
 <p>A screen at runtime: the HTML arrives; the browser upgrades each <code>xo-*</code> element whose package you imported; <code>&lt;xo-view&gt;</code> waits until the page is parsed, then asks the client for its operation; the answer lands in the store; effects write exactly the DOM nodes that read it. There is no hydration step and no tree re-render. The next pages follow each part: <a href="arch-data-flow.html">data</a>, <a href="arch-forms.html">forms</a>, <a href="arch-rendering.html">rendering</a>, <a href="arch-routing.html">routing</a>, <a href="arch-build.html">build</a>, <a href="arch-tooling.html">tooling</a>.</p>

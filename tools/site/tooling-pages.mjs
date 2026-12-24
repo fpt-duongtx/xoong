@@ -87,7 +87,7 @@ const GLANCE = {
   convert: ['Turns a Postman collection, a HAR file, a .proto file with <code>google.api.http</code> or a Swagger 2 document into an OpenAPI 3.1 file to keep.', 'The description, nothing else', 'An OpenAPI file (<code>openapi.json</code> or YAML)'],
   upgrade: ['Runs the codemods of the breaking changes between your version and this one, and shows the diff.', 'Your HTML, JavaScript, <code>package.json</code> and <code>xoong.config.json</code>, the lockfile', 'The same files, only with <code>--write</code>'],
   doctor: ['Audits the document and says what limits xoong, with a fix for each finding.', 'The document, a hints file', 'Nothing'],
-  new: ['Creates a project with a first list screen.', 'The document', 'A project folder'],
+  new: ['Creates a project with every screen of a CRUD app (it runs <code>xoong generate</code>). A document without a resource gets a first list screen.', 'The document', 'A project folder'],
   check: ['Checks screens against your API: operations that do not exist, attributes in the wrong place, missing names.', 'HTML, JavaScript and TypeScript files, <code>operations.json</code>', 'Nothing'],
   backend: ['Runs a development backend (SQLite) made from the data model: list, create, read, update and delete for every entity, validation, and live events. For development only.', 'A model file (JSON)', 'A SQLite file (<code>.xoong/dev.db</code>)'],
   'check-backend': ['Asks a running backend whether it follows the backend contract: list shape, ids, limit and sort, JSON errors, the live stream. Only GET requests.', 'A base URL, <code>operations.json</code>', 'Nothing (the backend is never written to)'],
@@ -204,6 +204,9 @@ ${table(['Rule', 'Why'], [
   ['<code>sort</code> is a field name, <code>-name</code> for descending; an unknown field is a <code>400</code>', 'The header buttons set it; the server sorts.'],
   ['A filter is a query parameter with the field\'s name', '<code>filters="status"</code> on a table sets exactly that.'],
   ['One record is <code>GET /things/{id}</code>, and <code>404</code> when it does not exist', 'A detail view shows the server\'s error as it is.'],
+  ['Optional: <code>q</code> searches, <code>counts</code> gives the number of rows per value of one field, before that field\'s own filter', '<code>filters="q:Search"</code> sets <code>q</code>; a tab can show <code>{counts.draft}</code>.'],
+  ['A record that is deleted but can be restored (soft delete) is left out of lists and is a <code>404</code>', 'A screen never shows a row the user just deleted.'],
+  ['Settings with one record (a singleton) are <code>GET</code> and <code>PUT /settings</code>, with no id', '<code>PUT</code> takes the fields to change, like <code>PATCH</code>.'],
 ])}
 <p>A response wrapped in an envelope (${c('{ code, message, data }')}) is read with the hint ${c('unwrap')} instead of changing the backend.</p>
 
@@ -212,7 +215,7 @@ ${table(['Rule', 'Why'], [
 <li>The REST path says what changed. After a mutation succeeds, every cached read whose path shares a prefix with the mutation's path is refetched, whatever the HTTP method: ${c('POST /users')}, ${c('PATCH /users/{id}')}, ${c('DELETE /users/{id}')} and ${c('POST /users/{id}/disable')} refresh the list and the record with no configuration (a ${c('DELETE')} of a record does not ask for that record again: it would answer 404).</li>
 <li><strong>Return the changed record</strong> from ${c('POST')}, ${c('PUT')} and ${c('PATCH')} (the full object). It goes into the entity store at once, so other screens update without a refetch. ${c('DELETE')} may answer ${c('204')}.</li>
 <li>An action that is not CRUD is a ${c('POST')} on a sub-path, named by its operation.</li>
-<li>A bulk action needs no bulk endpoint: a selectable table calls the single-record operation once per ticked row.</li>
+<li>A bulk action needs no bulk endpoint: a selectable table calls the single-record operation once per ticked row. When the backend has one, ${c('xo-selected="ids"')} sends one request with ${c('{ "ids": [...], ...fields }')}; it should change every record or none, and return ${c('{ items, total }')} (or ${c('204')} for a delete).</li>
 </ul>
 
 <h2>Errors</h2>
@@ -245,14 +248,14 @@ $ npx xoong check-backend http://localhost:8080 --stream /events
 5 requests (GET only), 0 errors, 0 warnings`)}
 <p>It checks the list shape, the id of every row, ${c('limit')} and ${c('sort')}, a JSON ${c('404')}, and with ${c('--stream')} the content type and first event of the live endpoint. It cannot check what needs a write: that a ${c('POST')} returns the changed record, that a ${c('422')} carries field messages. Those stay a manual checklist in ${c('docs/backend-contract.md')}.</p>
 ${table(['Code', 'Level', 'Meaning'], Object.entries(BACKEND_CODES).map(([id, [level, text]]) => [c(id), level, md(text)]))}
-<p>No backend yet? ${link('cli.html#xoong-backend', c('xoong backend model.json'))} runs a development one from a data model, and it passes this check. It is for development only. To serve the same model in production, mount ${c('createBackendHandler(model, store, options)')} from ${c('@xoong/cli/backend')} in your own server: it does what this page asks that follows from the model, over your database, and leaves authentication and business rules to your code and its ${c('beforeWrite')} and ${c('afterWrite')} hooks (${c('docs/decisions/0017-backend-rules-library.md')}).</p>
-${see(link('data.html', 'Data and tables'), link('cli.html#xoong-check-backend', 'xoong check-backend'), link('codes.html', 'Error codes'))}
+<p>No backend yet? ${link('cli.html#xoong-backend', c('xoong backend model.json'))} runs a development one from a data model, and it passes this check. It is for development only. To serve the same model in production, mount ${c('createBackendHandler(model, store, options)')} from ${c('@xoong/cli/backend')} in your own server (${link('backend-library.html', 'Backend library')}): it does what this page asks that follows from the model, over your database, and leaves authentication and business rules to your code and its ${c('beforeWrite')} and ${c('afterWrite')} hooks (${c('docs/decisions/0017-backend-rules-library.md')}).</p>
+${see(link('data.html', 'Data and tables'), link('cli.html#xoong-check-backend', 'xoong check-backend'), link('backend-library.html', 'Backend library'), link('codes.html', 'Error codes'))}
 `,
 };
 
 export const cliPage = {
   file: 'cli.html', section: 'docs', group: 'Tools', nav: 'Command line', title: 'Command line',
-  description: 'The xoong command: sync, doctor, new, check, dev, build, render and i18n, with every option, its default, an example and the exit codes.',
+  description: 'The xoong command: sync, convert, generate, mock, doctor, new, check, check-backend, model, backend, upgrade, dev, build, render and i18n, with every option, its default, an example and the exit codes.',
   body: `
 <h1>Command line</h1>
 <p class="lead">${c('xoong')} is the command that goes with the framework. It reads your OpenAPI document and writes the table of operations the runtime uses, checks your HTML screens against it, serves the app while you work, and writes static files that run under a strict Content-Security-Policy. It runs in Node, in development and in your build; none of it is sent to the browser.</p>
@@ -378,7 +381,7 @@ xoong mock (development only: no authentication, any origin, data in .xoong/mock
 <h2>xoong dev</h2>
 <p>Serves the app while you work. It needs no bundler and no configuration beyond the proxy:</p>
 <ul>
-<li><strong>Static files</strong> from the root, with ${c('Cache-Control: no-cache')}. There is no live reload yet: refresh the page.</li>
+<li><strong>Static files</strong> from the root, with ${c('Cache-Control: no-cache')}. <strong>Live reload</strong> is on by default: every HTML page gets a small module that follows ${c('/_xoong/reload')} (server-sent events). A changed ${c('.css')} file is swapped in place; anything else reloads the page; a model that does not apply is shown as an overlay. ${c('--no-reload')} or ${c('"reload": false')} turns it off. ${c('"reload": { "ignore": ["data/**"] }')} keeps it on and skips those globs, so a JSON file store the backend writes does not reload the page. ${c('.tmp')} files never count as a source change. ${c('xoong build')} never writes the module.</li>
 <li><strong>An import map.</strong> An HTML page that has none gets one before its first script, listing the installed xoong packages (and those named in ${c('packages')}), so ${c("import '@xoong/data'")} works as it is.</li>
 <li><strong>TypeScript.</strong> A ${c('.ts')} file is served as JavaScript, with its types stripped (erasable syntax only: no ${c('enum')}, ${c('namespace')} or parameter properties; lines and columns stay the same). Import your own files with the ${c('.ts')} extension.</li>
 <li><strong>A data model</strong>, with ${c('--model model.json')} (or ${c('"model"')} in ${c('xoong.config.json')}): it writes ${c('generated/openapi.json')} and runs ${c('sync')}, runs ${link('#xoong-backend', c('xoong backend'))} (port 8787, ${c('--backend-port')}) and proxies ${c('/api')} to it, and watches the model file. After a valid change (for example ${c('xoong model add-field')}) it writes everything again and restarts the backend, and a new column is added to the database by itself; a change that is not valid is printed and the last good model keeps running. One terminal, no proxy flags.</li>
@@ -405,7 +408,9 @@ xoong dev  http://127.0.0.1:5173   (root: /home/you/people-app)
 <li>with ${c('--minify')} (or ${c('build.minify')}), scripts, stylesheets and JSON are minified by the esbuild your project has installed (xoong does not depend on it; without it the build warns and goes on). Two risks: esbuild renames local identifiers (code that reads <code>Function.name</code> or a class's <code>name</code> sees short names), and without esbuild the flag is only a warning, so check that it is in your <code>devDependencies</code>.</li>
 <li>with ${c('--bundle')} (or ${c('build.bundle')}), that esbuild folds static imports into CSP-clean ESM. A dynamic ${c('import()')} stays its own chunk. Without esbuild the build warns and copies every module.</li>
 <li>an inline ${c('<script>')} is removed (it cannot run under ${c("script-src 'self'")}). ${c('--inline-scripts error')} also exits 1. JSON and JSON-LD stay. When ${c('.xoong/operations.json')} exists it is also written at ${c('/operations.json')}, and an import of the dot path is rewritten to that.</li>
+<li>each page gets one ${c('<script type="speculationrules">')} (prefetch on hover or press, ${c('eagerness: "moderate"')}). ${c('build.speculation')} is ${c('true')} (default), ${c('false')} or ${c('"prerender"')}. The policy the build reports carries the block's ${c("'sha256-…'")} hash.</li>
 <li>the default still writes the files you wrote: nothing is minified or bundled unless you ask.</li>
+<li>${c('--target')} also writes what one host needs: see ${link('deploying.html', 'Deploying')}.</li>
 </ul>
 ${reference('build')}
 <p>HTML that is not a page (a partial, a fixture, a draft) is kept out with ${c('--exclude')}; a file that a page references is still published. What the build cannot see, such as a ${c('fetch()')} of a data file or an image named in JavaScript, is added with ${c('--include')}.</p>
@@ -487,7 +492,7 @@ changed model.json:
 
 <h2>xoong backend</h2>
 <p>Runs a <strong>development</strong> backend from the model: every operation of the document that ${c('xoong model')} writes, over SQLite, with validation (types, ${c('required')}, ${c('maxLength')}, ${c('enum')}, ${c('unique')}, email and URL formats; a wrong field is a ${c('422')} ${c('application/problem+json')} with a pointer per field), ${c('limit')}, ${c('offset')}, ${c('sort')} and a filter for every enum and boolean field, and the live endpoint ${c('/_events')} (a ${c('patch')} event for a changed field, ${c('resync')} for a create or a delete). It follows the ${link('backend.html', 'backend contract')}, so ${link('cli.html#xoong-check-backend', c('xoong check-backend'))} finds nothing to report, and every screen works against it.</p>
-<p>It is for development and says so: it listens on ${c('127.0.0.1')} only, answers any origin, has no authentication, and keeps its data in a local file. It migrates only by adding: a new column is added to the table in place (not a unique one, nor a required one with no default); for anything else it says so, and ${c('--reset')} makes the database again (the data is lost). SQLite is ${c('node:sqlite')}, so the command adds no dependency; it needs Node 22.13 or later and says what to do on an older Node. The way out to a real backend is ${c('@xoong/cli/backend')} over your own database, or the document and the SQL of ${c('xoong model')}, tested with ${c('xoong check-backend')}.</p>
+<p>It is for development and says so: it listens on ${c('127.0.0.1')} only, answers any origin, has no authentication, and keeps its data in a local file. It migrates only by adding: a new column is added to the table in place (not a unique one, nor a required one with no default); for anything else it says so, and ${c('--reset')} makes the database again (the data is lost). SQLite is ${c('node:sqlite')}, so the command adds no dependency; it needs Node 22.13 or later and says what to do on an older Node. The way out to a real backend is ${link('backend-library.html', c('@xoong/cli/backend'))} over your own database, or the document and the SQL of ${c('xoong model')}, tested with ${c('xoong check-backend')}.</p>
 ${reference('backend')}
 ${term(`
 $ npx xoong backend model.json

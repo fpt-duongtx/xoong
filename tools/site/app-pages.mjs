@@ -1,6 +1,7 @@
 // The pages of the site for building a whole app: screens from the API (xoong generate), sign-in and xo-can (@xoong/auth),
-// working offline (@xoong/offline), the mock backend (xoong mock), deploying (xoong build --target) and watching a running app (@xoong/observe).
-// The longer text of each is in docs/ (generate.md, auth.md, offline.md, mock.md, deploying.md, observe.md).
+// working offline (@xoong/offline), the mock backend (xoong mock), deploying (xoong build --target), watching a running app (@xoong/observe)
+// and the backend rules library (@xoong/cli/backend).
+// The longer text of each is in docs/ (generate.md, auth.md, offline.md, mock.md, deploying.md, observe.md, backend-library.md).
 import { code, tabs, callout, esc } from './lib.mjs';
 
 const c = (s) => `<code>${esc(s)}</code>`;
@@ -204,9 +205,10 @@ ${table(['Target', 'Writes', 'Files come from', 'Renders at request time'], [
   ['<code>bun</code>', '<code>server.mjs</code>', 'the disk', 'yes'],
   ['<code>deno</code>', '<code>server.ts</code>', 'the disk', 'no'],
   ['<code>cloudflare</code>', '<code>worker.js</code>, <code>wrangler.toml</code>', 'the <code>ASSETS</code> binding', 'no'],
-  ['<code>vercel</code>', '<code>api/xoong.js</code>, <code>vercel.json</code>', 'the platform serves <code>dist/</code>; the function answers proxy routes', 'no'],
+  ['<code>vercel</code>', '<code>api/xoong.js</code>, <code>vercel.json</code>', 'the platform serves <code>dist/</code>; the function answers proxy routes', 'no (that is <code>vercelSSR</code>, written by hand)'],
 ])}
 <p>Every target sends the Content-Security-Policy of ${c('build-report.json')}, ${c('no-cache')} for pages and ${c('sw.js')}, and immutable caching for files whose name carries a content hash.</p>
+<p>${c('xoong build --target vercel')} writes a function that answers the proxy routes only. Request-time rendering on Vercel is ${c('vercelSSR')} from ${c('@xoong/server/vercel')}, written by hand: pages rendered on request, 200, 404 and 301, the build's files, the CSP and cache rules of ${c('deployHandler')}, and the sitemap and robots routes when you pass them. A public page can also carry CDN cache tags. The complete example is ${repo('examples/vercel-days')}.</p>
 
 <h2>One setting for every host</h2>
 ${code('json', `
@@ -254,4 +256,54 @@ ${table(['Event', 'Fields', 'Notes'], [
 <h2>The endpoint is part of the contract</h2>
 <p>${c('@xoong/observe/schema')} exports the JSON Schema of the batch, and the guide gives the OpenAPI operation to add to your document: the backend validates the batch like any other request and ${c('xoong check-backend')} can test it. The same origin only, so the CSP needs nothing new. The guide also has recipes for writing the events to a table and for forwarding them to an OpenTelemetry collector.</p>
 ${callout('info', `Not in scope: dashboards, alerting, session replay, source-map upload and tracing. The full text is ${repo('docs/observe.md')}; the decision is ${repo('docs/decisions/0030-observe.md')}.`)}`,
+};
+
+export const backendLibraryPage = {
+  file: 'backend-library.html', section: 'docs', group: 'Tools', nav: 'Backend library', title: 'Backend rules library',
+  description: '@xoong/cli/backend: createBackendHandler over a store you give it, the validation and CRUD rules of the model, hooks for business rules, and the scaling limits of ADR-0017.',
+  body: `
+<h1>Backend rules library</h1>
+<p class="lead">${c('xoong backend')} is a development server. To serve the same ${c('model.json')} in production, mount ${c('createBackendHandler(model, store, options)')} from ${c('@xoong/cli/backend')} in the server you already have. The library holds what follows from the model and the <a href="backend.html">backend contract</a>. Authentication, CSRF, permissions, audit and a rule about another record or about the person asking stay in your code.</p>
+${tabs('Mount the handler', [['JavaScript', 'js', `
+import { createBackendHandler } from '@xoong/cli/backend';
+
+const handle = createBackendHandler(model, store, {
+  context: async (request) => ({ userId: (await yourSession(request)).userId }),
+  hooks: { afterWrite: async ({ entity, action, record, db }) => { /* other records, same transaction */ } },
+  onEvent: (event) => { /* patch or resync, after the write commits */ },
+  basePath: '/api',
+});
+// const response = (await handle(request)) ?? yourOtherRoutes(request);`]])}
+<p>${c('createBackendHandler')} returns ${c('(request) => Promise<Response | null>')}. ${c('null')} means the path is not in the model, so your own routes sit in front or behind. The handler opens no port and sets no CORS header. It loads none of the command line's dependencies and needs no database driver. ${c('options.context(request)')} is how the app passes the user and the session: xoong never reads a cookie or a header itself. Run authentication before you call the handler. ${c('basePath')} is a prefix such as ${c('/api')}. Errors are RFC 9457 ${c('application/problem+json')} with a pointer per field (${c('#/title/en')} nested). A body over 1 MB is a ${c('413')}.</p>
+<p>The 0.0.64 form ${c('createBackendHandler(model, db)')} with a ${c('node:sqlite')} database, from ${c('@xoong/cli')}, still returns ${c('{ handler, close }')} and prints a deprecation warning once. It goes away in 0.1. Use ${c('@xoong/cli/backend')} and ${c('createSqliteStore(model, db)')}; the codemod is ${c('0.0.65-backend-handler-store')}.</p>
+
+<h2>The store is a port</h2>
+${table(['Method', 'What it does'], [
+  ['<code>list(entity)</code>', 'Every row of the entity'],
+  ['<code>get(entity, id)</code>', 'One row, or null. <code>id</code> is the id, the key (parts joined with <code>/</code>), or <code>"singleton"</code>'],
+  ['<code>insert</code>, <code>update</code>, <code>remove</code>', 'Write a row. An integer id is the store\'s to give when the row has none'],
+  ['<code>transaction(fn)</code>', 'Optional. Without it, a failed write is undone by the library'],
+])}
+<p>${c('@xoong/cli/backend')} also exports ${c('createMemoryStore(model)')} (tests and prototypes: it copies every table on each write) and ${c('createSqliteStore(model, db)')} (a ${c('node:sqlite')} ${c('DatabaseSync')}; Node 22.13 or later). An app with Drizzle, Prisma or plain SQL writes the five methods. With Drizzle, each method is one query on the table of the entity (${repo('docs/database.md')}).</p>
+
+<h2>Validation and CRUD</h2>
+<p>Lists return ${c('{ items, total }')} with ${c('limit')} (default 50, at most 200), ${c('offset')}, ${c('sort')} (a ${c('400')} on an unknown field), filters on enum, boolean and ref fields, ${c('q')} over ${c('search')}, and ${c('counts')} per value of an enum. The library checks types, ${c('required')}, ${c('maxLength')}, ${c('enum')}, formats, object and list fields, ${c('unique')} and unique lists (also across a bulk batch), and that a reference points at a live record. ${c('onDelete')} applies on soft and hard deletes. The backend owns ${c('id')}, ${c('createdAt')} and ${c('updatedAt')}: a value sent for them is ignored. ${c('"softDelete": true')} hides the record; ${c('"singleton": true')} is ${c('GET')} and ${c('PUT')} with no id. Named writes of one record (${c('set')}, ${c('copy')}, ${c('delete')}) and ${c('bulk')} (${c('set')} or ${c('delete')} on every record of ${c('ids')}, all or none) are declared in the model. There are no conditions, no other entities, and no context in the model: ${c('validateModel')} refuses ${c('also')} and ${c('{context.x}')} and names ${c('afterWrite')} as the fix.</p>
+
+<h2>Hooks</h2>
+<ul>
+<li>${c('beforeWrite({ entity, action, body, current, context })')} runs before every write: create, update, delete, a named write (its name) and each record of a bulk write. It returns a new body or throws a ${c('BackendError')} (or any error with ${c('status')} and ${c('errors')} or ${c('fields')}).</li>
+<li>${c('afterWrite({ entity, action, record, previous, context, db })')} runs after the write, in the same transaction. A throw undoes the whole write. ${c('db')} reads and writes other records through the same rules, without running the hooks again.</li>
+<li>${c('upload({ entity, request, context })')} reads a file for an entity with ${c('"upload": true')} and returns the fields of the record, or a ${c('Response')}. The path is ${c('POST /<path>/upload')}.</li>
+</ul>
+<p>A hook error with a ${c('status')} of 500 or more is logged. The client gets a general message. ${c('onEvent')} runs after the commit; a listener that throws is logged and ignored.</p>
+
+<h2>Scaling limits</h2>
+<p>These are recorded in ${repo('docs/decisions/0017-backend-rules-library.md')}.</p>
+<ul>
+<li>The handler loads every row of an entity to filter and sort. The same full scan applies to writes: a write that touches a ${c('unique')} field or a unique list reads every row of that entity, and a delete reads every row of each entity that references the deleted one. A hook's ${c('db.list')} reads the whole entity too.</li>
+<li>Writes are serialized by one queue per handler instance. Two handler instances over one database are not serialized by the library. With ${c('createSqliteStore')} the second instance fails to begin its transaction (a ${c('500')}), so give one database one handler.</li>
+<li>${c('createMemoryStore')} copies every table on each write and scans for the next integer id. It is not for a table of many thousand rows.</li>
+<li>A store without ${c('transaction')} serializes writes in one process; two processes over one database need a store with transactions.</li>
+</ul>
+${callout('info', `Not in this library: authentication, sessions, CSRF, permissions, audit, rate limits, file storage, migrations, conditions in the model, computed fields, and a query language. The full text is ${repo('docs/backend-library.md')}; the decision is ${repo('docs/decisions/0017-backend-rules-library.md')}.`)}`,
 };
