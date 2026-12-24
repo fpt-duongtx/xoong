@@ -116,6 +116,7 @@
     <h2>Tools</h2>
     <a href="cli.html">Command line</a>
     <a href="backend.html">Backend contract</a>
+    <a href="backend-library.html">Backend library</a>
     <a href="mock.html">Mock backend</a>
     <a href="mcp.html">MCP server</a>
     <a href="editor.html">Editor support</a>
@@ -196,6 +197,7 @@
       <h2>Tools</h2>
       <a href="cli.html">Command line</a>
       <a href="backend.html">Backend contract</a>
+      <a href="backend-library.html">Backend library</a>
       <a href="mock.html">Mock backend</a>
       <a href="mcp.html">MCP server</a>
       <a href="editor.html">Editor support</a>
@@ -243,9 +245,10 @@ node server.mjs</code></pre></section>
 <tr><td><code>bun</code></td><td><code>server.mjs</code></td><td>the disk</td><td>yes</td></tr>
 <tr><td><code>deno</code></td><td><code>server.ts</code></td><td>the disk</td><td>no</td></tr>
 <tr><td><code>cloudflare</code></td><td><code>worker.js</code>, <code>wrangler.toml</code></td><td>the <code>ASSETS</code> binding</td><td>no</td></tr>
-<tr><td><code>vercel</code></td><td><code>api/xoong.js</code>, <code>vercel.json</code></td><td>the platform serves <code>dist/</code>; the function answers proxy routes</td><td>no</td></tr>
+<tr><td><code>vercel</code></td><td><code>api/xoong.js</code>, <code>vercel.json</code></td><td>the platform serves <code>dist/</code>; the function answers proxy routes</td><td>no (that is <code>vercelSSR</code>, written by hand)</td></tr>
 </tbody></table></div>
 <p>Every target sends the Content-Security-Policy of <code>build-report.json</code>, <code>no-cache</code> for pages and <code>sw.js</code>, and immutable caching for files whose name carries a content hash.</p>
+<p><code>xoong build --target vercel</code> writes a function that answers the proxy routes only. Request-time rendering on Vercel is <code>vercelSSR</code> from <code>@xoong/server/vercel</code>, written by hand: pages rendered on request, 200, 404 and 301, the build's files, the CSP and cache rules of <code>deployHandler</code>, and the sitemap and robots routes when you pass them. A public page can also carry CDN cache tags. The complete example is <a href="https://github.com/fpt-duongtx/xoong/blob/main/examples/vercel-days"><code>examples/vercel-days</code></a>.</p>
 
 <h2 id="one-setting-for-every-host">One setting for every host</h2>
 <pre data-lang="json" tabindex="0"><code>{

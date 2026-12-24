@@ -9,7 +9,7 @@ import { benchmarksPage, homeBenchmarks } from './benchmarks-page.mjs';
 import { iconsPage } from './icons-page.mjs';
 import { cliPage, backendPage, mcpPage, editorPage, codesPage } from './tooling-pages.mjs';
 import { referencePage } from './reference-page.mjs';
-import { generatePage, authPage, offlinePage, mockPage, deployPage, observePage } from './app-pages.mjs';
+import { generatePage, authPage, offlinePage, mockPage, deployPage, observePage, backendLibraryPage } from './app-pages.mjs';
 
 /** The inside of a page of the design kit (design/brand-kit/<file>): its content column with the icon sprite it uses; the crumbs are made by the layout. */
 const kit = (file) => {
@@ -265,7 +265,7 @@ ${example({
 <h2>Where to go next</h2>
 <ul>
   <li><a href="install.html">Install</a> xoong and start a project in a few commands.</li>
-  <li>Read <a href="how-it-works.html">how it works</a>, then the guides: <a href="data.html">data and tables</a>, <a href="forms.html">forms</a>, <a href="controls.html">controls</a>, <a href="richtext.html">rich text</a> and <a href="styling.html">styling</a>.</li>
+  <li>Read <a href="how-it-works.html">how it works</a>, then the guides: <a href="data.html">data and tables</a>, <a href="forms.html">forms</a>, <a href="controls.html">controls</a>, <a href="richtext.html">rich text</a>, <a href="styling.html">styling</a>, <a href="generate.html">an app from the API</a>, <a href="auth.html">sign-in</a>, <a href="deploying.html">deploying</a> and the <a href="backend-library.html">backend library</a>.</li>
   <li>Open the <a href="demo.html">live demo</a>, a small admin screen, or the full pages: an <a href="live-admin.html">admin</a> and a <a href="live-landing.html">landing page</a>.</li>
 </ul>`,
   },
@@ -279,7 +279,7 @@ ${callout('note', 'xoong is on npm under the tag next while it is 0.0.x: the API
 <p>You need Node 22.12 or newer. The libraries themselves have no runtime dependencies; Node is only for the tools (<code>xoong sync</code>, <code>dev</code>, <code>build</code>).</p>
 
 <h2>1. Install</h2>
-<p><code>@xoong/xoong</code> is one install for the runtime, the admin set and the <code>xoong</code> command. Or take single packages: <code>@xoong/core</code>, <code>@xoong/data</code>, <code>@xoong/forms</code>, <code>@xoong/ui</code>, <code>@xoong/controls</code>, <code>@xoong/richtext</code>, <code>@xoong/i18n</code>, <code>@xoong/cli</code>.</p>
+<p><code>@xoong/xoong</code> is one install for the runtime, the admin set and the <code>xoong</code> command. Or take single packages: <code>@xoong/core</code>, <code>@xoong/data</code>, <code>@xoong/forms</code>, <code>@xoong/ui</code>, <code>@xoong/controls</code>, <code>@xoong/richtext</code>, <code>@xoong/i18n</code>, <code>@xoong/cli</code>. Sign-in, offline, observe, icons, prerendering and the server are separate packages: <code>@xoong/auth</code>, <code>@xoong/offline</code>, <code>@xoong/observe</code>, <code>@xoong/icons</code>, <code>@xoong/ssr</code>, <code>@xoong/server</code>.</p>
 ${tabs('Install', [['Terminal', 'bash', `
 npm install @xoong/xoong@next`], ['Single packages', 'bash', `
 npm install @xoong/core@next @xoong/data@next @xoong/ui@next @xoong/controls@next`]])}
@@ -313,7 +313,7 @@ npx xoong build --out dist       # static output for strict-CSP hosting`],
 ])}
 
 <h2>4. A first screen</h2>
-<p>Or let <code>xoong new</code> do steps 3 and 4: <code>npx xoong new my-app --spec openapi.json</code> creates a project with a first list screen.</p>
+<p>Or let <code>xoong new</code> do steps 3 and 4: <code>npx xoong new my-app --spec openapi.json</code> creates a project with every screen of a CRUD app (<a href="generate.html">An app from the API</a>).</p>
 ${tabs('First screen', [
   ['index.html', 'html', `
 <!doctype html>
@@ -371,7 +371,7 @@ const created = await getClient().mutate('createPerson', {}, { name: 'Ada', emai
 ])}
 
 <h2>Pages</h2>
-<p><code>&lt;xo-router&gt;</code> is a declarative History-API router with nested layouts, guards and a "leave this page?" question for unsaved forms. Public pages stay one HTML file each and can be prerendered with <code>@xoong/ssr</code>.</p>
+<p><code>&lt;xo-router&gt;</code> is a declarative History-API router with nested layouts, guards and a "leave this page?" question for unsaved forms. Public pages stay one HTML file each and can be prerendered with <code>@xoong/ssr</code>, or rendered on request with <code>@xoong/server</code> (<a href="arch-build.html">Build and delivery</a>).</p>
 ${tabs('Router', [['HTML', 'html', `
 <xo-router base="/admin">
   <template xo-layout="shell">
@@ -402,15 +402,18 @@ await setLocale('vi');`]])}
 <div class="table-wrap"><table>
 <thead><tr><th>Package</th><th>What it is</th><th>Budget</th></tr></thead>
 <tbody>
-<tr><td><code>@xoong/core</code></td><td>Signals, <code>html</code> templates, <code>XoElement</code>, <code>XoControl</code></td><td>5.9 KB</td></tr>
-<tr><td><code>@xoong/data</code></td><td>Typed client, entity store, <code>&lt;xo-view&gt;</code>, live updates</td><td>19.8 KB</td></tr>
+<tr><td><code>@xoong/core</code></td><td>Signals, <code>html</code> templates, <code>XoElement</code>, <code>XoControl</code></td><td>7.1 KB</td></tr>
+<tr><td><code>@xoong/data</code></td><td>Typed client, entity store, <code>&lt;xo-view&gt;</code>, live updates</td><td>22.2 KB</td></tr>
 <tr><td><code>@xoong/forms</code></td><td>Form model and binder: validation, arrays, dirty state</td><td>9.5 KB</td></tr>
-<tr><td><code>@xoong/ui</code></td><td><code>xoong.css</code> tokens, table, generated form, dialogs (confirm, alert, prompt), toast, router</td><td>13.1 KB</td></tr>
-<tr><td><code>@xoong/controls</code></td><td>Tabs, menu, tooltip, combobox, tags, carousel, switch, date, time, slider, stepper, password, copy, image, theme toggle, file, accordion, popover, consent, command, chart</td><td>37 KB</td></tr>
-<tr><td><code>@xoong/richtext</code></td><td>Sanitised rich text editor</td><td>8.5 KB</td></tr>
+<tr><td><code>@xoong/ui</code></td><td><code>xoong.css</code> tokens, table, generated form, dialogs (confirm, alert, prompt), toast, router</td><td>15.1 KB</td></tr>
+<tr><td><code>@xoong/controls</code></td><td>Tabs, menu, tooltip, combobox, tags, carousel, switch, date, time, slider, stepper, password, copy, image, theme toggle, file, accordion, popover, consent, command, chart</td><td>38 KB</td></tr>
+<tr><td><code>@xoong/richtext</code></td><td>Sanitised rich text editor</td><td>15 KB</td></tr>
 <tr><td><code>@xoong/i18n</code></td><td>Catalogs, ICU-subset messages, <code>xo-t</code></td><td>5.7 KB</td></tr>
-<tr><td><code>@xoong/cli</code></td><td><code>sync</code>, <code>check</code>, <code>dev</code>, <code>build</code>, <code>render</code>, <code>i18n</code></td><td>tools</td></tr>
-<tr><td><code>@xoong/test</code>, <code>mcp</code>, <code>lsp</code>, <code>ssr</code>, <code>server</code></td><td>Mock API and screens for Vitest, an MCP server, editor support, prerendering, the dev and build server</td><td>tools</td></tr>
+<tr><td><code>@xoong/auth</code></td><td>Sign-in from the security schemes, <code>xo-can</code></td><td>4.8 KB</td></tr>
+<tr><td><code>@xoong/offline</code></td><td>Service worker registration, write queue, <code>&lt;xo-offline-status&gt;</code></td><td>3.5 KB</td></tr>
+<tr><td><code>@xoong/observe</code></td><td>Web Vitals, window errors and API problems</td><td>2.5 KB</td></tr>
+<tr><td><code>@xoong/cli</code></td><td><code>sync</code>, <code>check</code>, <code>dev</code>, <code>build</code>, <code>render</code>, <code>i18n</code>, and the rest of the command line</td><td>tools</td></tr>
+<tr><td><code>@xoong/test</code>, <code>mcp</code>, <code>lsp</code>, <code>ssr</code>, <code>server</code>, <code>icons</code></td><td>Mock API and screens for Vitest, an MCP server, editor support, prerendering and request-time rendering, the server, the icon set</td><td>tools</td></tr>
 </tbody></table></div>`,
   },
   // ------------------------------------------------------------------------------------------------------------------------------
@@ -436,6 +439,7 @@ ${example({ label: 'xo-table', preview: TABLE })}
 <tr><td><code>filters</code></td><td><code>name:Search by name</code>: a search box that sets that query parameter</td></tr>
 <tr><td><code>selectable</code></td><td>A checkbox per row; <code>slot="bulk"</code> buttons run once per ticked row</td></tr>
 <tr><td><code>page-size</code></td><td>Sets <code>limit</code> and shows Previous and Next (<code>offset</code>)</td></tr>
+<tr><td><code>export</code></td><td>An Export button that downloads the ticked rows, or every page of the list, as CSV (<code>export="people.csv"</code>)</td></tr>
 <tr><td><code>empty</code></td><td>The text shown when there are no rows</td></tr>
 </tbody></table>
 
@@ -826,6 +830,7 @@ ${tabs('Shell', [['HTML', 'html', `
   recipesPage,
   cliPage,
   backendPage,
+  backendLibraryPage,
   mockPage,
   mcpPage,
   editorPage,

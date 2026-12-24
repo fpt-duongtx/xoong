@@ -87,7 +87,7 @@ const overview = {
 <p class="lead">xoong is a stack of small packages. Each owns one job and imports only packages below it. The ones that run in the browser import nothing from outside xoong.</p>
 
 <h2>The layers</h2>
-<p>The runtime is seven packages, plus ${c('@xoong/xoong')}, one package that re-exports the common ones. They are plain ES modules with no build step: the browser loads the files you installed.</p>
+<p>The runtime packages are ${c('@xoong/core')}, ${c('data')}, ${c('forms')}, ${c('ui')}, ${c('i18n')}, ${c('controls')}, ${c('richtext')}, ${c('auth')}, ${c('offline')}, ${c('observe')} and ${c('icons')}, plus ${c('@xoong/xoong')}, one package that re-exports the common ones. They are plain ES modules with no build step: the browser loads the files you installed. ${c('@xoong/auth')}, ${c('offline')} and ${c('observe')} are opt-in.</p>
 ${overviewLayers}
 <table>
 <thead><tr><th>Package</th><th>Owns</th></tr></thead>
@@ -99,6 +99,10 @@ ${overviewLayers}
 <tr><td>${c('@xoong/i18n')}</td><td>${c('xo-t')}, ${c('t()')}, ${c('configureI18n')}, the message format, locale-aware formats.</td></tr>
 <tr><td>${c('@xoong/controls')}</td><td>${c('<xo-tabs>')}, ${c('<xo-menu>')}, ${c('<xo-combobox>')}, ${c('<xo-tags>')}, ${c('<xo-carousel>')}, the ${c('xo-tooltip')} attribute.</td></tr>
 <tr><td>${c('@xoong/richtext')}</td><td>${c('<xo-richtext>')} and the HTML sanitiser it uses.</td></tr>
+<tr><td>${c('@xoong/auth')}</td><td>${c('configureAuth')}, cookie, bearer and OAuth PKCE sign-in from the security schemes, one shared refresh, ${c('auth')} signals, ${c('xo-can')}.</td></tr>
+<tr><td>${c('@xoong/offline')}</td><td>The write queue and ${c('<xo-offline-status>')}; ${c('xoong build --offline')} writes ${c('sw.js')}.</td></tr>
+<tr><td>${c('@xoong/observe')}</td><td>${c('observe()')}: Web Vitals, window errors and ${c('xo-error')}s, sent in batches to one endpoint of the app's origin.</td></tr>
+<tr><td>${c('@xoong/icons')}</td><td>The icon set and the ${c('xi')} classes, as CSS masks.</td></tr>
 <tr><td>${c('@xoong/xoong')}</td><td>One name to install: re-exports core, data, ${c('data/view')} and ui, and carries the ${c('xoong')} command.</td></tr>
 </tbody></table>
 
@@ -108,9 +112,10 @@ ${overviewLayers}
 <thead><tr><th>Package</th><th>May import</th></tr></thead>
 <tbody>
 <tr><td>${c('core')}</td><td>nothing</td></tr>
-<tr><td>${c('data')}, ${c('controls')}, ${c('richtext')}</td><td>${c('core')}</td></tr>
-<tr><td>${c('forms')}, ${c('i18n')}</td><td>${c('core')}, ${c('data')}</td></tr>
-<tr><td>${c('ui')}</td><td>${c('core')}, ${c('data')}, ${c('forms')}</td></tr>
+<tr><td>${c('data')}, ${c('controls')}, ${c('richtext')}, ${c('offline')}</td><td>${c('core')}</td></tr>
+<tr><td>${c('forms')}, ${c('i18n')}, ${c('auth')}</td><td>${c('core')}, ${c('data')}</td></tr>
+<tr><td>${c('observe')}, ${c('icons')}</td><td>nothing</td></tr>
+<tr><td>${c('ui')}</td><td>${c('auth')}, ${c('core')}, ${c('data')}, ${c('forms')}</td></tr>
 </tbody></table>
 <p>The same test also fails when ${c('data')} imports something from ${c('core')} that is not one of its public entries (${c('@xoong/core')}, ${c('/signals')}, ${c('/closest')}, ${c('/syntax')}), when a runtime package imports tooling (${c('cli')}, ${c('server')}, ${c('mcp')}, ${c('test')}), and when a pure-logic module touches ${c('document')} or ${c('window')} while it loads. That last rule keeps ${c('signals.js')} and everything in ${c('data')} except ${c('view.js')} importable from plain Node, which is how the tools and the prerenderer reuse them.</p>
 <p>How does a lower package use a higher one, then? It does not: the higher package <strong>registers</strong> itself into a seam the lower one provides. Importing ${c('@xoong/forms')} calls ${c('setFormEngine()')}; importing ${c('@xoong/i18n')} calls ${c('setTranslator()')}, ${c('setTextProvider()')} and ${c('setLocaleSource()')}; the router calls ${c('setParamSource()')} and ${c('setUrlSync()')}; ${c('@xoong/ui')} calls ${c('setConfirm()')}. Without the higher package the lower one still works, with a plain default (English text, the browser's ${c('confirm()')}, the History API directly).</p>
@@ -123,13 +128,13 @@ ${overviewTooling}
 <table>
 <thead><tr><th>Package</th><th>Owns</th></tr></thead>
 <tbody>
-<tr><td>${c('@xoong/cli')}</td><td>The ${c('xoong')} command: ${c('sync')}, ${c('doctor')}, ${c('new')}, ${c('check')}, ${c('render')}, ${c('build')}, ${c('dev')}, ${c('i18n extract')}, ${c('i18n check')}. Also the OpenAPI analysis and the ${c('xoong check')} rule engine.</td></tr>
-<tr><td>${c('@xoong/server')}</td><td>One web-standard handler, ${c('(Request) => Promise<Response>')}: static files, API proxy, import map, TypeScript stripping. ${c('@xoong/server/node')} adds the Node file reader and HTTP server. It imports no other xoong package.</td></tr>
-<tr><td>${c('@xoong/ssr')}</td><td>${c('renderPage()')}: prerender a page with its data, using the real ${c('<xo-view>')} on a happy-dom document.</td></tr>
+<tr><td>${c('@xoong/cli')}</td><td>The ${c('xoong')} command: ${c('sync')}, ${c('convert')}, ${c('generate')}, ${c('mock')}, ${c('doctor')}, ${c('new')}, ${c('check')}, ${c('check-backend')}, ${c('model')}, ${c('backend')}, ${c('upgrade')}, ${c('render')}, ${c('build')}, ${c('dev')}, ${c('i18n extract')}, ${c('i18n check')}. Also the OpenAPI analysis, the ${c('xoong check')} rule engine, and ${c('@xoong/cli/backend')} (the rules of the model as a library).</td></tr>
+<tr><td>${c('@xoong/server')}</td><td>One web-standard handler, ${c('(Request) => Promise<Response>')}: static files, API proxy, import map, TypeScript stripping, request-time rendering with a page cache, redirects, sitemap and robots. ${c('@xoong/server/node')} adds the Node file reader, HTTP server and ${c('nodeRender()')}. Adapters: ${c('/cloudflare')}, ${c('/bun')}, ${c('/deno')}, ${c('/vercel')}. It depends on ${c('@xoong/data')} for the cache invalidation rule.</td></tr>
+<tr><td>${c('@xoong/ssr')}</td><td>${c('renderPage()')} for build scripts, and ${c('createRenderer()')} / ${c('dataApi()')} for request-time rendering: the real ${c('<xo-view>')} on a happy-dom document, in worker threads.</td></tr>
 <tr><td>${c('@xoong/test')}</td><td>${c('mockApi()')} and ${c('mount()')} for screen tests.</td></tr>
 <tr><td>${c('@xoong/lsp')}, ${c('@xoong/mcp')}</td><td>The same checks as ${c('xoong check')}, for editors and for AI assistants.</td></tr>
 </tbody></table>
-<p>The stream gateway described in older design notes is not built yet. The server package today does static files, proxy, import map and type stripping.</p>
+<p>The stream gateway described in older design notes is not built yet.</p>
 
 <h2>Three contracts</h2>
 <p><strong>Light DOM.</strong> Elements draw into the ordinary DOM, so your CSS, your tests, axe and the browser's own tools see exactly what the person sees. There is no Shadow DOM (<a href="https://github.com/fpt-duongtx/xoong/blob/main/docs/decisions/0002-light-dom-only.md">decision record 0002</a>).</p>
@@ -142,7 +147,7 @@ ${overviewTooling}
 <tbody>
 <tr><td>Development, once per API change</td><td>Node</td><td>${c('xoong sync')} reads the OpenAPI document (a file or a URL; YAML, JSON, Swagger 2.0) and writes ${c('.xoong/operations.json')}, ${c('api.d.ts')} and ${c('xoong.html-data.json')}.</td></tr>
 <tr><td>Development</td><td>Node</td><td>${c('xoong dev')} serves the files, proxies the API and strips types; ${c('xoong check')} and the language server lint screens.</td></tr>
-<tr><td>Release</td><td>Node</td><td>${c('xoong build')} writes static, strict-CSP output; ${c('xoong render')} prerenders public pages.</td></tr>
+<tr><td>Release</td><td>Node</td><td>${c('xoong build')} writes static, strict-CSP output; ${c('xoong render')} prerenders public pages; ${c('@xoong/server')} can render pages on request.</td></tr>
 <tr><td>Always</td><td>Browser</td><td>All runtime packages. ${c('operations.json')} is plain JSON that your ${c('main.js')} imports. Nothing in the browser reads OpenAPI.</td></tr>
 </tbody></table>
 <p>A screen at runtime: the HTML arrives; the browser upgrades each ${c('xo-*')} element whose package you imported; ${c('<xo-view>')} waits until the page is parsed, then asks the client for its operation; the answer lands in the store; effects write exactly the DOM nodes that read it. There is no hydration step and no tree re-render. The next pages follow each part: <a href="arch-data-flow.html">data</a>, <a href="arch-forms.html">forms</a>, <a href="arch-rendering.html">rendering</a>, <a href="arch-routing.html">routing</a>, <a href="arch-build.html">build</a>, <a href="arch-tooling.html">tooling</a>.</p>
@@ -1054,7 +1059,7 @@ ${layoutBoxes}
 <li><strong>Route params.</strong> The router tells ${c('<xo-view>')} how to read them (${c('setParamSource')}). ${c('p-id=":id"')} takes ${c('id')} from the current location when the view starts. A view that starts before the router has (the order elements were defined) waits until the router is ready.</li>
 <li><strong>Query params.</strong> ${c('p-id="?id"')} reads the page URL. A view with ${c('url-params="status,q"')} keeps those params in the query string, and the router carries the write (${c('setUrlSync')}): it updates the address, adds a history entry for a click and replaces it for typing, and does not render the route again. Back and Forward over such a change do render the route again, and the new views read their params from the URL.</li>
 <li><strong>Authentication.</strong> A 401 is the data layer's to detect and the router's to answer: ${c('configure({ onUnauthorized: () => router.navigate("/login") })')}. Guards are plain functions, not markup, so there is one way to write one.</li>
-<li><strong>Prerendering.</strong> ${c('xoong render page.html --url /users/7')} renders the route of that URL, with its title and description. See <a href="arch-build.html">Build and delivery</a>.</li>
+<li><strong>Prerendering and request time.</strong> ${c('xoong render page.html --url /users/7')} renders the route of that URL, with its title and description. Pages that depend on the visitor or on a URL parameter can be rendered on request with ${c('createHandler({ render })')}. A page without a router names its URL with ${c('<meta name="xo-pattern">')}. See <a href="arch-build.html">Build and delivery</a>.</li>
 </ul>
 <p>Not yet: nested routers, route-level data loading hooks, per-route code splitting, and relative paths in ${c('navigate()')}.</p>
 
@@ -1134,14 +1139,14 @@ npx xoong build --out dist --base /admin --include data --include img
 npx xoong render index.html --api http://localhost:8080 --out dist/index.html`;
 
 const BUDGETS = `
-const budgetKb = { core: 5.6, data: 17.2, forms: 9.5, i18n: 5, ui: 10, controls: 9.5, richtext: 8.5 };`;
+const budgetKb = { auth: 4.8, core: 7.1, data: 22.2, forms: 9.5, i18n: 5.7, ui: 15.1, controls: 38, richtext: 15, offline: 3.5, observe: 2.5 };`;
 
 const build = {
   file: 'arch-build.html', section: 'docs', group: 'Architecture', nav: 'Build and delivery', title: 'Build and delivery',
-  description: 'How xoong dev serves your app, what xoong build changes, the strict CSP model, prerendering with @xoong/ssr, and the size budgets the tests guard.',
+  description: 'How xoong dev serves your app, what xoong build changes, the strict CSP model, prerendering and request-time rendering with @xoong/ssr, and the size budgets the tests guard.',
   body: `
 <h1>Build and delivery</h1>
-<p class="lead">There are three ways to run a xoong app: serve it with ${c('xoong dev')} while you work, ship the static files that ${c('xoong build')} writes, or prerender public pages. The runtime needs no bundler in any of them.</p>
+<p class="lead">There are several ways to run a xoong app: serve it with ${c('xoong dev')} while you work, ship the static files that ${c('xoong build')} writes, prerender public pages, or render pages on request with ${c('@xoong/server')}. The runtime needs no bundler in any of them.</p>
 
 <h2>Development: xoong dev</h2>
 <p>${c('xoong dev')} is ${c('@xoong/server')} wired to your folder. One web-standard handler does all of it, and file access is injected, so the handler imports no Node module.</p>
@@ -1153,7 +1158,7 @@ ${tabs('Config and commands', [['xoong.config.json', 'json', DEV_CONFIG], ['Term
 <li><strong>Safety.</strong> Files come only from under the root; paths that escape it are refused. Dot folders are refused too, except ${c('.xoong')} and ${c('.well-known')}, so ${c('.env')} and ${c('.git')} are never served. The ${c('Host')} header must be ${c('localhost')}, ${c('127.0.0.1')}, ${c('::1')} or in ${c('allowedHosts')}, which blocks DNS-rebinding pages.</li>
 <li>${c('--spa')} answers any path without a file extension with ${c('index.html')}, for an app with a router. Files are sent with ${c('cache-control: no-cache')}.</li>
 </ul>
-<p>Not yet: live reload and SCSS compilation.</p>
+<p>Live reload is on by default (a changed CSS file is swapped in place; anything else reloads the page). SCSS compilation is not built.</p>
 
 <h2>Release: xoong build</h2>
 ${buildSteps}
@@ -1162,7 +1167,7 @@ ${buildSteps}
 <li><strong>Rewrite.</strong> A bare import such as ${c('"@xoong/data"')} becomes a URL (the same one the dev server uses), so the page needs <em>no import map</em>; the import map in your HTML is dropped. ${c('.ts')} is stripped and written as ${c('.js')}. ${c('--base /admin')} prefixes every root-absolute URL, for an app served under a path. Imports are found by scanning for ${c('import')} and ${c('export ... from')} with a string, and dynamic ${c('import("...")')}; what cannot be seen that way (a ${c('fetch()')} of a data file, an image named only in JavaScript) is added with ${c('--include <file-or-folder>')}.</li>
 <li><strong>Warnings, not failures.</strong> The build tells you about an inline ${c('<script>')}, a ${c('style=""')} attribute and an inline ${c('<style>')} (the policy blocks them), an import it cannot resolve, and a file that is referenced but missing. It prints the total size, with gzip, and the policy the output is meant to run under.</li>
 <li><strong>Preload.</strong> The build knows the whole module graph, so each page gets a ${c('<link rel="modulepreload">')} for every module its scripts import (static imports only; a dynamic ${c('import()')} stays lazy). The browser then fetches the chain at once instead of one import level at a time. ${c('--no-preload')} turns it off.</li>
-<li><strong>Output.</strong> Nothing is bundled and nothing is minified: every file is the one you wrote, readable in the browser's tools. ${c('build-report.json')} lists each file's bytes and gzip size, the warnings and the policy. Any static host works; send the policy as a header.</li>
+<li><strong>Output.</strong> The default leaves every file as you wrote it. ${c('--minify')} and ${c('--bundle')} are opt-in and use the esbuild the project has installed. Each page gets speculation rules unless ${c('build.speculation')} is ${c('false')}. ${c('build-report.json')} lists each file's bytes and gzip size, the warnings and the policy. Any static host works; send the policy as a header. ${c('--target')} writes what one host needs (<a href="deploying.html">Deploying</a>).</li>
 </ul>
 
 <h2>The CSP model</h2>
@@ -1182,9 +1187,10 @@ ${prerenderSteps}
 <ul>
 <li><strong>The same runtime.</strong> ${c('renderPage(html, { operations, baseUrl })')} runs the real ${c('<xo-view>')} (and ${c('@xoong/ui')}) on a happy-dom document, so the syntax has one implementation and the output matches what the browser draws. The page's own scripts and stylesheets are neither run nor fetched.</li>
 <li><strong>Output.</strong> HTML that already shows the data, for crawlers, for people without JavaScript, and for the first paint. In the browser the view draws again from the saved template. A router page rendered with ${c('--url')} has that route's content, ${c('<title>')} and description; the router replaces it with the same page when it starts.</li>
-<li><strong>Public pages only.</strong> The data is as fresh as the last render, and personalised pages would need the visitor's credentials. Use ${c('headers')} only for service credentials. Personalised pages stay drawn in the browser.</li>
-<li><strong>Things to know.</strong> Pages render one after another, because the DOM globals are process-wide, and the first render installs ${c('window')} and ${c('document')} on ${c('globalThis')} for the rest of the process: prerender in a build script or a separate process, not inside a server that detects browsers by ${c('typeof window')}. A page whose API calls fail still renders its ${c('$error')} branches; pass ${c('failOnError: true')} to make that an error, or ${c('onError')} to observe it. A page whose data does not finish loading within ${c('timeoutMs')} (10 s) fails instead of rendering half.</li>
-<li><strong>Not yet:</strong> request-time rendering inside ${c('xoong dev')} or ${c('@xoong/server')}, caching and revalidation policy, and rendering the first state of ${c('live')} views. ${c('xoong build')} does not call the prerenderer: run ${c('xoong render')} for each public page.</li>
+<li><strong>Build-time pages are public.</strong> The data of ${c('xoong render')} is as fresh as the last render. Use ${c('headers')} only for service credentials.</li>
+<li><strong>Things to know.</strong> ${c('renderPage')} installs ${c('window')} and ${c('document')} on ${c('globalThis')} for the rest of the process and queues calls: use it in a build script or a separate process. A server uses ${c('createRenderer')} (one DOM per worker thread). A page whose API calls fail still renders its ${c('$error')} branches; pass ${c('failOnError: true')} to make that an error, or ${c('onError')} to observe it.</li>
+<li><strong>Request time.</strong> ${c('createHandler({ render })')} in ${c('@xoong/server')} serves matching pages rendered with the visitor's data, with a page cache tagged by the API paths the views read. ${c('deploy.render')} is accepted on the ${c('node')} and ${c('bun')} build targets. Vercel request-time rendering is ${c('vercelSSR')} from ${c('@xoong/server/vercel')}, written by hand (${c('docs/deploying.md')}). ${c('xoong build')} does not call the prerenderer.</li>
+<li><strong>Not yet:</strong> rendering the first state of ${c('live')} views, and the router updating ${c('xo-from')} metadata on navigation. ${c('xoong check')} knows ${c('xo-from')} and ${c('xo-primary')}.</li>
 </ul>
 
 <h2>Size budgets and what the tests guard</h2>
@@ -1193,7 +1199,7 @@ ${tabs('Budgets, in KB gzip', [['test/architecture.test.mjs', 'js', BUDGETS]])}
 <p>The tests that keep the architecture honest:</p>
 <ul>
 <li><strong>Architecture test:</strong> zero runtime dependencies and the import direction (see <a href="arch-overview.html">Overview</a>), the size budgets, MIT licence everywhere, and that the generated documentation pages equal what the generator writes.</li>
-<li><strong>${c('llms.txt')} cannot drift:</strong> it stays within about 3,000 tokens (estimated as length divided by 3.8), mentions only commands the CLI has, and documents exactly the ${c('xo-*')} names xoong defines. The runtime must handle each of them.</li>
+<li><strong>${c('llms.txt')} cannot drift:</strong> it stays within the token budget of ${c('test/architecture.test.mjs')} (estimated as length divided by 3.8), mentions only commands the CLI has, and documents exactly the ${c('xo-*')} names xoong defines. The runtime must handle each of them.</li>
 <li><strong>Build test:</strong> the strict-CSP run above. <strong>Coverage:</strong> the suite runs with thresholds (statements 88, branches 79, functions 88, lines 92 overall; ${c('core')} stricter) that sit just under the measured values, so a drop fails the build.</li>
 <li><strong>Pack test:</strong> the tarballs that projects install contain what a package needs and nothing else.</li>
 </ul>
@@ -1203,7 +1209,8 @@ ${files([
   ['packages/cli/src/dev.js', c('xoong dev') + ' and ' + c('xoong.config.json')],
   ['packages/server/src/handler.js, node.js', 'the handler, the proxy, the import map, ' + c('findPackages') + ', type stripping, the Host check'],
   ['packages/cli/src/build.js', c('xoong build') + ' and the ' + c('CSP') + ' constant'],
-  ['packages/ssr/src/render.js', c('renderPage')],
+  ['packages/ssr/src/render.js, renderer.js', c('renderPage') + ', ' + c('createRenderer')],
+  ['packages/cli/src/backend-handler.js', c('@xoong/cli/backend')],
   ['docs/security.md', 'the policy and what the runtime refuses or escapes'],
   ['docs/server.md', 'the server design, including what is not built'],
   ['test/architecture.test.mjs', 'the budgets and the dependency rules'],
@@ -1310,7 +1317,7 @@ ${tabs('Editor setup', [['VS Code settings', 'json', EDITOR_CONFIG]])}
 
 <h2>For AI assistants: llms.txt and the MCP server</h2>
 <p>${c('llms.txt')}, at the root of the repository and on this site, is the whole public API in about 1,800 tokens, with the rules an assistant must follow. A test keeps it honest: it must stay under the budget, name only commands that exist, and mention exactly the ${c('xo-*')} names the code defines.</p>
-<p>${c('xoong-mcp')} is a Model Context Protocol server: JSON-RPC 2.0 over stdio with one message per line, written without an SDK. It has six tools, which make a loop: ${c('get_spec')} (the ${c('llms.txt')}), ${c('list_operations')} (the real names from ${c('operations.json')}), write the screen, ${c('check')} (HTML or script source in, findings out), fix from the message; ${c('explain_error')} says what a code means; ${c('explain_syntax')} says what an element or attribute does and which values it takes; ${c('search_docs')} searches the bundled docs and a project's own. A test makes sure ${c('explain_error')} covers every code that ${c('check')} can print. A ${c('scaffold')} tool is not built yet.</p>
+<p>${c('xoong-mcp')} is a Model Context Protocol server: JSON-RPC 2.0 over stdio with one message per line, written without an SDK. It has twelve tools: ${c('get_spec')} (the ${c('llms.txt')}), ${c('list_operations')} (the real names from ${c('operations.json')}), ${c('check')} (HTML or script source in, findings out), ${c('explain_error')}, ${c('explain_syntax')}, ${c('get_model')}, ${c('change_model')}, ${c('convert_api')}, ${c('upgrade_preview')}, ${c('generate_screens')}, ${c('mock_status')} and ${c('search_docs')}. The usual loop is read the spec, list the operations, write the screen, check, and fix from the message. A test makes sure ${c('explain_error')} covers every code that ${c('check')} can print. A ${c('scaffold')} tool is not built yet; ${c('generate_screens')} returns the screens ${c('xoong generate')} would write and writes nothing. The table of every tool is on <a href="mcp.html">MCP server</a>.</p>
 ${tabs('MCP', [['Settings', 'json', MCP_CONFIG]])}
 
 <h2>@xoong/test</h2>
@@ -1344,7 +1351,7 @@ ${files([
   ['packages/cli/src/openapi.js', 'the analysis and the ' + c('doctor') + ' problems'],
   ['packages/cli/src/html-data.js', 'the editor data, written by ' + c('sync')],
   ['packages/lsp/src/server.js, cli.js', 'the language server and its stdio framing'],
-  ['packages/mcp/src/server.js', 'the six tools and ' + c('EXPLANATIONS')],
+  ['packages/mcp/src/server.js', 'the twelve tools and ' + c('EXPLANATIONS')],
   ['packages/test/src/index.js', c('mockApi') + ' and ' + c('mount')],
   ['vitest.config.mjs', 'the two projects and the coverage thresholds'],
   ['tools/axe.mjs, tools/focus.mjs, tools/browser.mjs', 'the accessibility and browser helpers'],

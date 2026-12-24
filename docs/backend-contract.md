@@ -2,7 +2,7 @@
 
 Status: **Draft**. Applies to `@xoong/data` and `@xoong/ui` 0.0.x.
 
-xoong never contains your backend ([design-principles.md](design-principles.md), non-goals), but it expects a backend to behave in a few specific ways. This page
+xoong does not replace your backend ([design-principles.md](design-principles.md), non-goals). It can run the rules of a data model (`@xoong/cli/backend`, [backend-library.md](backend-library.md)); business rules stay in the app. This page
 is the whole list, on one page, for whoever writes a backend: by hand, with a framework, or with a generator. If your backend does what is below, screens written for
 it need no adapter code. Where a rule is only a convention that xoong can bend with a hint, it says so.
 
@@ -134,7 +134,7 @@ It sends **only `GET` requests**, so it never writes to your backend. It checks 
 
 No backend yet? [`xoong backend model.json`](decisions/0015-model-and-dev-backend.md) runs a development one from a data model, and it passes this check. It is for development only.
 To serve the same model in production, mount `createBackendHandler(model, store, options)` from `@xoong/cli/backend` in your own server
-([ADR-0017](decisions/0017-backend-rules-library.md)): it does everything on this page that follows from the model, over a store you give it, and leaves
+([backend-library.md](backend-library.md), [ADR-0017](decisions/0017-backend-rules-library.md)): it does everything on this page that follows from the model, over a store you give it, and leaves
 authentication and business rules to your code and its hooks.
 
 ## What the contract does not cover

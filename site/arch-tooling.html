@@ -117,6 +117,7 @@
     <h2>Tools</h2>
     <a href="cli.html">Command line</a>
     <a href="backend.html">Backend contract</a>
+    <a href="backend-library.html">Backend library</a>
     <a href="mock.html">Mock backend</a>
     <a href="mcp.html">MCP server</a>
     <a href="editor.html">Editor support</a>
@@ -197,6 +198,7 @@
       <h2>Tools</h2>
       <a href="cli.html">Command line</a>
       <a href="backend.html">Backend contract</a>
+      <a href="backend-library.html">Backend library</a>
       <a href="mock.html">Mock backend</a>
       <a href="mcp.html">MCP server</a>
       <a href="editor.html">Editor support</a>
@@ -287,7 +289,7 @@
 
 <h2 id="for-ai-assistants-llms-txt-and-the-mcp-server">For AI assistants: llms.txt and the MCP server</h2>
 <p><code>llms.txt</code>, at the root of the repository and on this site, is the whole public API in about 1,800 tokens, with the rules an assistant must follow. A test keeps it honest: it must stay under the budget, name only commands that exist, and mention exactly the <code>xo-*</code> names the code defines.</p>
-<p><code>xoong-mcp</code> is a Model Context Protocol server: JSON-RPC 2.0 over stdio with one message per line, written without an SDK. It has six tools, which make a loop: <code>get_spec</code> (the <code>llms.txt</code>), <code>list_operations</code> (the real names from <code>operations.json</code>), write the screen, <code>check</code> (HTML or script source in, findings out), fix from the message; <code>explain_error</code> says what a code means; <code>explain_syntax</code> says what an element or attribute does and which values it takes; <code>search_docs</code> searches the bundled docs and a project's own. A test makes sure <code>explain_error</code> covers every code that <code>check</code> can print. A <code>scaffold</code> tool is not built yet.</p>
+<p><code>xoong-mcp</code> is a Model Context Protocol server: JSON-RPC 2.0 over stdio with one message per line, written without an SDK. It has twelve tools: <code>get_spec</code> (the <code>llms.txt</code>), <code>list_operations</code> (the real names from <code>operations.json</code>), <code>check</code> (HTML or script source in, findings out), <code>explain_error</code>, <code>explain_syntax</code>, <code>get_model</code>, <code>change_model</code>, <code>convert_api</code>, <code>upgrade_preview</code>, <code>generate_screens</code>, <code>mock_status</code> and <code>search_docs</code>. The usual loop is read the spec, list the operations, write the screen, check, and fix from the message. A test makes sure <code>explain_error</code> covers every code that <code>check</code> can print. A <code>scaffold</code> tool is not built yet; <code>generate_screens</code> returns the screens <code>xoong generate</code> would write and writes nothing. The table of every tool is on <a href="mcp.html">MCP server</a>.</p>
 <xo-tabs label="MCP" class="example">
   <section xo-tab="Settings"><pre data-lang="json" tabindex="0"><code>{ <span class="tok-a">"mcpServers"</span>: { <span class="tok-a">"xoong"</span>: { <span class="tok-a">"command"</span>: <span class="tok-s">"npx"</span>, <span class="tok-a">"args"</span>: [<span class="tok-s">"xoong-mcp"</span>] } } }</code></pre></section>
 </xo-tabs>
@@ -349,7 +351,7 @@ api.unhandled;                 <span class="tok-c">// [] means nothing unexpecte
 <li><code>packages/cli/src/openapi.js</code>: the analysis and the <code>doctor</code> problems</li>
 <li><code>packages/cli/src/html-data.js</code>: the editor data, written by <code>sync</code></li>
 <li><code>packages/lsp/src/server.js, cli.js</code>: the language server and its stdio framing</li>
-<li><code>packages/mcp/src/server.js</code>: the six tools and <code>EXPLANATIONS</code></li>
+<li><code>packages/mcp/src/server.js</code>: the twelve tools and <code>EXPLANATIONS</code></li>
 <li><code>packages/test/src/index.js</code>: <code>mockApi</code> and <code>mount</code></li>
 <li><code>vitest.config.mjs</code>: the two projects and the coverage thresholds</li>
 <li><code>tools/axe.mjs, tools/focus.mjs, tools/browser.mjs</code>: the accessibility and browser helpers</li>

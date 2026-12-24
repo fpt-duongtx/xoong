@@ -100,14 +100,15 @@ export const revenueByRegion = derived(({ orders }) => groupBy(orders, 'region')
 | [docs/mock.md](docs/mock.md) | `xoong mock`: a development backend with a real SQLite database, made from any API document |
 | [docs/upgrading.md](docs/upgrading.md) | `xoong upgrade`: the codemods of the breaking changes, run on your project |
 | [docs/backend-contract.md](docs/backend-contract.md) | What a backend must do for xoong screens: lists, errors, ids, live events |
+| [docs/backend-library.md](docs/backend-library.md) | `@xoong/cli/backend`: the rules of the model as a library you mount in your own server |
 | [docs/database.md](docs/database.md) | Databases: a new project, an existing one (Neon and others), Drizzle for migrations, the way out |
 | [docs/styling.md](docs/styling.md) | CSS conventions and design tokens |
 | [docs/editor-integration.md](docs/editor-integration.md) | Planned VS Code extension and lint integrations |
 | [docs/test-corpus.md](docs/test-corpus.md) | How xoong is checked against real-world OpenAPI documents |
 | [docs/testing.md](docs/testing.md) | Unit, screen and end-to-end testing with Vitest |
 | [docs/typescript.md](docs/typescript.md) | TypeScript support plan |
-| [docs/server.md](docs/server.md) | The server: dev, proxy (done); SSR, stream gateway (planned) |
-| [llms.txt](llms.txt) | The whole public API in under 3k tokens, for AI assistants |
+| [docs/server.md](docs/server.md) | The server: dev, proxy, prerendering and request-time rendering; the stream gateway is planned |
+| [llms.txt](llms.txt) | The public API an assistant reads, checked against a token budget, for AI assistants |
 | [docs/ai-integration.md](docs/ai-integration.md) | `llms.txt`, `xoong check`, the MCP server |
 | [docs/roadmap.md](docs/roadmap.md) | Milestones and exit criteria |
 | [docs/glossary.md](docs/glossary.md) | Terms used across the docs |

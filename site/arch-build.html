@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Build and delivery · xoong</title>
-  <meta name="description" content="How xoong dev serves your app, what xoong build changes, the strict CSP model, prerendering with @xoong/ssr, and the size budgets the tests guard.">
+  <meta name="description" content="How xoong dev serves your app, what xoong build changes, the strict CSP model, prerendering and request-time rendering with @xoong/ssr, and the size budgets the tests guard.">
   <meta property="og:title" content="Build and delivery · xoong">
-  <meta property="og:description" content="How xoong dev serves your app, what xoong build changes, the strict CSP model, prerendering with @xoong/ssr, and the size budgets the tests guard.">
+  <meta property="og:description" content="How xoong dev serves your app, what xoong build changes, the strict CSP model, prerendering and request-time rendering with @xoong/ssr, and the size budgets the tests guard.">
   <meta property="og:image" content="brand/mist/social-card.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="brand/mist/favicon.svg" type="image/svg+xml">
@@ -117,6 +117,7 @@
     <h2>Tools</h2>
     <a href="cli.html">Command line</a>
     <a href="backend.html">Backend contract</a>
+    <a href="backend-library.html">Backend library</a>
     <a href="mock.html">Mock backend</a>
     <a href="mcp.html">MCP server</a>
     <a href="editor.html">Editor support</a>
@@ -197,6 +198,7 @@
       <h2>Tools</h2>
       <a href="cli.html">Command line</a>
       <a href="backend.html">Backend contract</a>
+      <a href="backend-library.html">Backend library</a>
       <a href="mock.html">Mock backend</a>
       <a href="mcp.html">MCP server</a>
       <a href="editor.html">Editor support</a>
@@ -223,7 +225,7 @@
       <div class="crumbs"><a href="overview.html">Docs</a><span class="ic" data-ic="chevron-right" aria-hidden="true"></span><span>Architecture</span><span class="ic" data-ic="chevron-right" aria-hidden="true"></span><span>Build and delivery</span></div>
 
 <h1>Build and delivery</h1>
-<p class="lead">There are three ways to run a xoong app: serve it with <code>xoong dev</code> while you work, ship the static files that <code>xoong build</code> writes, or prerender public pages. The runtime needs no bundler in any of them.</p>
+<p class="lead">There are several ways to run a xoong app: serve it with <code>xoong dev</code> while you work, ship the static files that <code>xoong build</code> writes, prerender public pages, or render pages on request with <code>@xoong/server</code>. The runtime needs no bundler in any of them.</p>
 
 <h2 id="development-xoong-dev">Development: xoong dev</h2>
 <p><code>xoong dev</code> is <code>@xoong/server</code> wired to your folder. One web-standard handler does all of it, and file access is injected, so the handler imports no Node module.</p>
@@ -247,7 +249,7 @@ npx xoong render index.html <span class="tok-a">--api</span> http://localhost:80
 <li><strong>Safety.</strong> Files come only from under the root; paths that escape it are refused. Dot folders are refused too, except <code>.xoong</code> and <code>.well-known</code>, so <code>.env</code> and <code>.git</code> are never served. The <code>Host</code> header must be <code>localhost</code>, <code>127.0.0.1</code>, <code>::1</code> or in <code>allowedHosts</code>, which blocks DNS-rebinding pages.</li>
 <li><code>--spa</code> answers any path without a file extension with <code>index.html</code>, for an app with a router. Files are sent with <code>cache-control: no-cache</code>.</li>
 </ul>
-<p>Not yet: live reload and SCSS compilation.</p>
+<p>Live reload is on by default (a changed CSS file is swapped in place; anything else reloads the page). SCSS compilation is not built.</p>
 
 <h2 id="release-xoong-build">Release: xoong build</h2>
 <figure class="dg-fig dg-anim" data-dur="7" data-steps="[[&quot;1&quot;,&quot;You run xoong build. It starts from every HTML page under the root and follows what each one references: scripts, stylesheets, images, the modules the scripts import, CSS url() and any files named with --include. Installed @xoong packages are found in node_modules.&quot;,&quot;0.3&quot;,&quot;1.08&quot;],[&quot;2&quot;,&quot;Each file is rewritten as it is copied: bare imports become URLs, TypeScript is stripped, the import map is dropped and the --base prefix is applied.&quot;,&quot;1.3&quot;,&quot;2.08&quot;],[&quot;3&quot;,&quot;The build warns about anything the strict policy would block: an inline script, a style attribute, an inline style element.&quot;,&quot;2.3&quot;,&quot;3.08&quot;],[&quot;4&quot;,&quot;The result is dist/: your files, rewritten, plus build-report.json.&quot;,&quot;3.3&quot;,&quot;4.08&quot;]]">
@@ -283,7 +285,7 @@ npx xoong render index.html <span class="tok-a">--api</span> http://localhost:80
 <li><strong>Rewrite.</strong> A bare import such as <code>"@xoong/data"</code> becomes a URL (the same one the dev server uses), so the page needs <em>no import map</em>; the import map in your HTML is dropped. <code>.ts</code> is stripped and written as <code>.js</code>. <code>--base /admin</code> prefixes every root-absolute URL, for an app served under a path. Imports are found by scanning for <code>import</code> and <code>export ... from</code> with a string, and dynamic <code>import("...")</code>; what cannot be seen that way (a <code>fetch()</code> of a data file, an image named only in JavaScript) is added with <code>--include &lt;file-or-folder&gt;</code>.</li>
 <li><strong>Warnings, not failures.</strong> The build tells you about an inline <code>&lt;script&gt;</code>, a <code>style=""</code> attribute and an inline <code>&lt;style&gt;</code> (the policy blocks them), an import it cannot resolve, and a file that is referenced but missing. It prints the total size, with gzip, and the policy the output is meant to run under.</li>
 <li><strong>Preload.</strong> The build knows the whole module graph, so each page gets a <code>&lt;link rel="modulepreload"&gt;</code> for every module its scripts import (static imports only; a dynamic <code>import()</code> stays lazy). The browser then fetches the chain at once instead of one import level at a time. <code>--no-preload</code> turns it off.</li>
-<li><strong>Output.</strong> Nothing is bundled and nothing is minified: every file is the one you wrote, readable in the browser's tools. <code>build-report.json</code> lists each file's bytes and gzip size, the warnings and the policy. Any static host works; send the policy as a header.</li>
+<li><strong>Output.</strong> The default leaves every file as you wrote it. <code>--minify</code> and <code>--bundle</code> are opt-in and use the esbuild the project has installed. Each page gets speculation rules unless <code>build.speculation</code> is <code>false</code>. <code>build-report.json</code> lists each file's bytes and gzip size, the warnings and the policy. Any static host works; send the policy as a header. <code>--target</code> writes what one host needs (<a href="deploying.html">Deploying</a>).</li>
 </ul>
 
 <h2 id="the-csp-model">The CSP model</h2>
@@ -325,20 +327,21 @@ npx xoong render index.html <span class="tok-a">--api</span> http://localhost:80
 <ul>
 <li><strong>The same runtime.</strong> <code>renderPage(html, { operations, baseUrl })</code> runs the real <code>&lt;xo-view&gt;</code> (and <code>@xoong/ui</code>) on a happy-dom document, so the syntax has one implementation and the output matches what the browser draws. The page's own scripts and stylesheets are neither run nor fetched.</li>
 <li><strong>Output.</strong> HTML that already shows the data, for crawlers, for people without JavaScript, and for the first paint. In the browser the view draws again from the saved template. A router page rendered with <code>--url</code> has that route's content, <code>&lt;title&gt;</code> and description; the router replaces it with the same page when it starts.</li>
-<li><strong>Public pages only.</strong> The data is as fresh as the last render, and personalised pages would need the visitor's credentials. Use <code>headers</code> only for service credentials. Personalised pages stay drawn in the browser.</li>
-<li><strong>Things to know.</strong> Pages render one after another, because the DOM globals are process-wide, and the first render installs <code>window</code> and <code>document</code> on <code>globalThis</code> for the rest of the process: prerender in a build script or a separate process, not inside a server that detects browsers by <code>typeof window</code>. A page whose API calls fail still renders its <code>$error</code> branches; pass <code>failOnError: true</code> to make that an error, or <code>onError</code> to observe it. A page whose data does not finish loading within <code>timeoutMs</code> (10 s) fails instead of rendering half.</li>
-<li><strong>Not yet:</strong> request-time rendering inside <code>xoong dev</code> or <code>@xoong/server</code>, caching and revalidation policy, and rendering the first state of <code>live</code> views. <code>xoong build</code> does not call the prerenderer: run <code>xoong render</code> for each public page.</li>
+<li><strong>Build-time pages are public.</strong> The data of <code>xoong render</code> is as fresh as the last render. Use <code>headers</code> only for service credentials.</li>
+<li><strong>Things to know.</strong> <code>renderPage</code> installs <code>window</code> and <code>document</code> on <code>globalThis</code> for the rest of the process and queues calls: use it in a build script or a separate process. A server uses <code>createRenderer</code> (one DOM per worker thread). A page whose API calls fail still renders its <code>$error</code> branches; pass <code>failOnError: true</code> to make that an error, or <code>onError</code> to observe it.</li>
+<li><strong>Request time.</strong> <code>createHandler({ render })</code> in <code>@xoong/server</code> serves matching pages rendered with the visitor's data, with a page cache tagged by the API paths the views read. <code>deploy.render</code> is accepted on the <code>node</code> and <code>bun</code> build targets. Vercel request-time rendering is <code>vercelSSR</code> from <code>@xoong/server/vercel</code>, written by hand (<code>docs/deploying.md</code>). <code>xoong build</code> does not call the prerenderer.</li>
+<li><strong>Not yet:</strong> rendering the first state of <code>live</code> views, and the router updating <code>xo-from</code> metadata on navigation. <code>xoong check</code> knows <code>xo-from</code> and <code>xo-primary</code>.</li>
 </ul>
 
 <h2 id="size-budgets-and-what-the-tests-guard">Size budgets and what the tests guard</h2>
 <p>The size of a runtime package is a tested promise. <code>test/architecture.test.mjs</code> measures the gzip size of each package's source <em>with comments removed</em> and fails when it passes its budget. It is a regression guard, not the shipped size (that is the files themselves, which are not minified). A budget sits 5 to 10 percent above the measured value, and raising one needs a reason in the commit. The roadmap's target of single-digit kilobytes applies to the minified size, which has not been measured yet.</p>
 <xo-tabs label="Budgets, in KB gzip" class="example">
-  <section xo-tab="test/architecture.test.mjs"><pre data-lang="js" tabindex="0"><code><span class="tok-k">const</span> budgetKb = { core: <span class="tok-n">5.6</span>, data: <span class="tok-n">17.2</span>, forms: <span class="tok-n">9.5</span>, i18n: <span class="tok-n">5</span>, ui: <span class="tok-n">10</span>, controls: <span class="tok-n">9.5</span>, richtext: <span class="tok-n">8.5</span> };</code></pre></section>
+  <section xo-tab="test/architecture.test.mjs"><pre data-lang="js" tabindex="0"><code><span class="tok-k">const</span> budgetKb = { auth: <span class="tok-n">4.8</span>, core: <span class="tok-n">7.1</span>, data: <span class="tok-n">22.2</span>, forms: <span class="tok-n">9.5</span>, i18n: <span class="tok-n">5.7</span>, ui: <span class="tok-n">15.1</span>, controls: <span class="tok-n">38</span>, richtext: <span class="tok-n">15</span>, offline: <span class="tok-n">3.5</span>, observe: <span class="tok-n">2.5</span> };</code></pre></section>
 </xo-tabs>
 <p>The tests that keep the architecture honest:</p>
 <ul>
 <li><strong>Architecture test:</strong> zero runtime dependencies and the import direction (see <a href="arch-overview.html">Overview</a>), the size budgets, MIT licence everywhere, and that the generated documentation pages equal what the generator writes.</li>
-<li><strong><code>llms.txt</code> cannot drift:</strong> it stays within about 3,000 tokens (estimated as length divided by 3.8), mentions only commands the CLI has, and documents exactly the <code>xo-*</code> names xoong defines. The runtime must handle each of them.</li>
+<li><strong><code>llms.txt</code> cannot drift:</strong> it stays within the token budget of <code>test/architecture.test.mjs</code> (estimated as length divided by 3.8), mentions only commands the CLI has, and documents exactly the <code>xo-*</code> names xoong defines. The runtime must handle each of them.</li>
 <li><strong>Build test:</strong> the strict-CSP run above. <strong>Coverage:</strong> the suite runs with thresholds (statements 88, branches 79, functions 88, lines 92 overall; <code>core</code> stricter) that sit just under the measured values, so a drop fails the build.</li>
 <li><strong>Pack test:</strong> the tarballs that projects install contain what a package needs and nothing else.</li>
 </ul>
@@ -348,7 +351,8 @@ npx xoong render index.html <span class="tok-a">--api</span> http://localhost:80
 <li><code>packages/cli/src/dev.js</code>: <code>xoong dev</code> and <code>xoong.config.json</code></li>
 <li><code>packages/server/src/handler.js, node.js</code>: the handler, the proxy, the import map, <code>findPackages</code>, type stripping, the Host check</li>
 <li><code>packages/cli/src/build.js</code>: <code>xoong build</code> and the <code>CSP</code> constant</li>
-<li><code>packages/ssr/src/render.js</code>: <code>renderPage</code></li>
+<li><code>packages/ssr/src/render.js, renderer.js</code>: <code>renderPage</code>, <code>createRenderer</code></li>
+<li><code>packages/cli/src/backend-handler.js</code>: <code>@xoong/cli/backend</code></li>
 <li><code>docs/security.md</code>: the policy and what the runtime refuses or escapes</li>
 <li><code>docs/server.md</code>: the server design, including what is not built</li>
 <li><code>test/architecture.test.mjs</code>: the budgets and the dependency rules</li>
